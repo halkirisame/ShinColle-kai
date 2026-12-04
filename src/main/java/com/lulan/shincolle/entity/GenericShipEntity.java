@@ -95,6 +95,13 @@ public class GenericShipEntity extends BasicEntityShip implements DefinitionBack
         if (definitionState.refresh(() -> super.saveWithoutId(new CompoundTag()), super::load, () -> {
             setStateMinor(ID.M.ShipClass, 0);
             setStateMinor(ID.M.ShipType, definitionState.shipType(false));
+            int appearanceStates = definitionState.definition().appearanceStates();
+            boolean appearanceCountChanged = getStateMinor(ID.M.NumState) != appearanceStates;
+            setStateMinor(ID.M.NumState, appearanceStates);
+            setStateEmotion(ID.S.State, getStateEmotion(ID.S.State) & ((1 << appearanceStates) - 1), true);
+            if (appearanceCountChanged) {
+                ModNetworking.sendToAllTracking(S2CEntitySyncPacket.syncAllMisc(this), this);
+            }
             refreshDimensions();
             calcShipAttributes(31, false);
         })) {
@@ -106,6 +113,7 @@ public class GenericShipEntity extends BasicEntityShip implements DefinitionBack
                 clearAITasks();
                 setAIList();
             }
+            if (isAddedToWorld()) ShipInnateTraitsGate.prefetchTrainingFleet(this);
             ModNetworking.sendToAllTracking(S2CEntitySyncPacket.syncShipDefinition(this), this);
         }
     }
@@ -192,6 +200,12 @@ public class GenericShipEntity extends BasicEntityShip implements DefinitionBack
         if (!definitionState.dormant()) {
             super.tick();
         }
+    }
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        ShipInnateTraitsGate.prefetchTrainingFleet(this);
     }
 
     @Override

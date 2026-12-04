@@ -79,8 +79,8 @@ public final class OwnerAccidentalDamageGameTests {
             BasicEntityShip atago = scene.ship(ModEntities.CA_ATAGO.get());
             scene.owner.removeAllEffects();
             scene.dismantle(atago);
-            helper.assertTrue(scene.owner.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
-                    "Dismantling must retain the ship-specific hurt override");
+            helper.assertTrue(!scene.owner.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
+                    "Dismantling must not slow the ship's owner");
         });
     }
 

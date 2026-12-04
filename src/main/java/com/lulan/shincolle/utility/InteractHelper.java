@@ -17,6 +17,7 @@ import com.lulan.shincolle.network.ModNetworking;
 import com.lulan.shincolle.network.S2CGUISyncPacket;
 import com.lulan.shincolle.network.S2CSpawnParticlePacket;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.shipdata.DefinitionBackedShip;
 import com.lulan.shincolle.reference.Values;
 import com.lulan.shincolle.server.ServerDataManager;
 import net.minecraft.nbt.CompoundTag;
@@ -178,13 +179,16 @@ public class InteractHelper {
             stack.hurtAndBreak(1, player, (p) -> p.broadcastBreakEvent(player.getUsedItemHand()));
 
             // set item amount
-            ItemStack[] items = ShipCalc.getKaitaiItems(ship.getShipClass());
+            int recycleId = ship instanceof DefinitionBackedShip
+                    ? ID.ShipClass.SSRo500 : ship.getShipClass();
+            ItemStack[] items = ShipCalc.getKaitaiItems(recycleId, ship.getRandom());
 
 
             for (ItemStack item : items) {
-                if (item != null && !item.isEmpty()) {
+                while (!item.isEmpty()) {
+                    ItemStack drop = item.split(item.getMaxStackSize());
                     ItemEntity entityItem = new ItemEntity(ship.level(),
-                            ship.getX(), ship.getY() + 0.8D, ship.getZ(), item);
+                            ship.getX(), ship.getY() + 0.8D, ship.getZ(), drop);
                     ship.level().addFreshEntity(entityItem);
                 }
             }

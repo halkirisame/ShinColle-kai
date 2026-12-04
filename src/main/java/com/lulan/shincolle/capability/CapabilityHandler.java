@@ -2,6 +2,13 @@ package com.lulan.shincolle.capability;
 
 import com.lulan.shincolle.reference.Reference;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.visitors.CollectFields;
+import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -10,6 +17,9 @@ import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
+import java.nio.file.Path;
 
 /**
  * Handles Forge Capability lifecycle events for ShinColle.
@@ -25,6 +35,18 @@ import net.minecraftforge.fml.common.Mod;
 public class CapabilityHandler {
 
     private static final ResourceLocation TEITOKU_CAP_ID = new ResourceLocation(Reference.MOD_ID, "teitoku");
+
+    /** Read only the saved fleet fields, skipping the player's inventory and other capabilities. */
+    public static CompoundTag readSavedFleet(Path file) throws IOException {
+        String key = TEITOKU_CAP_ID.toString();
+        var fields = new CollectFields(
+                new FieldSelector("ForgeCaps", key, IntTag.TYPE, "PlayerUID"),
+                new FieldSelector("ForgeCaps", key, ListTag.TYPE, "Teams"));
+        NbtIo.parseCompressed(file.toFile(), fields);
+        if (!(fields.getResult() instanceof CompoundTag playerData)) return null;
+        CompoundTag roster = playerData.getCompound("ForgeCaps").getCompound(key);
+        return roster.contains("PlayerUID", Tag.TAG_INT) ? roster : null;
+    }
 
     /**
      * Attach CapaTeitoku capability to all player entities.

@@ -74,6 +74,25 @@ class ShipDefinitionTest {
     }
 
     @Test
+    void appearanceStateCountDefaultsAndBoundsMatchThePublishedSchema() throws IOException {
+        JsonSchema schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(
+                Files.readString(Path.of("docs/schemas/shincolle_kai-ship_definition.schema.json")));
+        ObjectMapper mapper = new ObjectMapper();
+        assertEquals(1, validate(minimum()).appearanceStates());
+        for (String value : List.of("1", "2", "8", "0", "9", "1.5", "\"2\"", "null", "true")) {
+            JsonObject json = minimum();
+            json.add("appearance_states", JsonParser.parseString(value));
+            boolean valid = List.of("1", "2", "8").contains(value);
+            if (valid) {
+                assertEquals(Integer.parseInt(value), validate(json).appearanceStates());
+            } else {
+                assertThrows(IllegalArgumentException.class, () -> validate(json), value);
+            }
+            assertEquals(valid, schema.validate(mapper.readTree(json.toString())).isEmpty(), value);
+        }
+    }
+
+    @Test
     void minimumAndDefaultsAreImmutableAndFileDerived() {
         JsonObject json = minimum();
         ShipDefinition definition = validate(json);

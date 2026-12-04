@@ -15,6 +15,7 @@ import com.lulan.shincolle.utility.PointerInputModifiers;
 import com.lulan.shincolle.utility.PointerInputModifiers.Action;
 import com.lulan.shincolle.utility.TeamHelper;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -200,6 +201,11 @@ public class PointerItem extends BasicItem {
         return true;
     }
 
+    @Override
+    public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
+        return !player.isCreative() && !player.isShiftKeyDown();
+    }
+
     /**
      * Minecraft routes a right click on a living entity through this hook, not
      * through {@link #use(Level, Player, InteractionHand)}.  The original
@@ -266,6 +272,18 @@ public class PointerItem extends BasicItem {
                 int percent = height > 0D ? (int) ((hit.getLocation().y - target.getY()) / height * 100D) : 50;
                 percent = net.minecraft.util.Mth.clamp(percent, 0, 100);
                 ParticleHelper.spawnCaressPosition(target, percent * 0.01F * target.getBbHeight());
+                if (target instanceof BasicEntityShip ship) {
+                    double dx = player.getX() - ship.getX();
+                    double dz = player.getZ() - ship.getZ();
+                    int hitAngle = (int) (Math.toDegrees(Math.atan2(dz, dx)) - ship.getYRot()) % 360;
+                    if (hitAngle < 0) {
+                        hitAngle += 360;
+                    }
+                    int[] range = ship.getBodyRangeFromHeight(percent);
+                    ParticleHelper.spawnCaressBody(ship, range[0] * 0.01F * ship.getBbHeight(),
+                            range[1] * 0.01F * ship.getBbHeight(), ship.getBodyHeightBand(percent),
+                            ship.getHitBodyID(percent, hitAngle) == ship.getSensitiveBody());
+                }
             }
         }
     }
@@ -288,38 +306,62 @@ public class PointerItem extends BasicItem {
         }
     }
 
-    private boolean handleLeftClickClient(ItemStack stack, Player player) {
+    /** Capture position guards from attack presses, independently of vanilla swings. */
+    public void handleAttackPressClient(ItemStack stack, Player player, Consumer<Runnable> queueOrder) {
         EntityHitResult entityHit = rayTraceEntities(player, 64.0);
-        if (entityHit == null && PointerInputModifiers.isDown(Action.GUARD_POSITION, player)) {
-            HitResult blockHit = player.pick(64.0, 1.0F, true);
-            if (blockHit instanceof BlockHitResult blockResult) {
-                int mode = getMode(stack);
-                if (mode <= MODE_FORMATION) {
-                    var blockPos = blockResult.getBlockPos();
-                    BlockState state = player.level().getBlockState(blockPos);
-                    BlockEntity tile = player.level().getBlockEntity(blockPos);
-                    if (state.getFluidState().isEmpty() && !(tile instanceof ITileGuardPoint)) {
-                        blockPos = blockPos.relative(blockResult.getDirection());
-                    }
-                    ModNetworking.sendToServer(new C2SGUIInputPacket(C2SGUIInputPacket.SetMove,
-                            new int[]{player.getId(), 0, mode, player.isSprinting() ? 0 : 1,
-                                    blockPos.getX(), blockPos.getY(), blockPos.getZ(), 0}));
-                    ParticleHelper.spawnMovingTargetMarkerAt(player.level(),
-                            blockPos.getX() + 0.5D, blockPos.getY(), blockPos.getZ() + 0.5D);
-                }
-                return true;
-            }
-        }
-        return handleLeftClick(stack, player, entityHit, ModNetworking::sendToServer);
+        HitResult blockHit = entityHit == null ? player.pick(64.0, 1.0F, true) : null;
+        handleAttackPress(stack, player, entityHit, blockHit,
+                PointerInputModifiers.isDown(Action.GUARD_POSITION, player), queueOrder, ModNetworking::sendToServer);
     }
 
-    /** Resolve the hit through the same input path on the client and in server GameTests. */
+    /** Resolve one press using supplied hits and modifier, also without client state in GameTests. */
+    private void handleAttackPress(ItemStack stack, Player player, EntityHitResult entityHit,
+                                   HitResult blockHit, boolean guardPositionDown,
+                                   Consumer<Runnable> queueOrder,
+                                   Consumer<C2SGUIInputPacket> sendPacket) {
+        if (entityHit != null || !guardPositionDown) {
+            return;
+        }
+        if (blockHit instanceof BlockHitResult blockResult && blockHit.getType() == HitResult.Type.BLOCK) {
+            int mode = getMode(stack);
+            if (mode <= MODE_FORMATION) {
+                var blockPos = blockResult.getBlockPos();
+                BlockState state = player.level().getBlockState(blockPos);
+                BlockEntity tile = player.level().getBlockEntity(blockPos);
+                if (state.getFluidState().isEmpty() && !(tile instanceof ITileGuardPoint)) {
+                    blockPos = blockPos.relative(blockResult.getDirection());
+                }
+                C2SGUIInputPacket packet = new C2SGUIInputPacket(C2SGUIInputPacket.SetMove,
+                        new int[]{player.getId(), 0, mode, player.isSprinting() ? 0 : 1,
+                                blockPos.getX(), blockPos.getY(), blockPos.getZ(), 0});
+                Vec3 marker = Vec3.atBottomCenterOf(blockPos);
+                var level = player.level();
+                queueOrder.accept(() -> {
+                    sendPacket.accept(packet);
+                    ParticleHelper.spawnMovingTargetMarkerAt(level, marker.x, marker.y, marker.z);
+                });
+            }
+        }
+    }
+
+    private boolean handleLeftClickClient(ItemStack stack, Player player) {
+        EntityHitResult entityHit = rayTraceEntities(player, 64.0);
+        HitResult blockHit = entityHit == null ? player.pick(64.0, 1.0F, true) : null;
+        boolean sprintDown = player.isSprinting() || ClientRuntimeHelper.isSprintKeyDown();
+        return handleLeftClick(stack, player, entityHit, blockHit, sprintDown, ModNetworking::sendToServer);
+    }
+
+    /** Resolve swing actions; position guards belong exclusively to the press path. */
     private boolean handleLeftClick(ItemStack stack, Player player, EntityHitResult entityHit,
+                                    HitResult blockHit, boolean sprintDown,
                                     Consumer<C2SGUIInputPacket> sendPacket) {
+        if (entityHit == null && PointerInputModifiers.isDown(Action.GUARD_POSITION, player)
+                && blockHit instanceof BlockHitResult && blockHit.getType() == HitResult.Type.BLOCK) {
+            return true;
+        }
         int mode = getMode(stack);
         boolean teamModifierDown = PointerInputModifiers.isDown(Action.TEAM_MANAGEMENT, player);
-        boolean isSprinting = player.isSprinting();
-        if (!teamModifierDown && !isSprinting) {
+        if (!teamModifierDown && !sprintDown) {
             return true;
         }
 
@@ -339,7 +381,7 @@ public class PointerItem extends BasicItem {
 
         // Click on air
         if (teamModifierDown) {
-            if (isSprinting) {
+            if (sprintDown) {
                 // Team modifier + Sprint: clear team
                 sendPacket.accept(new C2SGUIInputPacket(
                         C2SGUIInputPacket.ClearTeam,
@@ -352,7 +394,7 @@ public class PointerItem extends BasicItem {
 
 
         // Sprint in formation mode: queue formation change
-        if (isSprinting && mode == MODE_FORMATION) {
+        if (sprintDown && mode == MODE_FORMATION) {
             PointerItem.formatFlag = true;
             PointerItem.formatAddID++;
             PointerItem.formatCD = 20;

@@ -177,6 +177,19 @@ public class ParticleHelper {
         Minecraft.getInstance().particleEngine.add(new ParticleDebugPlane(target, 0, height));
     }
 
+    /** Show the currently aimed body band without changing the target's hit state. */
+    public static void spawnCaressBody(Entity target, float top, float bottom, int band, boolean sensitive) {
+        if (target.level().isClientSide()) {
+            spawnCaressBodyClient(target, top, bottom, band, sensitive);
+        }
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    private static void spawnCaressBodyClient(Entity target, float top, float bottom, int band, boolean sensitive) {
+        Minecraft.getInstance().particleEngine.add(
+                new ParticleDebugPlane(target, sensitive ? 2 : 1, top, bottom, band));
+    }
+
     public static void spawnTeamCircleAtPlayer(net.minecraft.server.level.ServerPlayer player, double x, double y, double z,
                                                int indicatorType) {
         if (player == null) return;

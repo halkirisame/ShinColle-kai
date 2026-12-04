@@ -76,6 +76,22 @@ public final class ShipFishingGameTests {
     }
 
     @GameTest(template = "arena", batch = "isolated_ship_fishing")
+    public static void halfScaleChargesFifteenForOneCatch(GameTestHelper helper) {
+        fixture(helper, (ship, entities) -> {
+            ConfigHandler.grudgeConsumptionScale = 0.5D;
+            helper.assertTrue(ConfigHandler.consumeGrudgeTask[1] == 30, "Expected default fishing cost");
+            TaskHelper.onUpdateFishing(ship);
+            EntityShipFishingHook hook = entities.add(ship.fishHook);
+            helper.assertTrue(hook != null, "Fixture: cast");
+            int grudge = ship.getGrudge();
+            hook.tickCount = ConfigHandler.tickFishing[0] + ConfigHandler.tickFishing[1];
+            TaskHelper.onUpdateFishing(ship);
+            helper.assertTrue(hook.isRemoved() && ship.fishHook == null && ship.getGrudge() == grudge - 15,
+                    "One catch must consume half of the default thirty grudge");
+        });
+    }
+
+    @GameTest(template = "arena", batch = "isolated_ship_fishing")
     public static void removingAnOldFloatDoesNotClearItsReplacement(GameTestHelper helper) {
         fixture(helper, (ship, entities) -> {
             EntityShipFishingHook old = entities.add(new EntityShipFishingHook(ModEntities.FISHING_HOOK.get(), ship.level()));
@@ -250,7 +266,9 @@ public final class ShipFishingGameTests {
     private static void fixture(GameTestHelper helper, BiConsumer<BasicEntityShip, GameTestEntities> check) {
         Vec3 relative = new Vec3(4.5D, 4D, 5.5D);
         GameTestEntities.whenPositionsTicking(helper, () -> {
+            double scale = ConfigHandler.grudgeConsumptionScale;
             try (GameTestEntities entities = GameTestEntities.open(helper)) {
+                ConfigHandler.grudgeConsumptionScale = 1D;
                 for (int x = 6; x <= 8; x++) {
                     for (int z = 4; z <= 6; z++) {
                         for (int y = 1; y <= 3; y++) {
@@ -278,6 +296,8 @@ public final class ShipFishingGameTests {
                 helper.assertTrue(ship.hasGuardDestination() && ship.getGuardedPos(4) == 1, "Fixture: guard position");
                 check.accept(ship, entities);
                 helper.succeed();
+            } finally {
+                ConfigHandler.grudgeConsumptionScale = scale;
             }
         }, relative);
     }

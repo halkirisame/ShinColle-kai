@@ -2,6 +2,7 @@ package com.lulan.shincolle.command;
 
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.entity.BasicEntityShip;
+import com.lulan.shincolle.item.FleetCompassItem;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.server.ServerDataManager;
 import com.mojang.brigadier.CommandDispatcher;
@@ -12,6 +13,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
@@ -30,6 +32,15 @@ public class ShipCmdGetShip {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("ship")
+                .then(Commands.literal("roster")
+                        .executes(ctx -> FleetCompassItem.showRoster(ctx.getSource().getPlayerOrException(), 1))
+                        .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                                .executes(ctx -> FleetCompassItem.showRoster(ctx.getSource().getPlayerOrException(),
+                                        IntegerArgumentType.getInteger(ctx, "page")))))
+                .then(Commands.literal("recall")
+                        .then(Commands.argument("uid", IntegerArgumentType.integer(1))
+                                .executes(ctx -> FleetCompassItem.recall(ctx.getSource().getPlayerOrException(),
+                                        IntegerArgumentType.getInteger(ctx, "uid")))))
                 // /ship list [page]
                 .then(Commands.literal("list")
                         .executes(ctx -> executeList(ctx.getSource(), 1))
@@ -122,20 +133,14 @@ public class ShipCmdGetShip {
 
         // Fallback: search all loaded levels
         if (ship == null) {
-            for (ServerLevel level : source.getServer().getAllLevels()) {
-                List<BasicEntityShip> found = level.getEntitiesOfClass(
-                        BasicEntityShip.class,
-                        new AABB(level.getSharedSpawnPos()).inflate(30000000),
-                        s -> s.getShipUID() == uid);
-                if (!found.isEmpty()) {
-                    ship = found.get(0);
-                    break;
-                }
-            }
+            ship = findLoadedShip(source.getServer().getAllLevels(), uid);
         }
 
         if (ship != null) {
-            ship.teleportTo(player.getX(), player.getY(), player.getZ());
+            if (!ship.teleportForCommand(player.serverLevel(), player.position())) {
+                source.sendFailure(Component.literal("[ShinColle] Could not teleport ship with UID " + uid + "."));
+                return 0;
+            }
             final int shipClass = ship.getShipClass();
             source.sendSuccess(() -> Component.literal(
                             "[ShinColle] Teleported ship UID " + uid + " (class " + shipClass + ") to your position."),
@@ -146,6 +151,17 @@ public class ShipCmdGetShip {
                     "[ShinColle] Ship with UID " + uid + " not found in any loaded level."));
             return 0;
         }
+    }
+
+    private static BasicEntityShip findLoadedShip(Iterable<ServerLevel> levels, int uid) {
+        for (ServerLevel level : levels) {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof BasicEntityShip ship && ship.getShipUID() == uid) {
+                    return ship;
+                }
+            }
+        }
+        return null;
     }
 
     private static int executeDel(CommandSourceStack source, int uid) {

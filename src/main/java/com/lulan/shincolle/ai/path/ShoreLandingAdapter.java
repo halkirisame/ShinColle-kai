@@ -3,6 +3,7 @@ package com.lulan.shincolle.ai.path;
 import com.lulan.shincolle.ai.domain.movement.ShoreFacts;
 import com.lulan.shincolle.ai.domain.movement.ShoreLandingRules;
 import com.lulan.shincolle.entity.BasicEntityMount;
+import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.IShipNavigator;
 import com.lulan.shincolle.utility.EntityHelper;
 import net.minecraft.core.BlockPos;
@@ -25,6 +26,7 @@ final class ShoreLandingAdapter {
         long key = BlockPos.containing(wantedX, wantedY, wantedZ).asLong();
         boolean controlled = body instanceof BasicEntityMount mount && mount.getControllingPassenger() instanceof Player;
         boolean flying = navigator.canFly();
+        boolean lavaAllowed = !flying && (body instanceof BasicEntityShip || body instanceof BasicEntityMount);
         boolean liquid = EntityHelper.checkEntityIsInLiquid(body);
         double feet = body.getBoundingBox().minY;
         double step = body.maxUpStep();
@@ -33,10 +35,11 @@ final class ShoreLandingAdapter {
             BlockPos.MutableBlockPos water = BlockPos.containing(body.getX(), feet, body.getZ()).mutable();
             int bottom = Math.max(body.level().getMinBuildHeight(), Mth.floor(feet - step - 1.01));
             while (water.getY() >= bottom && body.level().hasChunkAt(water)) {
-                if (body.level().getFluidState(water).is(FluidTags.WATER)) {
+                var fluid = body.level().getFluidState(water);
+                if (fluid.is(FluidTags.WATER) || lavaAllowed && fluid.is(FluidTags.LAVA)) {
                     while (water.getY() + 1 < body.level().getMaxBuildHeight()
                             && body.level().hasChunkAt(water.above())
-                            && body.level().getFluidState(water.above()).is(FluidTags.WATER)) {
+                            && fluid.getType().isSame(body.level().getFluidState(water.above()).getType())) {
                         water.move(Direction.UP);
                     }
                     waterTop = OptionalDouble.of(water.getY() + 1.0);

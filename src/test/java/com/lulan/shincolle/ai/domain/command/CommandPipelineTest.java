@@ -162,7 +162,8 @@ class CommandPipelineTest {
                 new CommandNotification.ReasonCount(CommandRejectReason.NO_FUEL, 1, List.of(4))), formation.reasons());
         var group = CommandNotification.summarize(result, List.of());
         assertEquals(List.of(new CommandNotification.ReasonCount(CommandRejectReason.OUT_OF_RANGE, 2),
-                new CommandNotification.ReasonCount(CommandRejectReason.NOT_FOUND, 1)), group.reasons());
+                new CommandNotification.ReasonCount(CommandRejectReason.NOT_FOUND, 1),
+                new CommandNotification.ReasonCount(CommandRejectReason.NO_FUEL, 1)), group.reasons());
         var outside = new CommandDispatchResult(List.of(), List.of(
                 new RejectedEntry(new CommandRecipient(-1, 20), CommandRejectReason.NOT_OWNED)));
         assertTrue(CommandNotification.summarize(outside, List.of(), true).reasons().get(0).slots().isEmpty());

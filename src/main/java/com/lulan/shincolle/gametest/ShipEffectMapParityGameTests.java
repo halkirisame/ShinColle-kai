@@ -26,7 +26,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -451,8 +450,8 @@ public final class ShipEffectMapParityGameTests {
         helper.assertTrue(probe.hits == 1 && probe.amount > 1F,
                 "Exactly one impact reaches LivingHurtEvent above the minimum clamp, hits=" + probe.hits);
         helper.assertTrue(ship.getHealth() == health, "Probe cancels before vanilla resistance/armor/HP processing");
-        helper.assertTrue(probe.source.getEntity() == attacker && probe.source.is(DamageTypes.MOB_ATTACK),
-                "Impact retains the causing host and mob attack damage type");
+        helper.assertTrue(probe.source.getEntity() == attacker && probe.source.is(ShipDragonDamageGameTests.SHIP_SPLASH),
+                "Impact retains the causing host and uses ship splash damage type");
         return probe.amount;
     }
 

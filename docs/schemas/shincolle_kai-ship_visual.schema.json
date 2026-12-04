@@ -43,6 +43,7 @@
       }
     },
     "glow_bones": {"$ref": "#/$defs/bones"},
+    "appearance_bones": {"type": "array", "maxItems": 7, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}, "default": [], "description": "Entry i is shown by State bit i+1. Bit 0 still controls rig.equipment."},
     "head_follow": {
       "type": "object", "additionalProperties": false,
       "properties": {

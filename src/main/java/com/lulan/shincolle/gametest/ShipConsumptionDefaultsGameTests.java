@@ -418,7 +418,9 @@ public final class ShipConsumptionDefaultsGameTests {
         int[] grudge = ConfigHandler.consumeGrudgeShip.clone();
         int[] ammo = ConfigHandler.consumeAmmoShip.clone();
         int[] action = ConfigHandler.consumeGrudgeAction.clone();
+        double scale = ConfigHandler.grudgeConsumptionScale;
         try {
+            ConfigHandler.grudgeConsumptionScale = 1D;
             int[] defaultGrudge = {5, 7, 8, 9, 8, 11, 12, 15, 14, 4, 3};
             int[] defaultAmmo = {1, 2, 2, 2, 2, 3, 3, 4, 4, 1, 1};
             for (int i = 0; i < grudge.length; i++) {
@@ -431,6 +433,7 @@ public final class ShipConsumptionDefaultsGameTests {
             System.arraycopy(grudge, 0, ConfigHandler.consumeGrudgeShip, 0, grudge.length);
             System.arraycopy(ammo, 0, ConfigHandler.consumeAmmoShip, 0, ammo.length);
             System.arraycopy(action, 0, ConfigHandler.consumeGrudgeAction, 0, action.length);
+            ConfigHandler.grudgeConsumptionScale = scale;
         }
     }
 

@@ -299,7 +299,7 @@ public class BuffHelper {
      * Update potion buff array from active potion effects on the entity.
      * Matches original 1.10.2 convertPotionToBuffMap + convertBuffMapToAttrs.
      */
-    public static void updateBuffPotion(BasicEntityShip ship) {
+    public static <T extends LivingEntity & IShipAttackBase> void updateBuffPotion(T ship) {
         AttrsAdv attrs = (AttrsAdv) ship.getAttrs();
         if (attrs == null)
             return;
@@ -511,7 +511,7 @@ public class BuffHelper {
      * - Wither: damage (1%maxHP + 4) * (1 + lv * 0.5) per tick
      * - Saturation: heal (1%maxHP + 2) * (0.8 + lv * 0.2), morale + config per tick
      */
-    public static void applyBuffOnTicks(BasicEntityShip ship) {
+    public static <T extends LivingEntity & IShipAttackBase> void applyBuffOnTicks(T ship) {
         // get host's 1% hp
         float hp1p = ship.getMaxHealth() * 0.01F;
         if (hp1p < 1F)
@@ -540,7 +540,9 @@ public class BuffHelper {
             if (ship.getHealth() < ship.getMaxHealth()) {
                 ship.heal((hp1p + 2F) * (0.8F + lv * 0.2F));
             }
-            ship.addMorale(100 * lv); // original: ConfigHandler.buffSaturation (hardcoded 100)
+            if (ship instanceof BasicEntityShip friendly) {
+                friendly.addMorale(100 * lv); // original: ConfigHandler.buffSaturation (hardcoded 100)
+            }
         }
     }
 

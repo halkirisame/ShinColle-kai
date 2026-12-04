@@ -61,6 +61,10 @@ public final class ShipVisualPresentation {
         return (modelState & 1) != 0;
     }
 
+    public static boolean appearanceBoneVisible(int modelState, int index) {
+        return (modelState & (1 << (index + 1))) != 0;
+    }
+
     /** Minimum is in unscaled blocks above the entity's feet; output is in world blocks. */
     public static float postureLift(boolean active, float minimumY, float scale) {
         if (!active || !Float.isFinite(minimumY) || !Float.isFinite(scale) || scale <= 0) return 0;

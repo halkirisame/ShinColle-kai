@@ -6,6 +6,7 @@ import com.lulan.shincolle.server.ServerDataManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.common.util.INBTSerializable;
@@ -355,6 +356,14 @@ public class CapaTeitoku implements INBTSerializable<CompoundTag> {
 
     public void setTeamSID(int team, int slot, int entityId) {
         runtime.setTeamSID(team, slot, entityId);
+    }
+
+    public Component getSyncedShipName(int team, int slot) {
+        return runtime.getShipName(team, slot, getTeamMember(team, slot));
+    }
+
+    public void setSyncedShipName(int team, int slot, int shipUid, Component name) {
+        runtime.setShipName(team, slot, shipUid, name);
     }
 
     /**

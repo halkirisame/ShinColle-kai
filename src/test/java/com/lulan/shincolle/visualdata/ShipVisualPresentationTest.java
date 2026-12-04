@@ -68,6 +68,18 @@ class ShipVisualPresentationTest {
     }
 
     @Test
+    void appearanceBonesUseBitsOneThroughSevenIndependentlyOfEquipment() {
+        for (int state = 0; state < 256; state++) {
+            for (int index = 0; index < 7; index++) {
+                assertEquals((state & (1 << (index + 1))) != 0,
+                        ShipVisualPresentation.appearanceBoneVisible(state, index));
+            }
+        }
+        assertTrue(ShipVisualPresentation.appearanceBoneVisible(2, 0));
+        assertFalse(ShipVisualPresentation.appearanceBoneVisible(1, 0));
+    }
+
+    @Test
     void equipmentUsesOnlyTheCannonBitAndSittingLiftScalesExactlyOnce() {
         for (int state = 0; state < 65536; state++) {
             assertEquals((state & 1) == 1, ShipVisualPresentation.equipmentVisible(state));

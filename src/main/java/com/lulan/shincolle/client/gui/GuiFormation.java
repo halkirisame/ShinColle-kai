@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -65,6 +66,11 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
     private static final int REMOVE_Y = 13;
     private static final int REMOVE_SIZE = 11;
     private static final long REMOVE_CONFIRM_MS = 3000L;
+    private static final int SUMMON_X = 126;
+    private static final int SUMMON_Y = 149;
+    private static final int SUMMON_W = 14;
+    private static final int SUMMON_H = 15;
+    private static final int HELP_LINE_COUNT = 12;
     /**
      * Currently selected ship slot (0-5)
      */
@@ -79,6 +85,8 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
     private long lastSlotClickTime = 0L;
     private int pendingRemoveSlot = -1;
     private long pendingRemoveUntil = 0L;
+    private int pendingSummonTeam = -1;
+    private long pendingSummonUntil = 0L;
     /**
      * Team name rename input field (legacy formation GUI behavior)
      */
@@ -98,6 +106,7 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
     protected void init() {
         super.init();
         this.pendingRemoveSlot = -1;
+        this.pendingSummonTeam = -1;
         // Initialize selected team from capability
         CapaTeitoku capa = getCapaTeitoku();
         if (capa != null) {
@@ -154,7 +163,12 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
             }
         }
 
-        // Entity not loaded - show persistent ship UID
+        Component syncedName = capa.getSyncedShipName(team, slot);
+        if (syncedName != null) {
+            return syncedName.getString();
+        }
+
+        // No entity or matching server name - show persistent ship UID.
         return "Ship #" + shipUID;
     }
 
@@ -206,6 +220,10 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
         }
 
         // Draw formation position spots (in the upper left area)
+        graphics.fill(this.leftPos + SUMMON_X, this.topPos + SUMMON_Y,
+                this.leftPos + SUMMON_X + SUMMON_W, this.topPos + SUMMON_Y + SUMMON_H,
+                this.pendingSummonTeam == this.teamClicked ? 0xCCFF4444 : 0x88447799);
+
         int spotAreaX = this.leftPos + 10;
         int spotAreaY = this.topPos + 10;
         CapaTeitoku capa = getCapaTeitoku();
@@ -231,6 +249,12 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         CapaTeitoku capa = getCapaTeitoku();
         int formatID = getFormationID();
+        String summon = I18n.get("gui.shincolle_kai.formation.summon.label");
+        graphics.drawString(this.font, summon, SUMMON_X + (SUMMON_W - this.font.width(summon)) / 2,
+                SUMMON_Y + 4, 0xFFFFFF, true);
+
+        graphics.drawString(this.font, I18n.get("gui.shincolle_kai.formation.help"), 6, 182,
+                isHelpHovered(mouseX - this.leftPos, mouseY - this.topPos) ? 0xFFFFFF : 0xAAAAAA, true);
 
         // Draw team name / unit name centered
         String unitName;
@@ -341,6 +365,21 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int mx = (int) mouseX - this.leftPos;
         int my = (int) mouseY - this.topPos;
+        if (mx >= SUMMON_X && mx < SUMMON_X + SUMMON_W && my >= SUMMON_Y && my < SUMMON_Y + SUMMON_H) {
+            this.pendingRemoveSlot = -1;
+            this.lastSlotClicked = -1;
+            long now = System.currentTimeMillis();
+            if (this.pendingSummonTeam == this.teamClicked && now < this.pendingSummonUntil) {
+                ModNetworking.sendToServer(new C2SGUIInputPacket(C2SGUIInputPacket.SummonTeam,
+                        new int[]{C2SGUIInputPacket.SummonTeam, this.teamClicked}));
+                this.pendingSummonTeam = -1;
+            } else {
+                this.pendingSummonTeam = this.teamClicked;
+                this.pendingSummonUntil = now + REMOVE_CONFIRM_MS;
+            }
+            return true;
+        }
+        this.pendingSummonTeam = -1;
 
         CapaTeitoku removeCapa = getCapaTeitoku();
         if (removeCapa != null && removeCapa.getTeamMember(teamClicked, listClicked) > 0
@@ -509,11 +548,25 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
         if (System.currentTimeMillis() >= this.pendingRemoveUntil) {
             this.pendingRemoveSlot = -1;
         }
+        if (System.currentTimeMillis() >= this.pendingSummonUntil) this.pendingSummonTeam = -1;
         this.renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         this.renderTooltip(graphics, mouseX, mouseY);
         int mx = mouseX - this.leftPos;
         int my = mouseY - this.topPos;
+        if (isHelpHovered(mx, my)) {
+            List<Component> help = new ArrayList<>();
+            help.add(Component.translatable("gui.shincolle_kai.formation.help.title"));
+            for (int i = 1; i <= HELP_LINE_COUNT; i++) {
+                help.add(Component.translatable("gui.shincolle_kai.formation.help." + i));
+            }
+            graphics.renderTooltip(this.font, help, Optional.empty(), mouseX, mouseY);
+        }
+        if (mx >= SUMMON_X && mx < SUMMON_X + SUMMON_W && my >= SUMMON_Y && my < SUMMON_Y + SUMMON_H) {
+            graphics.renderTooltip(this.font, Component.translatable(this.pendingSummonTeam == this.teamClicked
+                    ? "gui.shincolle_kai.formation.summon.confirm" : "gui.shincolle_kai.formation.summon"),
+                    mouseX, mouseY);
+        }
         if (mx >= SHIP_GUI_RANGE_X && mx < SHIP_GUI_RANGE_X + SHIP_GUI_RANGE_W
                 && my >= SHIP_GUI_RANGE_Y && my < SHIP_GUI_RANGE_Y + SHIP_GUI_RANGE_H) {
             graphics.renderTooltip(this.font, List.of(
@@ -528,6 +581,10 @@ public class GuiFormation extends AbstractContainerScreen<ContainerFormation> {
                     ? "gui.shincolle_kai.formation.remove_confirm" : "gui.shincolle_kai.formation.remove"),
                     mouseX, mouseY);
         }
+    }
+
+    private boolean isHelpHovered(int mouseX, int mouseY) {
+        return mouseX >= 4 && mouseX <= 44 && mouseY >= 179 && mouseY <= 191;
     }
 
     private boolean isRemoveButtonHovered(double mouseX, double mouseY) {

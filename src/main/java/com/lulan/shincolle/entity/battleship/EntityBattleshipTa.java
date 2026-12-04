@@ -4,9 +4,13 @@ import com.lulan.shincolle.ai.ShipPickItemGoal;
 import com.lulan.shincolle.ai.ShipRangeAttackGoal;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.IShipSummonAttack;
+import com.lulan.shincolle.entity.other.EntityRensouhou;
+import com.lulan.shincolle.entity.other.EntityRensouhouS;
 import com.lulan.shincolle.handler.ConfigHandler;
+import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.reference.ID;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 
@@ -91,6 +95,35 @@ public class EntityBattleshipTa extends BasicEntityShip implements IShipSummonAt
                 this.applyMarriageFleetAura(shipLevel / 80, 50 + shipLevel, MobEffects.MOVEMENT_SPEED);
             }
         }
+    }
+
+    @Override
+    public boolean attackEntityWithAmmo(Entity target) {
+        if (!decrAmmoNum(0, 4 * this.getAmmoConsumption())) return false;
+        if (this.numRensouhou <= 0) return false;
+        this.numRensouhou--;
+
+        if (this.random.nextInt(10) > 7) {
+            this.playVoice(getCustomSound(1, this), this.getSoundVolume(), this.getVoicePitch());
+        }
+        addShipExp(ConfigHandler.expGain[1] * 2);
+        decrGrudgeNum(ConfigHandler.consumeGrudgeAction[0] * 4);
+        decrMorale(1);
+        setCombatTick(this.tickCount);
+        triggerAttackAnimation();
+
+        EntityRensouhou summon = createRensouhou();
+        summon.initAttrs(this, target, 0);
+        this.level().addFreshEntity(summon);
+        applyEmotesReaction(3);
+        if (ConfigHandler.canFlare()) this.flareTarget(target);
+        return true;
+    }
+
+    private EntityRensouhou createRensouhou() {
+        return (getStateEmotion(ID.S.State) & 1) != 0
+                ? new EntityRensouhou(ModEntities.RENSOUHOU.get(), this.level())
+                : new EntityRensouhouS(ModEntities.RENSOUHOU_S.get(), this.level());
     }
 
     @Override

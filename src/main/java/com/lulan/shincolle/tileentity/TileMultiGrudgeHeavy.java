@@ -627,6 +627,8 @@ public class TileMultiGrudgeHeavy extends BasicTileInventory implements MenuProv
         }
         decrFluidFuel();
 
+        int previousProgress = powerConsumed;
+        int previousFuel = powerRemained;
         if (canBuild()) {
             int instantSlot = findInstantConstructionSlot();
             if (instantSlot >= 0) {
@@ -669,6 +671,8 @@ public class TileMultiGrudgeHeavy extends BasicTileInventory implements MenuProv
         if (sendUpdate || syncTime > 12000) {
             syncTime = 0;
             setChanged();
+        } else if (powerConsumed != previousProgress || powerRemained != previousFuel) {
+            level.blockEntityChanged(worldPosition);
         }
     }
 
@@ -729,7 +733,7 @@ public class TileMultiGrudgeHeavy extends BasicTileInventory implements MenuProv
      */
     private boolean recycleShipSpawnEgg(ItemStack stack) {
         if (ShipSpawnEgg.isSavedEgg(stack)) return false;
-        ItemStack[] recycledItems = ShipCalc.getKaitaiItems(ShipSpawnEgg.getShipClass(stack));
+        ItemStack[] recycledItems = ShipCalc.getKaitaiItems(ShipSpawnEgg.getRecycleId(stack), level.random);
         ResourceAmount totalAmount = ResourceAmount.ZERO;
         try {
             for (ItemStack recycled : recycledItems) {

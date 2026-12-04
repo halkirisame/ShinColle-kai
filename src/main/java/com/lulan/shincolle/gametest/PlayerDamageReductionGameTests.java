@@ -251,14 +251,34 @@ public final class PlayerDamageReductionGameTests {
             this.helper.assertTrue(plane != null, "Could not create aircraft");
             plane.setHost(host);
             prepare(plane);
-            Consumer<Entity> attack = heavy ? plane::attackEntityWithHeavyAmmo : plane::attackEntityWithAmmo;
+            Consumer<Entity> attack = heavy ? target -> {
+                plane.attackEntityWithHeavyAmmo(target);
+                DamageCapture capture = target == this.player ? this.player.damage : this.cow.damage;
+                this.helper.assertTrue(capture.calls == 0, "Heavy launch must not hurt immediately");
+                var missiles = this.helper.getLevel().getEntitiesOfClass(EntityAbyssMissile.class,
+                        plane.getBoundingBox().inflate(2));
+                this.helper.assertTrue(missiles.size() == 1, "Heavy launch must create one missile");
+                EntityAbyssMissile missile = this.entities.add(missiles.get(0));
+                missile.setPos(target.position());
+                missile.velX = missile.velY = missile.velZ = 0;
+                missile.tickCount = missile.life + 1;
+                missile.tick();
+                this.helper.assertTrue(missile.isRemoved(), "Heavy impact must consume missile");
+            } : plane::attackEntityWithAmmo;
             checkDirect(plane.getAttrs(), attack);
             setDamage(plane.getAttrs(), 100F);
             host.getAttrs().setAttrsBuffed(ID.Attrs.CRI, 1F);
             this.helper.assertTrue(host.getAttrs().getAttrsBuffed(ID.Attrs.CRI) == 1F, "Critical fixture was ignored");
             checkInput(attack, this.player, this.player.damage, 37.5F);
             checkInput(attack, this.cow, this.cow.damage, 150F);
-            checkMiss(host, attack);
+            if (heavy) {
+                host.getAttrs().setAttrsBuffed(ID.Attrs.CRI, 0F);
+                host.getAttrs().setAttrsBuffed(ID.Attrs.MISS, 0F);
+                host.getRand().setSeed(4096L);
+                checkInput(attack, this.player, this.player.damage, 0F);
+            } else {
+                checkMiss(host, attack);
+            }
         }
 
         private void checkMiss(IShipAttackBase host, Consumer<Entity> attack) {

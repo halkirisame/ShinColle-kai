@@ -1,16 +1,21 @@
 package com.lulan.shincolle.network;
 
 import com.lulan.shincolle.capability.CapaTeitoku;
+import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.client.gui.GuiDesk;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.server.CacheDataShip;
+import com.lulan.shincolle.server.ServerDataManager;
 import com.lulan.shincolle.team.TeamData;
 import com.lulan.shincolle.utility.LogHelper;
 import com.lulan.shincolle.utility.PacketHelper;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
@@ -129,6 +134,9 @@ public class S2CGUISyncPacket {
         for (int i = 0; i < CapaTeitoku.TEAM_NUM; i++) {
             buf.writeByte(capa.getShipGuiRangeStage(i));
         }
+        for (int ability : ConfigHandler.ringAbility) {
+            buf.writeInt(ability);
+        }
     }
 
     // ========== Factory Methods ==========
@@ -203,6 +211,21 @@ public class S2CGUISyncPacket {
                 buf.writeInt(capa.getTeamMember(teamId, i));
                 buf.writeInt(capa.getTeamSID(teamId, i));
                 buf.writeBoolean(capa.isShipSelected(teamId, i));
+                int uid = capa.getTeamMember(teamId, i);
+                CacheDataShip record = ServerDataManager.getShipWorldData(uid);
+                BasicEntityShip ship = ServerDataManager.getShipByUID(uid);
+                if (ship == null && record != null && record.entityNBT != null
+                        && record.entityNBT.hasUUID("UUID")) {
+                    var server = ServerDataManager.getServer();
+                    ServerLevel level = server != null ? server.getLevel(record.dimension) : null;
+                    Entity entity = level != null ? level.getEntity(record.entityNBT.getUUID("UUID")) : null;
+                    if (entity instanceof BasicEntityShip candidate && candidate.getShipUID() == uid) {
+                        ship = candidate;
+                    }
+                }
+                Component name = ship != null ? ship.getDisplayName() : record != null ? record.savedName() : null;
+                buf.writeBoolean(name != null);
+                if (name != null) buf.writeComponent(name);
             }
         });
         return new S2CGUISyncPacket(SyncPlayerProp_ShipsInTeam, data);
@@ -459,6 +482,10 @@ public class S2CGUISyncPacket {
         if (capa == null)
             return;
 
+        readPlayerProp(buf, capa);
+    }
+
+    private static void readPlayerProp(FriendlyByteBuf buf, CapaTeitoku capa) {
         readPlayerMisc(buf, capa);
 
         // formation IDs (9)
@@ -500,6 +527,11 @@ public class S2CGUISyncPacket {
             int stage = buf.readByte();
             capa.setShipGuiRangeStage(i, stage >= 0 && stage <= 2 ? stage : 0);
         }
+        int[] abilities = new int[5];
+        for (int i = 0; i < abilities.length; i++) {
+            abilities[i] = buf.readInt();
+        }
+        ConfigHandler.syncedRingAbility = abilities;
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -532,6 +564,10 @@ public class S2CGUISyncPacket {
         if (capa == null)
             return;
 
+        readShipsAll(buf, capa);
+    }
+
+    private static void readShipsAll(FriendlyByteBuf buf, CapaTeitoku capa) {
         capa.setSelectTeam(buf.readInt());
 
         // formation IDs
@@ -558,6 +594,10 @@ public class S2CGUISyncPacket {
         if (capa == null)
             return;
 
+        readShipsInTeam(buf, capa);
+    }
+
+    private static void readShipsInTeam(FriendlyByteBuf buf, CapaTeitoku capa) {
         int teamId = buf.readInt();
         capa.setFormatID(teamId, buf.readByte());
 
@@ -569,6 +609,8 @@ public class S2CGUISyncPacket {
             capa.setTeamMember(teamId, i, buf.readInt());
             capa.setTeamSID(teamId, i, buf.readInt());
             capa.setShipSelected(teamId, i, buf.readBoolean());
+            capa.setSyncedShipName(teamId, i, capa.getTeamMember(teamId, i),
+                    buf.readBoolean() ? buf.readComponent() : null);
         }
     }
 

@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
  */
 public class EntityDestroyerInazumaMob extends BasicEntityShipHostile implements IShipRiderType {
 
-    public boolean isRaiden;
     private float entityWidth = 0.5F;
     private float entityHeight = 1.5F;
 
@@ -28,7 +27,6 @@ public class EntityDestroyerInazumaMob extends BasicEntityShipHostile implements
         this.setStateMinor(ID.M.ShipType, ID.ShipType.DESTROYER);
         this.setStateMinor(ID.M.DamageType, ID.ShipDmgType.DESTROYER);
         this.setStateMinor(ID.M.NumState, 1);
-        this.isRaiden = false;
 
         // hostile flags: no air attacks
         this.StateFlag[ID.F.AtkType_AirLight] = false;
@@ -91,6 +89,15 @@ public class EntityDestroyerInazumaMob extends BasicEntityShipHostile implements
 
     @Override
     public void setRiderType(int type) {
+    }
+
+    public boolean isRaiden() {
+        return this.getPassengers().stream().anyMatch(EntityDestroyerIkazuchiMob.class::isInstance);
+    }
+
+    @Override
+    public int getRidingState() {
+        return isRaiden() ? 2 : 0;
     }
 
 }

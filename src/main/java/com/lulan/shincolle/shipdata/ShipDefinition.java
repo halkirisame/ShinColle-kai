@@ -14,7 +14,7 @@ public record ShipDefinition(ShipDefinitionId id, int schema, String displayName
                              Map<String, Double> baseStats, Map<String, Double> growth,
                               Equipment equipment, Construction construction, Acquisition spawn, Behavior behavior,
                               Dimensions dimensions, double mountOffset, int equipType, ResourceLocation attackProfile,
-                               Map<String, Double> hostileModifiers, HostileVariants hostileVariants) {
+                                Map<String, Double> hostileModifiers, HostileVariants hostileVariants, int appearanceStates) {
     public ShipDefinition {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(displayName, "displayName");

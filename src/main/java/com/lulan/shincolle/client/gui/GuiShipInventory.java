@@ -10,7 +10,6 @@ import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.BasicEntityShipCV;
 import com.lulan.shincolle.entity.ShipLevelCapSummary;
-import com.lulan.shincolle.entity.battleship.EntityBattleshipTa;
 import com.lulan.shincolle.entity.destroyer.EntityDestroyerShimakaze;
 import com.lulan.shincolle.equip.ShipEquipSlots;
 import com.lulan.shincolle.item.ShipAttributeTooltipFormatter;
@@ -322,8 +321,7 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
      */
     private static int[] appearanceBits(BasicEntityShip ship) {
         int count = Mth.clamp(ship.getStateMinor(ID.M.NumState), 0, 8);
-        int firstBit = ship instanceof EntityBattleshipTa
-                || ship instanceof EntityDestroyerShimakaze ? 1 : 0;
+        int firstBit = ship instanceof EntityDestroyerShimakaze ? 1 : 0;
         int[] bits = new int[Math.max(0, count - firstBit)];
         for (int i = 0; i < bits.length; i++) {
             bits[i] = i + firstBit;

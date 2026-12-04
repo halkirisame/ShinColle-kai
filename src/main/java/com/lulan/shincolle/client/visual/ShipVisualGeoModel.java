@@ -12,6 +12,7 @@ import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.loading.object.BakedModelFactory;
 import software.bernie.geckolib.loading.object.GeometryTree;
 import software.bernie.geckolib.model.GeoModel;
+import java.util.List;
 
 /** Mutable baked bones belong to this one entity, never to the shared resource snapshot. */
 public final class ShipVisualGeoModel extends GeoModel<ShipVisualAnimatable> {
@@ -53,7 +54,7 @@ public final class ShipVisualGeoModel extends GeoModel<ShipVisualAnimatable> {
 
     @Override
     public void setCustomAnimations(ShipVisualAnimatable entity, long instanceId, AnimationState<ShipVisualAnimatable> state) {
-        applyPresentation(entity.expression(state.getPartialTick()), entity.equipmentVisible());
+        applyPresentation(entity.expression(state.getPartialTick()), entity.appearanceState());
         var data = state.getData(DataTickets.ENTITY_MODEL_DATA);
         String headRole = visual.rig().get("head");
         if (headRole != null) {
@@ -95,7 +96,7 @@ public final class ShipVisualGeoModel extends GeoModel<ShipVisualAnimatable> {
         return false;
     }
 
-    void applyPresentation(ShipVisualPresentation.Expression expression, boolean equipmentVisible) {
+    void applyPresentation(ShipVisualPresentation.Expression expression, int appearanceState) {
         visual.expressions().forEach((slot, bones) -> {
             for (int index = 0; index < bones.size(); index++) {
                 var visibility = ShipVisualPresentation.visibility(slot, index, expression,
@@ -107,10 +108,19 @@ public final class ShipVisualGeoModel extends GeoModel<ShipVisualAnimatable> {
             }
         });
         String equipment = visual.rig().get("equipment");
+        boolean equipmentVisible = ShipVisualPresentation.equipmentVisible(appearanceState);
         if (equipment != null) getBone(equipment).ifPresent(bone -> {
             bone.setHidden(!equipmentVisible);
             bone.setChildrenHidden(!equipmentVisible);
         });
+        List<String> appearanceBones = visual.definition().appearanceBones();
+        for (int index = 0; index < appearanceBones.size(); index++) {
+            boolean visible = ShipVisualPresentation.appearanceBoneVisible(appearanceState, index);
+            getBone(appearanceBones.get(index)).ifPresent(bone -> {
+                bone.setHidden(!visible);
+                bone.setChildrenHidden(!visible);
+            });
+        }
     }
 
     /** Applied only to the drawing matrix, never fed back into animation snapshots or entity position. */

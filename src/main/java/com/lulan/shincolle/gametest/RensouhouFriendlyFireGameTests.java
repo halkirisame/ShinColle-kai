@@ -291,9 +291,9 @@ public final class RensouhouFriendlyFireGameTests {
                     player.setItemInHand(InteractionHand.MAIN_HAND, pointer);
                     this.host.interactAt(player, new Vec3(0D, this.host.getBbHeight() * 0.5D, 0D),
                             InteractionHand.MAIN_HAND);
-                    this.host.setSensitiveBody(this.host.getBodyIDFromHeight(this.host.getHitHeight()));
+                    this.host.setSensitiveBody(this.host.getHitBodyID());
                     h.assertTrue(this.host.getEmotesTick() == 0 && this.host.getHitHeight() == 50
-                            && this.host.getSensitiveBody() == this.host.getBodyIDFromHeight(50)
+                            && this.host.getSensitiveBody() == this.host.getHitBodyID(50, this.host.getHitAngle())
                             && BuffHelper.getMoraleLevel(this.host.getMorale() + ConfigHandler.caressBaseMorale())
                             == ID.Morale.Tired && PointerItem.getMode(pointer) == 3,
                             "Caress cooldown, sensitive body, tired morale and pointer mode fixtures");

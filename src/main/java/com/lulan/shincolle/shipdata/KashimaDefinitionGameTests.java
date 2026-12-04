@@ -23,6 +23,43 @@ public final class KashimaDefinitionGameTests {
 
     private KashimaDefinitionGameTests() { }
 
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = "isolated_kashima_appearance")
+    public static void kashimaExposesCaseToggleAndShrinkingDefinitionClearsItsBit(GameTestHelper helper) {
+        fixture(helper, entities -> {
+            ShipDefinitionRegistry registry = ShipDefinitionRegistry.server();
+            var original = registry.all();
+            GenericShipEntity ship = (GenericShipEntity) GenericShipSpawner.create(helper.getLevel(), KASHIMA, false, null);
+            GenericShipEntity yukikaze = (GenericShipEntity) GenericShipSpawner.create(helper.getLevel(),
+                    ShipDefinitionId.parse("shincolle_kai:yukikaze"), false, null);
+            helper.assertTrue(ship != null && yukikaze != null, "Appearance fixtures not spawnable");
+            entities.add(ship);
+            entities.add(yukikaze);
+            helper.assertTrue(ship.getStateMinor(ID.M.NumState) == 2 && ship.isAppearanceBitToggleable(1)
+                    && !ship.isAppearanceBitToggleable(2) && !yukikaze.isAppearanceBitToggleable(1),
+                    "Only Kashima must expose the second appearance toggle");
+            helper.assertTrue(ship.getStateEmotion(ID.S.State) == 0, "Kashima case must be hidden by default");
+            ship.setStateEmotion(ID.S.State, 3, false);
+            var reduced = new ShipDefinitionValidator().validate(KASHIMA, com.google.gson.JsonParser.parseString("""
+                    {"schema":1,"ship_type":"shincolle_kai:destroyer","visual":"shincolle_kai:kashima",
+                     "base_stats":{},"appearance_states":1}
+                    """), ignored -> { });
+            var fixture = new java.util.HashMap<>(original);
+            fixture.put(KASHIMA, reduced);
+            try {
+                registry.reload(() -> fixture);
+                ship.initialize(KASHIMA);
+                helper.assertTrue(ship.getStateMinor(ID.M.NumState) == 1 && ship.getStateEmotion(ID.S.State) == 1
+                        && !ship.isAppearanceBitToggleable(1), "Shrinking appearance count must clear inaccessible bits");
+                registry.reload(() -> original);
+                ship.initialize(KASHIMA);
+                helper.assertTrue(ship.getStateMinor(ID.M.NumState) == 2 && ship.getStateEmotion(ID.S.State) == 1,
+                        "Restoring the definition must not restore the cleared case bit");
+            } finally {
+                registry.reload(() -> original);
+            }
+        });
+    }
+
     @GameTest(template = "empty", templateNamespace = "minecraft")
     public static void officialKashimaSpawnsAlliedWithSupportStatsOnDedicatedServer(GameTestHelper helper) {
         fixture(helper, entities -> {

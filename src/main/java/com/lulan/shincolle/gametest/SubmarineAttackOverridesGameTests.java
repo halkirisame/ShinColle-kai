@@ -478,11 +478,15 @@ public final class SubmarineAttackOverridesGameTests {
 
     private static void scene(GameTestHelper helper, BiConsumer<GameTestEntities, RecordingTarget> body) {
         GameTestEntities.whenPositionsTicking(helper, () -> {
+            double scale = ConfigHandler.grudgeConsumptionScale;
             try (GameTestEntities entities = GameTestEntities.open(helper)) {
+                ConfigHandler.grudgeConsumptionScale = 1D;
                 RecordingTarget target = entities.add(new RecordingTarget(helper.getLevel()));
                 target.setPos(helper.absoluteVec(TARGET));
                 body.accept(entities, target);
                 helper.succeed();
+            } finally {
+                ConfigHandler.grudgeConsumptionScale = scale;
             }
         }, START, TARGET, ShipConsumptionDefaultsGameTests.SPAWN);
     }

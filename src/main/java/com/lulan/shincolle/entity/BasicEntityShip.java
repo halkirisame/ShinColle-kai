@@ -154,6 +154,7 @@ public abstract class BasicEntityShip extends TamableAnimal
     private Boolean lastObservedNoFuel;
     @Nullable
     private net.minecraft.nbt.ListTag deathCuriosSnapshot;
+    private long nextDeathEggAttempt;
     /**
      * owner name
      */
@@ -197,6 +198,7 @@ public abstract class BasicEntityShip extends TamableAnimal
     protected double ShipPrevY;
     protected double ShipPrevZ;
     private boolean hasPreviousTravelSample = false;
+    private float grudgeCarry;
     /**
      * ship attributes: hp, def, atk, ...
      */
@@ -469,7 +471,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     public void travel(Vec3 travelVec) {
-        if (this.isInWater()) {
+        if (this.isInWater() || !this.canFly() && this.isInLava()) {
             EntityHelper.moveEntityInFluid(this, travelVec);
             // Apply position change from deltaMovement; don't call super.travel()
             // to avoid vanilla water buoyancy stacking with custom fluid motion
@@ -609,6 +611,7 @@ public abstract class BasicEntityShip extends TamableAnimal
     public void readAdditionalSaveData(CompoundTag nbt) {
         if (this.targetAuthorityGoal != null) this.targetAuthorityGoal.clearOwnerAssist();
         this.hasPreviousTravelSample = false;
+        this.grudgeCarry = 0F;
         super.readAdditionalSaveData(nbt);
         this.setManualTarget(null);
         this.formationState.invalidate();
@@ -1439,6 +1442,7 @@ public abstract class BasicEntityShip extends TamableAnimal
             applyEmotesReaction(3);
 
             ShipOnHitEffects.dispatch(this, target, atk);
+            applyAttackPostMotion(1, target, true, atk);
         }
 
         return isTargetHurt;
@@ -1844,6 +1848,9 @@ public abstract class BasicEntityShip extends TamableAnimal
             if (hunger != null)
                 level = hunger.getAmplifier() + 1;
             value = (int) ((float) value * (1F + level * 2F));
+            float scaled = (float) (value * ConfigHandler.grudgeConsumptionScale + this.grudgeCarry);
+            value = (int) scaled;
+            this.grudgeCarry = scaled - value;
         }
         // if grudge++, apply grudge modifier
         else if (value < 0) {
@@ -3989,6 +3996,10 @@ public abstract class BasicEntityShip extends TamableAnimal
         if (this.deathTime >= ConfigHandler.deathTime()) {
             // spawn ship egg
             if (!this.level().isClientSide() && this.getStateFlag(ID.F.CanDrop)) {
+                long now = this.level().getGameTime();
+                if (now < this.nextDeathEggAttempt) {
+                    return;
+                }
                 // prevent multiple drops
                 this.setStateFlag(ID.F.CanDrop, false);
 
@@ -4044,10 +4055,15 @@ public abstract class BasicEntityShip extends TamableAnimal
                         this.getY() + 0.5D,
                         this.getZ(),
                         egg);
-                if (this.level().addFreshEntity(entityItem)) {
-                    this.updateSunkLocation(BlockPos.containing(
-                            entityItem.getX(), entityItem.getY(), entityItem.getZ()));
+                if (!this.level().addFreshEntity(entityItem)) {
+                    this.setStateFlag(ID.F.CanDrop, true);
+                    // Keep the death timer representable by vanilla's NBT short while waiting.
+                    this.deathTime = Math.max(1, ConfigHandler.deathTime());
+                    this.nextDeathEggAttempt = now + 20;
+                    return;
                 }
+                this.updateSunkLocation(BlockPos.containing(
+                        entityItem.getX(), entityItem.getY(), entityItem.getZ()));
             }
 
             // set dead
@@ -4195,6 +4211,33 @@ public abstract class BasicEntityShip extends TamableAnimal
             com.lulan.shincolle.handler.ShipFollowRecallHandler.cancelOwnedShip(this, previous,
                     com.lulan.shincolle.ai.domain.movement.RecallCancellation.OWNER_CHANGED);
         }
+    }
+
+    /** Move directly to an explicit destination while retaining the source if the transfer is refused. */
+    public boolean teleportForCommand(ServerLevel destination, Vec3 position) {
+        if (this.isRemoved() || !(this.level() instanceof ServerLevel source)) {
+            return false;
+        }
+        if (source == destination) {
+            this.teleportTo(position.x, position.y, position.z);
+            return this.position().equals(position);
+        }
+        if (!net.minecraftforge.common.ForgeHooks.onTravelToDimension(this, destination.dimension())
+                || !(this.getType().create(destination) instanceof BasicEntityShip transferred)) {
+            return false;
+        }
+        transferred.restoreFrom(this);
+        transferred.moveTo(position.x, position.y, position.z, this.getYRot(), this.getXRot());
+        if (!transferred.position().equals(position) || !destination.addWithUUID(transferred)) {
+            transferred.invalidateCaps();
+            return false;
+        }
+        this.unRide();
+        this.removeAfterChangingDimensions();
+        ServerDataManager.updateShipID(transferred);
+        source.resetEmptyTime();
+        destination.resetEmptyTime();
+        return true;
     }
 
     @Override
@@ -4353,7 +4396,7 @@ public abstract class BasicEntityShip extends TamableAnimal
         valueConsume += this.getGrudgeConsumption();
 
         // eat grudge
-        decrGrudgeNum(valueConsume);
+        decrGrudgeNum(this.isOrderedToSit() ? 0 : valueConsume);
 
         // update pos
         ShipPrevX = getX();
@@ -4363,6 +4406,17 @@ public abstract class BasicEntityShip extends TamableAnimal
     }
 
     // ========== Body / Outfit ==========
+
+    @Override
+    public boolean isCurrentlyGlowing() {
+        if (this.level().isClientSide() && this.isInvisible()) {
+            Player player = ClientRuntimeHelper.getClientPlayer();
+            if (player != null && TeamHelper.checkSameOwner(this, player)) {
+                return true;
+            }
+        }
+        return super.isCurrentlyGlowing();
+    }
 
     /**
      * Get body height stand for scale level.
@@ -4382,33 +4436,43 @@ public abstract class BasicEntityShip extends TamableAnimal
         return BodyHeightSit[0];
     }
 
-    /**
-     * Get body ID from hit height.
-     */
-    public int getBodyIDFromHeight(int hitHeight) {
-        if (hitHeight > 80)
-            return ID.Body.Head;
-        else if (hitHeight > 70)
-            return ID.Body.Face;
-        else if (hitHeight > 60)
-            return ID.Body.Neck;
-        else if (hitHeight > 50)
-            return ID.Body.Chest;
-        else if (hitHeight > 40)
-            return ID.Body.UBelly;
-        else if (hitHeight > 30)
-            return ID.Body.Belly;
-        else if (hitHeight > 20)
-            return ID.Body.Butt;
-        else
-            return ID.Body.Leg;
+    /** Height band, from the top (0) through the legs (6), using the current pose. */
+    public int getBodyHeightBand(int hitHeight) {
+        byte[] heights = this.getIsSitting() ? this.BodyHeightSit : this.BodyHeightStand;
+        for (int band = 0; band < heights.length; band++) {
+            if (hitHeight > heights[band]) {
+                return band;
+            }
+        }
+        return heights.length;
     }
 
-    /**
-     * Get hit angle ID. 0:front, 1:back
-     */
-    public int getHitAngleID(int hitAngle) {
-        return (hitAngle > 90 && hitAngle < 270) ? 1 : 0;
+    /** Upper and lower debug bounds in percent, including the space above and below the body. */
+    public int[] getBodyRangeFromHeight(int hitHeight) {
+        byte[] heights = this.getIsSitting() ? this.BodyHeightSit : this.BodyHeightStand;
+        int band = this.getBodyHeightBand(hitHeight);
+        return new int[]{band == 0 ? 120 : heights[band - 1],
+                band == heights.length ? -20 : heights[band]};
+    }
+
+    public int getHitBodyID() {
+        return this.getHitBodyID(this.getHitHeight(), this.getHitAngle());
+    }
+
+    /** Resolve a contact without changing the saved contact or sensitive part. */
+    public int getHitBodyID(int hitHeight, int hitAngle) {
+        int angle = (hitAngle + 90) % 360;
+        boolean front = angle >= 110 && angle < 250;
+        boolean back = angle < 70 || angle >= 290;
+        return switch (this.getBodyHeightBand(hitHeight)) {
+            case 0 -> ID.Body.Top;
+            case 1 -> front ? ID.Body.Face : ID.Body.Head;
+            case 2 -> ID.Body.Neck;
+            case 3 -> front ? ID.Body.Chest : back ? ID.Body.Back : ID.Body.Arm;
+            case 4 -> front ? ID.Body.Belly : back ? ID.Body.Butt : ID.Body.Arm;
+            case 5 -> front ? ID.Body.UBelly : ID.Body.Butt;
+            default -> ID.Body.Leg;
+        };
     }
 
     /**
@@ -4520,14 +4584,8 @@ public abstract class BasicEntityShip extends TamableAnimal
      * Check if player is caressing the ship's body.
      */
     public void checkCaressed() {
-        int hitBody = this.getBodyIDFromHeight(this.getHitHeight());
-
-        // Original 1.10.2:
-        // if (hit == BodyHeight.TOP || hit == BodyHeight.HEAD ||
-        //     hit == BodyHeight.NECK || hit == BodyHeight.CHEST)
-        // The current height model splits the original upper/head band into Head and Face.
-        if (hitBody == ID.Body.Head || hitBody == ID.Body.Face
-                || hitBody == ID.Body.Neck || hitBody == ID.Body.Chest) {
+        int band = this.getBodyHeightBand(this.getHitHeight());
+        if (band <= 3) {
             this.setStateEmotion(ID.S.Emotion3, ID.Emotion3.CARESS, false);
             this.setStateTimer(ID.T.Emotion3Time, 80);
         }
@@ -4780,7 +4838,7 @@ public abstract class BasicEntityShip extends TamableAnimal
      */
     public void reactionNormal() {
         int m = this.getMorale();
-        int body = this.getBodyIDFromHeight(this.getHitHeight());
+        int body = this.getHitBodyID();
         int baseMorale = (int) ((float) ConfigHandler.caressBaseMorale() * 2.5F);
 
         switch (BuffHelper.getMoraleLevel(m)) {
@@ -4967,7 +5025,7 @@ public abstract class BasicEntityShip extends TamableAnimal
      * Reaction when stranger caresses the ship.
      */
     public void reactionStranger() {
-        int body = this.getBodyIDFromHeight(this.getHitHeight());
+        int body = this.getHitBodyID();
 
         if (body == getSensitiveBody()) {
             this.setStateEmotion(ID.S.Emotion, ID.Emotion.ANGRY, true);
@@ -5047,7 +5105,7 @@ public abstract class BasicEntityShip extends TamableAnimal
      * Reaction emotes when damaged.
      */
     public void reactionDamaged() {
-        int body = this.getBodyIDFromHeight(this.getHitHeight());
+        int body = this.getHitBodyID();
 
         switch (BuffHelper.getMoraleLevel(this.getMorale())) {
             case ID.Morale.Excited, ID.Morale.Happy, ID.Morale.Normal:

@@ -7,13 +7,14 @@ import com.lulan.shincolle.network.S2CSpawnParticlePacket;
 import com.lulan.shincolle.reference.ID;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.BaseCommandBlock;
 import net.minecraft.world.phys.AABB;
@@ -28,7 +29,7 @@ import java.util.Map;
  * Command: /shipemotes [emote]
  * Aliases: /em, /emo, /emote, /emotes
  * <p>
- * Plays an emote on the ship entity the player is looking at.
+ * Plays an emote on the ship the player is looking at, or on the sender.
  * Non-entity sources display the emote at their execution position.
  * Available to all players (permission level 0).
  */
@@ -147,40 +148,26 @@ public class ShipCmdEmotes {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         // Main command with optional emote argument
         dispatcher.register(Commands.literal("shipemotes")
-                .executes(ctx -> executeList(ctx.getSource()))
+                .executes(ctx -> executeEmote(ctx.getSource(), null))
                 .then(Commands.argument("emote", StringArgumentType.string())
+                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(EMOTE_MAP.keySet(), builder))
                         .executes(ctx -> executeEmote(ctx.getSource(), StringArgumentType.getString(ctx, "emote")))));
 
         // Aliases
         for (String alias : new String[]{"em", "emo", "emote", "emotes"}) {
             dispatcher.register(Commands.literal(alias)
-                    .executes(ctx -> executeList(ctx.getSource()))
+                    .executes(ctx -> executeEmote(ctx.getSource(), null))
                     .then(Commands.argument("emote", StringArgumentType.string())
+                            .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(EMOTE_MAP.keySet(), builder))
                             .executes(
                                     ctx -> executeEmote(ctx.getSource(), StringArgumentType.getString(ctx, "emote")))));
         }
     }
 
-    private static int executeList(CommandSourceStack source) {
-        StringBuilder sb = new StringBuilder("[ShinColle] Available emotes: ");
-        // Build a list of unique emote names grouped by ID
-        Map<Integer, StringBuilder> idToNames = new java.util.TreeMap<>();
-        for (Map.Entry<String, Integer> entry : EMOTE_MAP.entrySet()) {
-            idToNames.computeIfAbsent(entry.getValue(), k -> new StringBuilder())
-                    .append(entry.getKey()).append("/");
-        }
-        for (Map.Entry<Integer, StringBuilder> entry : idToNames.entrySet()) {
-            String names = entry.getValue().toString();
-            if (names.endsWith("/"))
-                names = names.substring(0, names.length() - 1);
-            sb.append(entry.getKey()).append("=").append(names).append(", ");
-        }
-
-        source.sendSuccess(() -> Component.literal(sb.toString()), false);
-        return 1;
-    }
-
     private static int executeEmote(CommandSourceStack source, String emoteName) {
+        if (emoteName == null) {
+            return showEmote(source, source.getLevel().random.nextInt(30));
+        }
         // Try to parse as integer ID first
         Integer emoteId = null;
         try {
@@ -199,38 +186,40 @@ public class ShipCmdEmotes {
 
         if (emoteId == null) {
             source.sendFailure(Component.literal("[ShinColle] Unknown emote: " + emoteName
-                    + ". Use /shipemotes to see available emotes."));
+                    + ". Press Tab to see available emotes."));
             return 0;
         }
 
-        if (source.getEntity() == null) {
+        return showEmote(source, emoteId);
+    }
+
+    private static int showEmote(CommandSourceStack source, int emoteId) {
+        Entity sender = source.getEntity();
+        if (sender == null) {
             S2CSpawnParticlePacket packet = nonEntityEmotionPacket(source, emoteId);
             Vec3 position = nonEntityEmotionPosition(source);
             ModNetworking.sendToNear(packet, new PacketDistributor.TargetPoint(
                     position.x, position.y, position.z, 64D, source.getLevel().dimension()));
+            source.sendSuccess(() -> Component.literal("[ShinColle] Emote (ID: " + emoteId + ") shown."), false);
             return 1;
         }
 
-        // Get player for raycast
-        ServerPlayer player;
-        try {
-            player = source.getPlayerOrException();
-        } catch (CommandSyntaxException e) {
-            source.sendFailure(Component.literal("[ShinColle] This command must be run by a player."));
-            return 0;
+        Entity target = sender;
+        if (sender instanceof ServerPlayer player) {
+            Vec3 eyePos = player.getEyePosition();
+            Vec3 lookVec = player.getLookAngle();
+            double range = 32.0;
+            Vec3 endPos = eyePos.add(lookVec.scale(range));
+            AABB searchArea = player.getBoundingBox().expandTowards(lookVec.scale(range)).inflate(1.0);
+            EntityHitResult result = ProjectileUtil.getEntityHitResult(player, eyePos, endPos, searchArea,
+                    e -> !e.isSpectator(), range * range);
+            if (result != null && (result.getEntity() instanceof BasicEntityShip
+                    || result.getEntity() instanceof BasicEntityShipHostile)) {
+                target = result.getEntity();
+            }
         }
 
-        // Server-side raycast to find target entity
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getLookAngle();
-        double range = 32.0;
-        Vec3 endPos = eyePos.add(lookVec.scale(range));
-        AABB searchArea = player.getBoundingBox().expandTowards(lookVec.scale(range)).inflate(1.0);
-        EntityHitResult result = ProjectileUtil.getEntityHitResult(player, eyePos, endPos, searchArea,
-                e -> !e.isSpectator(), range * range);
-        Entity target = result != null ? result.getEntity() : null;
-
-        // Check if target is a ship entity (friendly or hostile)
+        boolean appliedToShip = true;
         if (target instanceof BasicEntityShip ship) {
             ship.setStateEmotion(ID.S.Emotion, emoteId, true);
             ship.applyParticleEmotion(emoteId);
@@ -238,17 +227,22 @@ public class ShipCmdEmotes {
             hostileShip.setStateEmotion(ID.S.Emotion, emoteId, true);
             hostileShip.applyParticleEmotion(emoteId);
         } else {
-            source.sendFailure(Component.literal(
-                    "[ShinColle] No ship entity found. Look at a ship entity and try again."));
-            return 0;
+            appliedToShip = false;
+            ModNetworking.sendToNear(entityEmotionPacket(sender, emoteId), new PacketDistributor.TargetPoint(
+                    sender.getX(), sender.getY(), sender.getZ(), 64D, sender.level().dimension()));
         }
 
-        final int resolvedId = emoteId;
-        final String resolvedName = emoteName;
+        String outcome = appliedToShip ? "applied to ship." : "shown.";
         source.sendSuccess(() -> Component.literal(
-                "[ShinColle] Emote '" + resolvedName + "' (ID: " + resolvedId + ") applied to ship."), false);
+                "[ShinColle] Emote (ID: " + emoteId + ") " + outcome), false);
 
         return 1;
+    }
+
+    private static S2CSpawnParticlePacket entityEmotionPacket(Entity sender, int emotion) {
+        int height = (int) (sender.getBbHeight() * (sender instanceof Player ? 0.65F : 0.25F) * 100);
+        byte[] payload = {(byte) (height >> 8), (byte) height, 1, (byte) emotion};
+        return new S2CSpawnParticlePacket((byte) 36, sender.getId(), payload);
     }
 
     private static S2CSpawnParticlePacket nonEntityEmotionPacket(CommandSourceStack source, int emotion) {

@@ -31,7 +31,23 @@ public class ContainerDesk extends AbstractContainerMenu {
      * Client-side constructor (from network)
      */
     public ContainerDesk(int containerId, Inventory playerInv, FriendlyByteBuf buf) {
-        this(containerId, playerInv, buf.readInt(), getDeskTileFromBuf(playerInv.player, buf));
+        super(ModMenuTypes.DESK.get(), containerId);
+        this.guiType = buf.readInt();
+        BlockPos pos = buf.readBlockPos();
+        BlockEntity be = guiType == 0 ? playerInv.player.level().getBlockEntity(pos) : null;
+        this.tile = be instanceof TileEntityDesk desk ? desk : null;
+        if (guiType == 0) {
+            int function = buf.readInt();
+            int chapter = buf.readInt();
+            int page = buf.readInt();
+            int zoom = buf.readInt();
+            if (tile != null) {
+                tile.setGuiFunc(function);
+                tile.setBookChap(chapter);
+                tile.setBookPage(page);
+                tile.setRadarZoomLv(zoom);
+            }
+        }
     }
 
     /**
@@ -41,15 +57,6 @@ public class ContainerDesk extends AbstractContainerMenu {
         super(ModMenuTypes.DESK.get(), containerId);
         this.guiType = guiType;
         this.tile = tile;
-    }
-
-    private static TileEntityDesk getDeskTileFromBuf(Player player, FriendlyByteBuf buf) {
-        BlockPos pos = buf.readBlockPos();
-        if (pos.equals(BlockPos.ZERO)) {
-            return null; // Item-based opening (no tile)
-        }
-        BlockEntity be = player.level().getBlockEntity(pos);
-        return be instanceof TileEntityDesk t ? t : null;
     }
 
     @Override

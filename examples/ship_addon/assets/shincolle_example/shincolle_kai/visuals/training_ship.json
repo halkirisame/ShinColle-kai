@@ -5,6 +5,7 @@
   "animation": "shincolle_kai:animations/kashima.animation.json",
   "scale": 0.46,
   "shadow_radius": 0.35,
+  "appearance_bones": ["Case"],
   "head_follow": {
     "bones": ["Hair01", "Hair02a1", "Hair02bL1", "Hair02bR1", "HairL01", "HairL02", "HairR01", "HairR02",
               "TailL01", "TailR01", "TailL02", "TailR02"],

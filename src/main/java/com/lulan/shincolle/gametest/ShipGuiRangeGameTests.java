@@ -1,6 +1,7 @@
 package com.lulan.shincolle.gametest;
 
 import com.lulan.shincolle.capability.CapaTeitoku;
+import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.entity.BasicEntityShip;
@@ -245,7 +246,7 @@ public final class ShipGuiRangeGameTests {
                 helper.assertTrue(wire.readByte() == (full ? S2CGUISyncPacket.SyncPlayerProp
                         : S2CGUISyncPacket.SyncPlayerProp_Misc), "Wrong sync type");
                 int length = wire.readVarInt();
-                helper.assertTrue(length == (full ? 128 : 38), "Wrong misc/full sync length");
+                helper.assertTrue(length == (full ? 148 : 58), "Wrong misc/full sync length");
                 payload = new FriendlyByteBuf(Unpooled.wrappedBuffer(wire.readByteArray(length)));
                 CapaTeitoku roundTrip = new CapaTeitoku();
                 readMisc(payload, roundTrip);
@@ -288,12 +289,15 @@ public final class ShipGuiRangeGameTests {
     }
 
     private static void readMisc(FriendlyByteBuf buf, CapaTeitoku capa) {
+        int[] previous = ConfigHandler.syncedRingAbility;
         try {
             Method method = S2CGUISyncPacket.class.getDeclaredMethod("readPlayerMisc", FriendlyByteBuf.class, CapaTeitoku.class);
             method.setAccessible(true);
             method.invoke(null, buf, capa);
         } catch (ReflectiveOperationException error) {
             throw new GameTestAssertException("Cannot invoke misc reader: " + error);
+        } finally {
+            ConfigHandler.syncedRingAbility = previous;
         }
     }
 

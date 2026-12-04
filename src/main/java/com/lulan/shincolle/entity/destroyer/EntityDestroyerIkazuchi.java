@@ -8,6 +8,8 @@ import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
 
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -19,9 +21,6 @@ import net.minecraft.world.level.Level;
  */
 public class EntityDestroyerIkazuchi extends BasicEntityShipSmall implements IShipRiderType {
 
-    public boolean isRaiden;
-    private int riderType;
-
     public EntityDestroyerIkazuchi(EntityType<? extends EntityDestroyerIkazuchi> type, Level level) {
         super(type, level);
         this.setStateMinor(ID.M.ShipType, ID.ShipType.DESTROYER);
@@ -31,8 +30,6 @@ public class EntityDestroyerIkazuchi extends BasicEntityShipSmall implements ISh
         this.setGrudgeConsumption(ConfigHandler.consumeGrudgeShip[ID.ShipConsume.DD]);
         this.setAmmoConsumption(ConfigHandler.consumeAmmoShip[ID.ShipConsume.DD]);
         this.ModelPos = new float[]{0F, 25F, 0F, 45F};
-
-        this.isRaiden = false;
 
         // set attack type
         this.StateFlag[ID.F.AtkType_AirLight] = false;
@@ -56,12 +53,44 @@ public class EntityDestroyerIkazuchi extends BasicEntityShipSmall implements ISh
 
     @Override
     public int getRiderType() {
-        return this.riderType;
+        return DivisionSixRiding.riderType(this);
     }
 
     @Override
     public void setRiderType(int type) {
-        this.riderType = type;
+    }
+
+    public boolean isRaiden() {
+        return this.getVehicle() instanceof EntityDestroyerInazuma;
+    }
+
+    @Override
+    public int getRidingState() {
+        return getRiderType() == 7 || isRaiden() ? 2 : 0;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        Entity vehicle = this.getVehicle();
+        boolean accepted = super.hurt(source, amount);
+        if (accepted && !this.level().isClientSide()) DivisionSixRiding.dismount(this, vehicle);
+        return accepted;
+    }
+
+    @Override
+    public void setStateFlag(int id, boolean value) {
+        super.setStateFlag(id, value);
+        if (id == ID.F.NoFuel && value && !this.level().isClientSide()) {
+            DivisionSixRiding.dismount(this, this.getVehicle());
+        }
+    }
+
+    @Override
+    public void setStateMinor(int id, int value) {
+        super.setStateMinor(id, value);
+        if (id == ID.M.CraneState && this.getStateMinor(id) > 0 && !this.level().isClientSide()) {
+            DivisionSixRiding.dismount(this, this.getVehicle());
+        }
     }
 
     @Override
@@ -77,6 +106,7 @@ public class EntityDestroyerIkazuchi extends BasicEntityShipSmall implements ISh
     @Override
     public void aiStep() {
         super.aiStep();
+        DivisionSixRiding.tick(this);
 
         if (!this.level().isClientSide()) {
             if (this.tickCount % 128 == 0) {

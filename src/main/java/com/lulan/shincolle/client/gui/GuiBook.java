@@ -382,7 +382,8 @@ public class GuiBook {
 
         for (Object obj : cont) {
             int[] getc = (int[]) obj;
-            if (getc != null && getc[0] == 2 && getc.length >= 5) {
+            if (getc != null && getc[0] == 2 && getc.length >= 5
+                    && (getc[1] == PageLeftCurrent || getc[1] == PageRightCurrent)) {
                 int pageSide = getc[1];
                 int offX = getc[2];
                 int offY = getc[3];

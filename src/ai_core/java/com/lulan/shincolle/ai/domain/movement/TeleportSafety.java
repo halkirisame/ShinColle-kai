@@ -41,7 +41,8 @@ public final class TeleportSafety {
         EnumSet<TeleportDenial> denied = EnumSet.noneOf(TeleportDenial.class);
         if (!facts.sameDimension()) denied.add(TeleportDenial.OTHER_DIMENSION);
         if (facts.sinceLast() < COOLDOWN && reason != MovementReason.VOID_RESCUE
-                && reason != MovementReason.SKILL_ATTACK) denied.add(TeleportDenial.COOLDOWN);
+                && reason != MovementReason.SKILL_ATTACK
+                && reason != MovementReason.OWNER_SUMMON) denied.add(TeleportDenial.COOLDOWN);
         if (!facts.chunkLoaded()) denied.add(TeleportDenial.CHUNK_NOT_LOADED);
         if (!facts.insideBorder()) denied.add(TeleportDenial.OUTSIDE_WORLD_BORDER);
         if (!facts.freeLanding()) denied.add(TeleportDenial.NO_FREE_SPACE);

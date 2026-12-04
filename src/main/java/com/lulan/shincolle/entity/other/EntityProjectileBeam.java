@@ -11,6 +11,7 @@ import com.lulan.shincolle.utility.CombatHelper;
 import com.lulan.shincolle.utility.LogHelper;
 import com.lulan.shincolle.utility.ParticleHelper;
 import com.lulan.shincolle.utility.TeamHelper;
+import com.lulan.shincolle.utility.TargetHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -184,7 +185,8 @@ public class EntityProjectileBeam extends Entity implements IShipOwner, IShipCus
                 }
                 continue;
             }
-            if (!ent.isPickable() || ent == this.hostEntity || this.damagedTargets.contains(ent))
+            if (!ent.isPickable() || ent == this.hostEntity || this.damagedTargets.contains(ent)
+                    || TargetHelper.isEntityInvulnerable(ent))
                 continue;
             this.damagedTargets.add(ent);
 

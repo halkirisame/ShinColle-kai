@@ -17,6 +17,7 @@ import com.lulan.shincolle.tileentity.TileEntityDesk;
 import com.lulan.shincolle.utility.GuiHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -1163,6 +1164,7 @@ public class GuiDesk extends AbstractContainerScreen<ContainerDesk> {
 
     @Override
     public void removed() {
+        syncTileEntityC2S();
         if (this.type == 2) {
             BookClientConfig.save(this.bookChapNum, this.bookPageNum);
         }
@@ -1176,6 +1178,9 @@ public class GuiDesk extends AbstractContainerScreen<ContainerDesk> {
             tile.setBookChap(this.bookChapNum);
             tile.setBookPage(this.bookPageNum);
             tile.setRadarZoomLv(this.radarZoomLv);
+            BlockPos pos = tile.getBlockPos();
+            ModNetworking.sendToServer(new C2SGUIInputPacket(C2SGUIInputPacket.Desk_StateSync,
+                    new int[]{pos.getX(), pos.getY(), pos.getZ(), guiFunc, bookChapNum, bookPageNum, radarZoomLv}));
         }
     }
 

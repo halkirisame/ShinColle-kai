@@ -11,7 +11,11 @@ import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.client.gui.inventory.ContainerSmallShipyard;
 import com.lulan.shincolle.client.gui.inventory.ContainerVolCore;
 import com.lulan.shincolle.crafting.SmallRecipes;
+import com.lulan.shincolle.entity.BasicEntityMount;
 import com.lulan.shincolle.entity.BasicEntityShip;
+import com.lulan.shincolle.entity.BasicEntityShipHostile;
+import com.lulan.shincolle.entity.BasicEntitySummon;
+import com.lulan.shincolle.handler.ShipSummonHandler;
 import com.lulan.shincolle.init.ModItems;
 import com.lulan.shincolle.item.PointerItem;
 import com.lulan.shincolle.reference.ID;
@@ -19,6 +23,7 @@ import com.lulan.shincolle.server.ServerDataManager;
 import com.lulan.shincolle.team.TeamData;
 import com.lulan.shincolle.tileentity.TileEntityCrane;
 import com.lulan.shincolle.tileentity.TileEntitySmallShipyard;
+import com.lulan.shincolle.tileentity.TileEntityDesk;
 import com.lulan.shincolle.tileentity.TileEntityVolCore;
 import com.lulan.shincolle.tileentity.TileMultiGrudgeHeavy;
 import com.lulan.shincolle.utility.*;
@@ -80,6 +85,7 @@ public class C2SGUIInputPacket {
     public static final byte SetRetaliate = 37;
     public static final byte RemoveTeamShip = 38;
     public static final byte SetShipGuiRange = 39;
+    public static final byte SummonTeam = 40;
     // op tool
     public static final byte SetUnatkClass = 50;
     public static final byte ShowUnatkClass = 51;
@@ -92,6 +98,7 @@ public class C2SGUIInputPacket {
     public static final byte Desk_Unban = 75;
     public static final byte Desk_Disband = 76;
     public static final byte Desk_FuncSync = 77;
+    public static final byte Desk_StateSync = 78;
     private static final int LARGE_SHIPYARD_MAT_BUILD_MAX = 1000;
     private static final double POINTER_RANGE_SQR = 64D * 64D;
     private static final String TARGET_CLASS_RATE_TAG = "ShinColleTargetClassTick";
@@ -582,6 +589,9 @@ public class C2SGUIInputPacket {
                     case RemoveTeamShip:
                         handleRemoveTeamShip(sender);
                         break;
+                    case SummonTeam:
+                        handleSummonTeam(sender);
+                        break;
                     case SetUnatkClass:
                         handleSetUnatkClass(sender);
                         break;
@@ -612,6 +622,9 @@ public class C2SGUIInputPacket {
                     case Desk_FuncSync:
                         handleDeskFuncSync(sender);
                         break;
+                    case Desk_StateSync:
+                        handleDeskStateSync(sender);
+                        break;
                     default:
                         LogHelper.debug("C2SGUIInputPacket: unknown type=" + type);
                         break;
@@ -625,6 +638,21 @@ public class C2SGUIInputPacket {
     }
 
     // ========== Pointer GUI Command Handlers ==========
+
+    private void handleDeskStateSync(ServerPlayer sender) {
+        if (values.length != 7 || values[3] < 0 || values[3] > 4
+                || values[4] < 0 || values[4] > 6 || values[5] < 0 || values[6] < 0 || values[6] > 2) return;
+        BlockPos pos = new BlockPos(values[0], values[1], values[2]);
+        if (!sender.serverLevel().hasChunkAt(pos)
+                || sender.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 64) return;
+        if (sender.serverLevel().getBlockEntity(pos) instanceof TileEntityDesk tile) {
+            tile.setGuiFunc(values[3]);
+            tile.setBookChap(values[4]);
+            tile.setBookPage(values[5]);
+            tile.setRadarZoomLv(values[6]);
+            tile.setChanged();
+        }
+    }
 
     /**
      * Ship entity GUI button click.
@@ -858,6 +886,19 @@ public class C2SGUIInputPacket {
         }
 
         resetTeamFormationAndSync(player, capa, teamId);
+    }
+
+    private void handleSummonTeam(ServerPlayer player) {
+        if (values.length != 2 || !hasPointerInHand(player) || !(player.containerMenu instanceof ContainerFormation)) return;
+        int teamId = values[1];
+        if (teamId < 0 || teamId >= CapaTeitoku.TEAM_NUM) return;
+        CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
+        List<Integer> members = new ArrayList<>();
+        for (int slot = 0; slot < CapaTeitoku.SLOT_NUM; slot++) {
+            int uid = capa.getTeamMember(teamId, slot);
+            if (uid > 0) members.add(uid);
+        }
+        if (!members.isEmpty()) ShipSummonHandler.request(player, members, ShipSummonHandler.Source.FLEET);
     }
 
     private static void resetTeamFormationAndSync(ServerPlayer player, CapaTeitoku capa, int teamId) {
@@ -1211,6 +1252,7 @@ public class C2SGUIInputPacket {
                     Component.translatable("gui.shincolle_kai.formation.formation")));
             if (capa != null) {
                 ModNetworking.sendToPlayer(S2CGUISyncPacket.syncPlayerFull(capa), player);
+                ModNetworking.sendToPlayer(S2CGUISyncPacket.syncShipsInTeam(capa, capa.getSelectTeam()), player);
             }
         } else {
             LogHelper.debug("C2SGUIInputPacket: unknown OpenItemGUI type=" + values[2]);
@@ -1253,16 +1295,21 @@ public class C2SGUIInputPacket {
 
     /**
      * Toggle an unattackable target class (OP tool).
-     * Uses stringData for the class name.
+     * Resolve the class from an entity in the sender's dimension.
      */
     private void handleSetUnatkClass(ServerPlayer player) {
-        if (!ServerDataManager.checkOP(player))
+        if (!ServerDataManager.checkOP(player) || values.length < 1)
             return;
-        if (stringData != null && !stringData.isEmpty()) {
-            boolean added = ServerDataManager.addUnattackableTargetClass(stringData);
-            player.sendSystemMessage(Component.literal(
-                    "[ShinColle] Unattackable class " + (added ? "added" : "removed") + ": " + stringData));
+        Entity target = player.serverLevel().getEntity(values[0]);
+        if (target == null || player.distanceToSqr(target) > 34D * 34D
+                || target instanceof BasicEntityShip || target instanceof BasicEntityShipHostile
+                || target instanceof BasicEntitySummon || target instanceof BasicEntityMount) {
+            return;
         }
+        String className = target.getClass().getSimpleName();
+        boolean added = ServerDataManager.addUnattackableTargetClass(className);
+        player.sendSystemMessage(Component.translatable(
+                "chat.shincolle_kai.optool." + (added ? "add" : "remove")).append(" " + className));
     }
 
     /**
@@ -1273,7 +1320,7 @@ public class C2SGUIInputPacket {
             return;
         HashMap<Integer, String> map = ServerDataManager.getUnattackableTargetClass();
         String classList = (map != null) ? map.values().toString() : "[]";
-        player.sendSystemMessage(Component.literal("[ShinColle] Unattackable classes: " + classList));
+        player.sendSystemMessage(Component.translatable("chat.shincolle_kai.optool.show").append(" " + classList));
     }
 
     /**

@@ -157,7 +157,8 @@ public class MarriageRing extends BasicItem {
 
 
         // water breathing (passive) - both sides
-        if (ConfigHandler.ringAbility[0] >= 0 && capa.getMarriageNum() >= ConfigHandler.ringAbility[0]
+        int breath = ConfigHandler.ringAbility(level.isClientSide(), 0);
+        if (breath >= 0 && capa.getMarriageNum() >= breath
                 && (owner.tickCount & 127) == 0) {
             if (owner.getAirSupply() < 300) {
                 owner.setAirSupply(300);
@@ -165,7 +166,8 @@ public class MarriageRing extends BasicItem {
         }
 
         // fly mode in water (active) - both sides
-        if (ConfigHandler.ringAbility[1] >= 0 && capa.getMarriageNum() >= ConfigHandler.ringAbility[1]) {
+        int flight = ConfigHandler.ringAbility(level.isClientSide(), 1);
+        if (flight >= 0 && capa.getMarriageNum() >= flight) {
             if (owner.isInWater() || owner.isInLava()) {
                 // not flying and ring is active
                 if (!owner.getAbilities().flying && capa.hasRing() && capa.isRingActive()) {

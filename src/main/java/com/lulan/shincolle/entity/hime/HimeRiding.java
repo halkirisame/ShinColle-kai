@@ -39,6 +39,11 @@ public final class HimeRiding {
     public void tick() {
         if (ship.level().isClientSide() || !ship.isAlive()) return;
 
+        if (ship.tickCount % 64 == 0 && ship.isPassenger()
+                && ship.getMorale() < (int) (ID.Morale.L_Excited * 1.5F)) {
+            ship.addMorale(150);
+        }
+
         Entity vehicle = ship.getVehicle();
         if ((vehicle instanceof Player || vehicle instanceof BasicEntityShip) && vehicle.isShiftKeyDown()) {
             dismount();

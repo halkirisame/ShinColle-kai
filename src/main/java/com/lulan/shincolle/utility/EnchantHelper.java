@@ -90,13 +90,13 @@ public class EnchantHelper {
 
             // hp - blast_protection (with knockback resist bonus)
             if (e == Enchantments.BLAST_PROTECTION) {
-                ench.add(CoreShipAttributes.HP, 0.05F * lv);
+                ench.add(CoreShipAttributes.HP, 0.20F * lv);
                 ench.add(CoreShipAttributes.KB, 0.1F * lv);
                 handled = true;
             }
             // hp - fire_protection, projectile_protection
             else if (e == Enchantments.FIRE_PROTECTION || e == Enchantments.PROJECTILE_PROTECTION) {
-                ench.add(CoreShipAttributes.HP, 0.05F * lv);
+                ench.add(CoreShipAttributes.HP, 0.15F * lv);
                 handled = true;
             }
             // hp - protection (base)
@@ -106,7 +106,7 @@ public class EnchantHelper {
             }
             // atk - smite, bane_of_arthropods
             else if (e == Enchantments.SMITE || e == Enchantments.BANE_OF_ARTHROPODS) {
-                ench.add(CoreShipAttributes.ATK_L, 0.08F * lv);
+                ench.add(CoreShipAttributes.ATK_L, 0.16F * lv);
                 handled = true;
             }
             // atk - sharpness, power

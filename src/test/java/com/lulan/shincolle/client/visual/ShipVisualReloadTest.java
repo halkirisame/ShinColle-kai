@@ -152,7 +152,7 @@ class ShipVisualReloadTest {
         var baked = model.getBakedModel(visual.definition().model());
         for (int face = 0; face < 10; face++) {
             for (int mouth = 0; mouth < 6; mouth++) {
-                model.applyPresentation(new ShipVisualPresentation.Expression(face, mouth, true), false);
+                model.applyPresentation(new ShipVisualPresentation.Expression(face, mouth, true), 0);
                 for (int i = 0; i < 5; i++) {
                     var bone = baked.getBone("Face" + i).orElseThrow();
                     assertEquals(i != face % 5, bone.isHidden());
@@ -171,7 +171,7 @@ class ShipVisualReloadTest {
                 assertFalse(baked.getBone("HatBase").orElseThrow().isHidden());
             }
         }
-        model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), true);
+        model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), 1);
         assertFalse(baked.getBone("EquipBase").orElseThrow().isHidingChildren());
         assertFalse(baked.getBone("EquipBase").orElseThrow().isHidden());
         assertTrue(baked.getBone("Flush0").orElseThrow().isHidden());
@@ -184,7 +184,7 @@ class ShipVisualReloadTest {
         var fallback = ShipVisuals.resolve(id("kashima"));
         model = new ShipVisualGeoModel(fallback);
         baked = model.getBakedModel(fallback.definition().model());
-        model.applyPresentation(new ShipVisualPresentation.Expression(9, 5, true), true);
+        model.applyPresentation(new ShipVisualPresentation.Expression(9, 5, true), 1);
         for (String slot : new String[]{"face", "mouth", "flush"}) {
             var names = fallback.expressions().get(slot);
             for (int i = 0; i < names.size(); i++) {
@@ -207,7 +207,7 @@ class ShipVisualReloadTest {
             var visual = ShipVisuals.resolve(id("kashima"));
             var model = new ShipVisualGeoModel(visual);
             var baked = model.getBakedModel(visual.definition().model());
-            model.applyPresentation(new ShipVisualPresentation.Expression(9, 5, true), true);
+            model.applyPresentation(new ShipVisualPresentation.Expression(9, 5, true), 1);
             for (String slot : new String[]{"face", "mouth", "flush"}) {
                 var names = visual.expressions().get(slot);
                 for (int index = 0; index < names.size(); index++) {
@@ -275,6 +275,33 @@ class ShipVisualReloadTest {
     }
 
     @Test
+    void caseAndEquipmentToggleIndependentlyAndHideTheirChildren() throws IOException {
+        var files = files();
+        reload(resources(files));
+        var visual = ShipVisuals.resolve(id("kashima"));
+        var model = new ShipVisualGeoModel(visual);
+        var baked = model.getBakedModel(visual.definition().model());
+        for (int state : new int[]{0, 2, 1, 3, 0}) {
+            model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), state);
+            var equipment = baked.getBone("EquipBase").orElseThrow();
+            var handle = baked.getBone("Case").orElseThrow();
+            assertEquals((state & 1) == 0, equipment.isHidden());
+            assertEquals((state & 1) == 0, equipment.isHidingChildren());
+            assertEquals((state & 2) == 0, handle.isHidden());
+            assertEquals((state & 2) == 0, handle.isHidingChildren());
+        }
+        var json = JsonParser.parseString(new String(files.get(id("shincolle_kai/visuals/kashima.json")),
+                StandardCharsets.UTF_8)).getAsJsonObject();
+        json.add("appearance_bones", JsonParser.parseString("[\"MissingBone\"]"));
+        files.put(id("shincolle_kai/visuals/kashima.json"), json.toString().getBytes(StandardCharsets.UTF_8));
+        reload(resources(files));
+        visual = ShipVisuals.resolve(id("kashima"));
+        model = new ShipVisualGeoModel(visual);
+        model.getBakedModel(visual.definition().model());
+        model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), 2);
+    }
+
+    @Test
     void glowAndLodResolveDescendantsAndDoNotOverwriteExpressionOrEquipmentVisibility() throws IOException {
         reload(resources(files()));
         var visual = ShipVisuals.resolve(id("kashima"));
@@ -285,7 +312,7 @@ class ShipVisualReloadTest {
         assertFalse(visual.rig().containsKey("held_item_left"));
         var model = new ShipVisualGeoModel(visual);
         var baked = model.getBakedModel(visual.definition().model());
-        model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), false);
+        model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), 0);
         for (String name : visual.glowBones()) assertEquals(0xF000F0, model.packedLight(baked.getBone(name).orElseThrow(), 7));
         for (String name : new String[]{"BodyMain", "Head", "Hair", "EquipBase", "held_item"}) {
             assertEquals(7, model.packedLight(baked.getBone(name).orElseThrow(), 7));

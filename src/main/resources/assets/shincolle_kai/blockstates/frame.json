@@ -1,5 +1,13 @@
 {
   "variants": {
+    "facing=up": {
+      "model": "shincolle_kai:block/frame",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "shincolle_kai:block/frame",
+      "x": 90
+    },
     "facing=north": {
       "model": "shincolle_kai:block/frame"
     },

@@ -13,6 +13,7 @@ import com.lulan.shincolle.entity.IShipAttackBase;
 import com.lulan.shincolle.entity.battleship.EntityBBKirishima;
 import com.lulan.shincolle.entity.battleship.EntityBattleshipRu;
 import com.lulan.shincolle.entity.cruiser.EntityCAAtago;
+import com.lulan.shincolle.entity.cruiser.EntityCATakao;
 import com.lulan.shincolle.entity.destroyer.EntityDestroyerIkazuchi;
 import com.lulan.shincolle.entity.hime.EntityAirfieldHime;
 import com.lulan.shincolle.entity.hime.EntityBattleshipHime;
@@ -72,7 +73,8 @@ public final class ShipClassAttackGate {
         else if (host instanceof EntityAirfieldHime) kind = ShipClassAttackKind.AIRFIELD_HIME;
         else if (host instanceof EntityDestroyerHime) kind = ShipClassAttackKind.DESTROYER_HIME;
         else if (host instanceof EntityMidwayHime) kind = ShipClassAttackKind.MIDWAY_HIME;
-        else if (host instanceof EntityCAAtago) kind = ShipClassAttackKind.ATAGO;
+        // Takao-class sisters share the same attack profile.
+        else if (host instanceof EntityCAAtago || host instanceof EntityCATakao) kind = ShipClassAttackKind.ATAGO;
         else if (host instanceof EntitySubmYo) kind = ShipClassAttackKind.SUBMARINE_YO;
         else if (host instanceof EntitySubmRo500) kind = ShipClassAttackKind.SUBMARINE_RO500;
         else if (host instanceof EntitySubmU511) kind = ShipClassAttackKind.SUBMARINE_U511;

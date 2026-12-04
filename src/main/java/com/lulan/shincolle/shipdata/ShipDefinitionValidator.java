@@ -114,11 +114,13 @@ public final class ShipDefinitionValidator {
             throw new IllegalArgumentException("unknown attack_profile '" + profile + "'");
         }
         Map<String, Double> hostile = hostileModifiers(json, warning);
+        int appearanceStates = json.has("appearance_states") ? integer(json.get("appearance_states"), "appearance_states", 8) : 1;
+        if (appearanceStates == 0) throw new IllegalArgumentException("appearance_states must be within 1..8");
         return new ShipDefinition(id, ShipDefinitionFormat.SCHEMA, name, type, visual, base, growth,
                 new ShipDefinition.Equipment(slots, initial), construction(json, warning),
                 acquisition(json, "spawn", warning), new ShipDefinition.Behavior(ai, attacks),
                 new ShipDefinition.Dimensions(width, height), mountOffset, equipType, profile, hostile,
-                hostileVariants(json, warning));
+                hostileVariants(json, warning), appearanceStates);
     }
 
     private static Map<String, Double> hostileModifiers(JsonObject json, Consumer<String> warning) {

@@ -33,10 +33,7 @@ public class BlockDesk extends BasicBlockFacingContainer {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof TileEntityDesk tile) {
-                NetworkHooks.openScreen(serverPlayer, tile, buf -> {
-                    buf.writeInt(0); // guiType 0 = block
-                    buf.writeBlockPos(pos);
-                });
+                NetworkHooks.openScreen(serverPlayer, tile, tile::writeScreenOpeningData);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

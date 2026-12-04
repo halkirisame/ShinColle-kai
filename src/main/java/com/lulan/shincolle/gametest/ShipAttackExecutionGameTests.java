@@ -50,6 +50,8 @@ public final class ShipAttackExecutionGameTests {
 
             helper.runAfterDelay(70, () -> {
                 try {
+                    helper.assertTrue(attacker.getAttrs().getAttackRange() == 32F,
+                            "Attack range fixture must survive periodic attribute rebuilding");
                     helper.assertTrue(!target.isAlive(),
                             "Naturally ticking range attack goal did not destroy its non-living target");
                     helper.succeed();
@@ -233,6 +235,7 @@ public final class ShipAttackExecutionGameTests {
     }
 
     private static void prepareAttacker(TestHostileShip attacker) {
+        attacker.calcShipAttributes(31, false);
         attacker.setNoAi(false);
         attacker.setStateFlag(ID.F.NoFuel, false);
         attacker.setStateFlag(ID.F.AtkType_Light, true);
@@ -241,10 +244,11 @@ public final class ShipAttackExecutionGameTests {
         attacker.setStateFlag(ID.F.UseAmmoHeavy, false);
         attacker.setStateMinor(ID.M.NumGrudge, 100_000);
         attacker.setAmmoLight(1_000);
-        attacker.getAttrs().setAttrsBuffed(ID.Attrs.ATK_L, 20F);
-        attacker.getAttrs().setAttrsBuffed(ID.Attrs.HIT, 32F);
-        attacker.getAttrs().setAttrsBuffed(ID.Attrs.MISS, 1F);
-        attacker.getAttrs().setAttrsBuffed(ID.Attrs.MOV, 0F);
+        attacker.getAttrs().setAttrsRaw(ID.Attrs.ATK_L, 20F);
+        attacker.getAttrs().setAttrsRaw(ID.Attrs.HIT, 32F);
+        attacker.getAttrs().setAttrsRaw(ID.Attrs.MISS, 1F);
+        attacker.getAttrs().setAttrsRaw(ID.Attrs.MOV, 0F);
+        attacker.calcShipAttributes(8, false);
     }
 
     private static BasicEntityShip friendly(GameTestHelper helper, GameTestEntities entities,

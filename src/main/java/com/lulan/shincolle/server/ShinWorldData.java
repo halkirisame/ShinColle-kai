@@ -52,6 +52,7 @@ public class ShinWorldData extends SavedData {
     private static final String TAG_SHIP_DIM = "sDim";
     private static final String TAG_SHIP_CID = "sCID";
     private static final String TAG_SHIP_DEAD = "sDead";
+    private static final String TAG_SHIP_GONE = "sGone";
     private static final String TAG_SHIP_POS = "sPOS";
     private static final String TAG_SHIP_NBT = "sNBT";
     private static final String TAG_SHIP_SUNK = "sSunk";
@@ -173,6 +174,7 @@ public class ShinWorldData extends SavedData {
                     sunkPos.length >= 3 ? sunkPos[1] : 0,
                     sunkPos.length >= 3 ? sunkPos[2] : 0);
 
+            sData.gone = tag.getBoolean(TAG_SHIP_GONE);
             LogHelper.debug("load ship data: UID " + uid);
             data.shipMap.put(uid, sData);
         }
@@ -269,6 +271,7 @@ public class ShinWorldData extends SavedData {
                 tag.putString(TAG_SHIP_DIM, sData.dimension.location().toString());
                 tag.putInt(TAG_SHIP_CID, sData.classID);
                 tag.putBoolean(TAG_SHIP_DEAD, sData.isDead);
+                tag.putBoolean(TAG_SHIP_GONE, sData.gone);
                 tag.putIntArray(TAG_SHIP_POS, new int[]{sData.posX, sData.posY, sData.posZ});
                 tag.put(TAG_SHIP_NBT, sData.entityNBT != null ? sData.entityNBT : new CompoundTag());
                 tag.putBoolean(TAG_SHIP_SUNK, sData.sunk);

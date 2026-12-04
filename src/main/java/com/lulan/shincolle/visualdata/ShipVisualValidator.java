@@ -17,7 +17,7 @@ public final class ShipVisualValidator {
     public static final String DIRECTORY = "shincolle_kai/visuals";
     public static final int MAX_NAME_LENGTH = 128;
     public static final Set<String> FIELDS = Set.of("$schema", "schema", "model", "texture", "animation", "scale",
-            "shadow_radius", "rig", "animations", "expressions", "glow_bones", "held_item", "lod", "head_follow");
+            "shadow_radius", "rig", "animations", "expressions", "glow_bones", "held_item", "lod", "head_follow", "appearance_bones");
 
     public ShipVisualDefinition validate(JsonElement element, Consumer<String> warning) {
         JsonObject json = object(element, "visual");
@@ -73,7 +73,7 @@ public final class ShipVisualValidator {
                 number(json, "shadow_radius", 0.35F, BigDecimal.ZERO, 16), rig, clips, expressions,
                 boneList(json, "glow_bones"), heldItem,
                 new ShipVisualDefinition.Lod(number(lod, "distance", 48, BigDecimal.ONE, 256), boneList(lod, "hide_bones")),
-                headFollow(json));
+                headFollow(json), boneList(json, "appearance_bones"));
     }
 
     private static ShipVisualDefinition.HeadFollow headFollow(JsonObject json) {
@@ -120,8 +120,9 @@ public final class ShipVisualValidator {
     private static List<String> boneList(JsonObject json, String key) {
         if (!json.has(key)) return List.of();
         JsonElement value = json.get(key);
-        if (!value.isJsonArray() || value.getAsJsonArray().size() > 128) {
-            throw new IllegalArgumentException(key + " must be a bone list of at most 128 entries");
+        int maximum = key.equals("appearance_bones") ? 7 : 128;
+        if (!value.isJsonArray() || value.getAsJsonArray().size() > maximum) {
+            throw new IllegalArgumentException(key + " must be a bone list of at most " + maximum + " entries");
         }
         List<String> names = new ArrayList<>();
         for (JsonElement bone : value.getAsJsonArray()) names.add(name(bone, key));

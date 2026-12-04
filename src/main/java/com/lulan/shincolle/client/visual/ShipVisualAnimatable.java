@@ -96,9 +96,8 @@ public final class ShipVisualAnimatable implements GeoAnimatable {
         return ShipVisualPosture.select(posture(moving), visual.clips().keySet()).orElse(null);
     }
 
-    public boolean equipmentVisible() {
-        return entity instanceof IShipEmotion emotion
-                && ShipVisualPresentation.equipmentVisible(emotion.getStateEmotion(ID.S.State));
+    public int appearanceState() {
+        return entity instanceof IShipEmotion emotion ? emotion.getStateEmotion(ID.S.State) : 0;
     }
 
     public boolean hasPosture() {

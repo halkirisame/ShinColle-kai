@@ -538,9 +538,13 @@ public final class RuBurstAttackGameTests {
 
     private static void scene(GameTestHelper helper, Consumer<Scene> body) {
         GameTestEntities.whenPositionsTicking(helper, () -> {
+            double scale = ConfigHandler.grudgeConsumptionScale;
             try (GameTestEntities entities = GameTestEntities.open(helper)) {
+                ConfigHandler.grudgeConsumptionScale = 1D;
                 body.accept(new Scene(helper, entities));
                 helper.succeed();
+            } finally {
+                ConfigHandler.grudgeConsumptionScale = scale;
             }
         }, START, TARGET, ShipConsumptionDefaultsGameTests.SPAWN);
     }

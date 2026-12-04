@@ -372,7 +372,7 @@ public class EntityHelper {
      * like vanilla swimmers.
      */
     public static void moveEntityInFluid(LivingEntity ship, IShipFloating floating, Vec3 travelVec) {
-        if (!ship.isInWater())
+        if (!ship.isInWater() && !ship.isInLava())
             return;
 
         double depth = floating.getShipDepth();
@@ -403,7 +403,8 @@ public class EntityHelper {
         }
 
         // [PORT] 1.10.2 -> 1.20.1: keep the classic "bump up" when colliding in water.
-        if (ship.horizontalCollision && ship.level().getFluidState(ship.blockPosition().above()).is(FluidTags.WATER)) {
+        FluidState above = ship.level().getFluidState(ship.blockPosition().above());
+        if (ship.horizontalCollision && (above.is(FluidTags.WATER) || above.is(FluidTags.LAVA))) {
             vy = Math.max(vy, COLLISION_BUMP_UP_VELOCITY);
         }
 
@@ -506,9 +507,10 @@ public class EntityHelper {
 
     private static double findWaterSurfaceY(Level level, BlockPos origin) {
         BlockPos surfacePos = origin;
+        FluidState fluid = level.getFluidState(origin);
         while (surfacePos.getY() < level.getMaxBuildHeight()) {
             FluidState above = level.getFluidState(surfacePos.above());
-            if (!above.is(FluidTags.WATER)) {
+            if (fluid.isEmpty() || !fluid.getType().isSame(above.getType())) {
                 break;
             }
             surfacePos = surfacePos.above();

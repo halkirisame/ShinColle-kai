@@ -23,6 +23,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.FakePlayer;
@@ -41,6 +43,8 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.items.IItemHandler;
 
 import java.util.UUID;
+
+import java.util.List;
 
 @GameTestHolder(Reference.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -89,26 +93,33 @@ public final class VolCoreGameTests {
     }
 
     @GameTest(template = "arena", batch = "vol_core")
-    public static void dryCoreIgnitesAndDamagesNonShipLivingEntity(GameTestHelper helper) {
+    public static void dryCoreSkipsShipsAndStillIgnitesOtherEntities(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         TileEntityVolCore tile = placeWorkingCore(helper);
 
         try (GameTestEntities entities = GameTestEntities.open(helper)) {
+            BlockPos target = helper.absolutePos(new BlockPos(4, 2, 2));
+            BasicEntityShip ship = spawnShip(helper, entities, target);
             Cow cow = entities.add(EntityType.COW.create(level));
             if (cow == null) {
                 throw new AssertionError("Failed to create cow");
             }
-            cow.moveTo(helper.absoluteVec(new Vec3(4.5D, 2.0D, 2.5D)));
+            cow.moveTo(Vec3.atBottomCenterOf(target));
             cow.setNoGravity(true);
             if (!level.addFreshEntity(cow)) {
                 throw new AssertionError("Failed to add cow");
             }
             float health = cow.getHealth();
+            float shipHealth = ship.getHealth();
+            List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(target),
+                    entity -> entity == ship || entity == cow);
+            assertTrue(targets.equals(List.of(ship, cow)), "Ship must be visited before the cow");
 
             runServerTicks(level, tile, 48);
 
             assertTrue(cow.isOnFire(), "Dry Volcano Core did not ignite cow");
             assertTrue(cow.getHealth() < health, "Dry Volcano Core did not damage cow");
+            assertTrue(!ship.isOnFire() && ship.getHealth() == shipHealth, "Dry Volcano Core affected a ship");
             helper.succeed();
         }
     }
