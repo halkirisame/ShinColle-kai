@@ -40,7 +40,7 @@ public final class TaskMovePermissions {
                 && (request instanceof TaskMoveRequest.ReturnToWaypoint || request instanceof TaskMoveRequest.FishingSpot);
         if (facts.riding() && !mountedFixedPointWalk) reasons.add(MovementInhibitReason.RIDING);
         if (mountedFixedPointWalk) {
-            if (MovementIntentResolver.resolve(facts).intent() instanceof MovementIntent.Flee) {
+            if (MovementIntentResolver.intent(facts) instanceof MovementIntent.Flee) {
                 reasons.add(MovementInhibitReason.FLEEING);
             }
             if (facts.engaged()) reasons.add(MovementInhibitReason.ENGAGED);

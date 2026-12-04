@@ -2,6 +2,7 @@ package com.lulan.shincolle.ai;
 
 import com.lulan.shincolle.entity.BasicEntityAirplane;
 import com.lulan.shincolle.entity.BasicEntityShip;
+import com.lulan.shincolle.entity.BasicEntityShipHostile;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.utility.BlockHelper;
 import net.minecraft.world.entity.Entity;
@@ -68,7 +69,8 @@ public class ShipAircraftAttackGoal extends Goal {
         if (this.host.getHost() instanceof BasicEntityShip ship && ship.hasTargetAuthority()) return this.canUse();
         if (!this.host.canFindTarget())
             return false;
-        return this.canUse() || (this.target != null && this.target.isAlive());
+        return this.canUse() || (this.target != null && this.target.isAlive()
+                && !(this.host.getHost() instanceof BasicEntityShipHostile && this.target.isInvisible()));
     }
 
     @Override

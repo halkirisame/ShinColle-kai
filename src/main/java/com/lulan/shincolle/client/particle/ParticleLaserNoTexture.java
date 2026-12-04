@@ -270,82 +270,86 @@ public class ParticleLaserNoTexture extends Particle {
         vt2[7][1] = ty + v8[1];
         vt2[7][2] = tz + v8[2];
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        // inner white layer - 6 faces
-        builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            // inner white layer - 6 faces
+            builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
 
-        builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
 
-        builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
 
-        builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
 
-        builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
 
-        builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
-        builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
+            builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(1F, 1F, 1F, this.alphaIn).endVertex();
 
-        // outer colored layer - 6 faces
-        builder.vertex(vt[3][0], vt[3][1], vt[3][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[2][0], vt[2][1], vt[2][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[1][0], vt[1][1], vt[1][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[0][0], vt[0][1], vt[0][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            // outer colored layer - 6 faces
+            builder.vertex(vt[3][0], vt[3][1], vt[3][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[2][0], vt[2][1], vt[2][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[1][0], vt[1][1], vt[1][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[0][0], vt[0][1], vt[0][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
 
-        builder.vertex(vt[0][0], vt[0][1], vt[0][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[1][0], vt[1][1], vt[1][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[5][0], vt[5][1], vt[5][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[4][0], vt[4][1], vt[4][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[0][0], vt[0][1], vt[0][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[1][0], vt[1][1], vt[1][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[5][0], vt[5][1], vt[5][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[4][0], vt[4][1], vt[4][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
 
-        builder.vertex(vt[4][0], vt[4][1], vt[4][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[5][0], vt[5][1], vt[5][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[6][0], vt[6][1], vt[6][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[7][0], vt[7][1], vt[7][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[4][0], vt[4][1], vt[4][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[5][0], vt[5][1], vt[5][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[6][0], vt[6][1], vt[6][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[7][0], vt[7][1], vt[7][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
 
-        builder.vertex(vt[7][0], vt[7][1], vt[7][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[6][0], vt[6][1], vt[6][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[2][0], vt[2][1], vt[2][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[3][0], vt[3][1], vt[3][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[7][0], vt[7][1], vt[7][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[6][0], vt[6][1], vt[6][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[2][0], vt[2][1], vt[2][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[3][0], vt[3][1], vt[3][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
 
-        builder.vertex(vt[1][0], vt[1][1], vt[1][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[2][0], vt[2][1], vt[2][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[6][0], vt[6][1], vt[6][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[5][0], vt[5][1], vt[5][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[1][0], vt[1][1], vt[1][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[2][0], vt[2][1], vt[2][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[6][0], vt[6][1], vt[6][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[5][0], vt[5][1], vt[5][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
 
-        builder.vertex(vt[3][0], vt[3][1], vt[3][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[0][0], vt[0][1], vt[0][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[4][0], vt[4][1], vt[4][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
-        builder.vertex(vt[7][0], vt[7][1], vt[7][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[3][0], vt[3][1], vt[3][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[0][0], vt[0][1], vt[0][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[4][0], vt[4][1], vt[4][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
+            builder.vertex(vt[7][0], vt[7][1], vt[7][2]).color(this.rCol, this.gCol, this.bCol, this.alphaOut).endVertex();
 
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     /** The box stays at the spawn point while the shape spans far from it, so frustum culling would hide it. */

@@ -64,7 +64,13 @@ public class EntityDestroyerInazuma extends BasicEntityShipSmall implements IShi
     }
 
     public boolean isRaiden() {
-        return this.getPassengers().stream().anyMatch(EntityDestroyerIkazuchi.class::isInstance);
+        var passengers = this.getPassengers();
+        for (int i = 0, n = passengers.size(); i < n; i++) {
+            if (passengers.get(i) instanceof EntityDestroyerIkazuchi) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

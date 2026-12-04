@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-import com.lulan.shincolle.client.ShipItemPeekHandler;
+import com.lulan.shincolle.client.network.ClientPacketHandlers;
 
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
@@ -48,7 +49,12 @@ public class S2CShipItemListPacket {
     }
 
     private static List<ItemStack> readSection(FriendlyByteBuf buf) {
-        int count = Math.min(buf.readVarInt(), MaxStacksPerSection);
+        int count = buf.readVarInt();
+        if (count < 0 || count > MaxStacksPerSection) {
+            // Rejecting the whole packet keeps the following sections from being decoded at a
+            // shifted position; a clamped read would silently accept a broken stream.
+            throw new DecoderException("Invalid ship item section count: " + count);
+        }
         List<ItemStack> result = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             result.add(buf.readItem());
@@ -79,8 +85,23 @@ public class S2CShipItemListPacket {
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
         ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> ShipItemPeekHandler.acceptItemList(
-                        this.entityId, this.equipStacks, this.curiosStacks, this.cargoStacks)));
+                () -> () -> ClientPacketHandlers.handleShipItemList(this)));
         ctx.setPacketHandled(true);
+    }
+
+    public int entityId() {
+        return entityId;
+    }
+
+    public List<ItemStack> equipStacks() {
+        return equipStacks;
+    }
+
+    public List<ItemStack> curiosStacks() {
+        return curiosStacks;
+    }
+
+    public List<ItemStack> cargoStacks() {
+        return cargoStacks;
     }
 }

@@ -100,7 +100,7 @@ public final class GenericShipInventoryGameTests {
 
     @GameTest(template = "empty", templateNamespace = "minecraft")
     public static void dormantCuriosMenuKeepsRealEquipment(GameTestHelper helper) {
-        if (!ModList.get().isLoaded("curios")) {
+        if (!ModList.get().isLoaded("curios") || !ShipEquipSlots.stripVisible()) {
             helper.succeed();
             return;
         }
@@ -195,8 +195,10 @@ public final class GenericShipInventoryGameTests {
             ContainerShipInventory menu = new ContainerShipInventory(1, f.owner.getInventory(), f.ship);
             int slot = ContainerShipInventory.VISIBLE_SHIP_SLOTS + 36;
             helper.assertTrue(ShipEquipSlots.slotCount() > 0 && menu.slots.size() > slot, "Curios fixture needs slots");
-            var handler = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(f.ship).resolve()
-                    .flatMap(inv -> inv.getStacksHandler(ShipEquipSlots.SLOT_ID)).orElseThrow().getStacks();
+            var stacksHandler = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(f.ship).resolve()
+                    .flatMap(inv -> inv.getStacksHandler(ShipEquipSlots.SLOT_ID)).orElse(null);
+            helper.assertTrue(stacksHandler != null, "Addon ship must expose real ship-equip Curios storage");
+            var handler = stacksHandler.getStacks();
             ItemStack equipment = new ItemStack(ModItems.EQUIP_CANNON.get());
             helper.assertTrue(handler.isItemValid(0, equipment), "Addon fixture equipment must satisfy Curios validation");
             helper.assertTrue(handler.insertItem(0, equipment.copy(), false).isEmpty(), "Curios must accept fixture equipment");

@@ -13,10 +13,240 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Build and GameTests
+  checks:
+    name: Build and Unit Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
+    outputs:
+      expected_gametests: ${{ steps.count.outputs.expected_gametests }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Count GameTests in source
+        id: count
+        shell: bash
+        run: |
+          count=$(python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          GAMETEST_ANNOTATION = re.compile(r"@(?:net\.minecraft\.gametest\.framework\.)?GameTest\b")
+          IDENT_TOKEN = re.compile(r"[A-Za-z_][\w$.]*")
+          MODIFIERS = frozenset({"public", "protected", "private", "static", "final", "synchronized"})
+
+          def strip_java_comments_and_strings(source: str) -> str:
+              result = list(source)
+              index = 0
+              length = len(source)
+              state = "code"
+              while index < length:
+                  char = source[index]
+                  following = source[index + 1] if index + 1 < length else ""
+                  if state == "code":
+                      if char == '"' and source[index:index + 3] == '"""':
+                          result[index] = result[index + 1] = result[index + 2] = " "
+                          state = "text_block"
+                          index += 3
+                          continue
+                      if char == '"':
+                          result[index] = " "
+                          state = "string"
+                      elif char == "'":
+                          result[index] = " "
+                          state = "character"
+                      elif char == "/" and following == "/":
+                          result[index] = result[index + 1] = " "
+                          state = "line_comment"
+                          index += 1
+                      elif char == "/" and following == "*":
+                          result[index] = result[index + 1] = " "
+                          state = "block_comment"
+                          index += 1
+                  elif state == "text_block":
+                      if char == "\\" and index + 1 < length:
+                          if char not in "\r\n":
+                              result[index] = " "
+                          if following not in "\r\n":
+                              result[index + 1] = " "
+                          index += 2
+                          continue
+                      if char == '"' and source[index:index + 3] == '"""':
+                          end = index + 3
+                          while end < length and source[end] == '"':
+                              end += 1
+                          for pos in range(index, end):
+                              result[pos] = " "
+                          state = "code"
+                          index = end
+                          continue
+                      if char not in "\r\n":
+                          result[index] = " "
+                  elif state == "string":
+                      if char == "\\" and index + 1 < length:
+                          result[index] = " "
+                          if following not in "\r\n":
+                              result[index + 1] = " "
+                          index += 2
+                          continue
+                      if char == '"':
+                          result[index] = " "
+                          state = "code"
+                      elif char not in "\r\n":
+                          result[index] = " "
+                  elif state == "character":
+                      if char == "\\" and index + 1 < length:
+                          result[index] = " "
+                          if following not in "\r\n":
+                              result[index + 1] = " "
+                          index += 2
+                          continue
+                      if char == "'":
+                          result[index] = " "
+                          state = "code"
+                      elif char not in "\r\n":
+                          result[index] = " "
+                  elif state == "line_comment":
+                      if char in "\r\n":
+                          state = "code"
+                      else:
+                          result[index] = " "
+                  elif state == "block_comment":
+                      if char == "*" and following == "/":
+                          result[index] = result[index + 1] = " "
+                          state = "code"
+                          index += 1
+                      elif char not in "\r\n":
+                          result[index] = " "
+                  index += 1
+              return "".join(result)
+
+          def is_declaration_prefix(prefix: str) -> bool:
+              index = 0
+              length = len(prefix)
+              while index < length:
+                  while index < length and prefix[index].isspace():
+                      index += 1
+                  if index >= length:
+                      return True
+                  if prefix[index] == "@":
+                      match = IDENT_TOKEN.match(prefix, index + 1)
+                      if not match:
+                          return False
+                      index = match.end()
+                      while index < length and prefix[index].isspace():
+                          index += 1
+                      if index < length and prefix[index] == "(":
+                          depth = 1
+                          index += 1
+                          while index < length and depth > 0:
+                              if prefix[index] == "(":
+                                  depth += 1
+                              elif prefix[index] == ")":
+                                  depth -= 1
+                              index += 1
+                          if depth != 0:
+                              return False
+                  else:
+                      match = IDENT_TOKEN.match(prefix, index)
+                      if not match or match.group(0) not in MODIFIERS:
+                          return False
+                      index = match.end()
+              return True
+
+          def count_in_text(text: str) -> int:
+              stripped = strip_java_comments_and_strings(text)
+              total = 0
+              for match in GAMETEST_ANNOTATION.finditer(stripped):
+                  line_start = stripped.rfind("\n", 0, match.start()) + 1
+                  if is_declaration_prefix(stripped[line_start:match.start()]):
+                      total += 1
+              return total
+
+          total = sum(
+              count_in_text(p.read_text(encoding="utf-8"))
+              for p in sorted(Path("src/main/java").rglob("*.java"))
+          )
+          if total == 0:
+              print("no @GameTest methods found", file=sys.stderr)
+              sys.exit(1)
+          print(total)
+          PY
+          )
+          echo "Expected GameTests: ${count}"
+          echo "expected_gametests=${count}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run checks
+        run: ./gradlew check --no-daemon --console=plain --stacktrace
+
+      - name: Upload the built mod jar
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          # check depends on jarJar and reobfJarJar (via the jar content validators), so
+          # the canonical GeckoLib-bundled jar is built on every run. The -slim jar
+          # (no GeckoLib) is not a distributable and is excluded.
+          name: shincolle-kai-${{ github.run_id }}
+          path: |
+            build/libs/*.jar
+            !build/libs/*-slim.jar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload check reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-check-reports-${{ github.run_id }}
+          path: build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  gametest:
+    name: GameTests (${{ matrix.profile }})
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: normal
+            task: runGameTestServer
+            flag: ""
+            work_dir: "."
+          - profile: minimal
+            task: runGameTestServer
+            flag: "-PshincolleMinimalRuntime=true"
+            work_dir: "."
+          - profile: kubejs
+            task: runKubeJSGameTestServer
+            flag: "-PshincolleKubeJSRuntime=true"
+            work_dir: "build/kubejs-gametest"
+          - profile: no-curios
+            task: runGameTestServer
+            flag: "-PshincolleCuriosRuntime=false"
+            work_dir: "."
+          - profile: no-tinkers
+            task: runGameTestServer
+            flag: "-PshincolleTinkersRuntime=false"
+            work_dir: "."
 
     steps:
       - name: Check out repository
@@ -36,79 +266,43 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Run checks
-        run: ./gradlew check --no-daemon --console=plain --stacktrace
-
-      - name: Run normal GameTests
+      - name: Run ${{ matrix.profile }} GameTests
         shell: bash
+        env:
+          EXPECTED_GAMETESTS: ${{ needs.checks.outputs.expected_gametests }}
         run: |
           set -o pipefail
-          rm -rf world logs
+          rm -rf "${{ matrix.work_dir }}/world" "${{ matrix.work_dir }}/logs"
           mkdir -p build/ci
-          ./gradlew runGameTestServer --no-daemon --console=plain 2>&1 \
-            | tee build/ci/gametest-normal.log
-
-      - name: Run minimal-runtime GameTests
-        shell: bash
-        run: |
-          set -o pipefail
-          rm -rf world logs
-          mkdir -p build/ci
-          ./gradlew runGameTestServer -PshincolleMinimalRuntime=true \
+          ./gradlew "${{ matrix.task }}" ${{ matrix.flag }} \
             --no-daemon --console=plain 2>&1 \
-            | tee build/ci/gametest-minimal.log
+            | tee "build/ci/gametest-${{ matrix.profile }}.log"
+          grep -Fq "All ${EXPECTED_GAMETESTS} required tests passed :)" \
+            "build/ci/gametest-${{ matrix.profile }}.log"
 
-      - name: Run KubeJS GameTests
-        shell: bash
-        run: |
-          set -o pipefail
-          rm -rf build/kubejs-gametest/world build/kubejs-gametest/logs
-          mkdir -p build/ci
-          ./gradlew runKubeJSGameTestServer -PshincolleKubeJSRuntime=true \
-            --no-daemon --console=plain 2>&1 \
-            | tee build/ci/gametest-kubejs.log
-
-      - name: Run GameTests without Curios
-        shell: bash
-        run: |
-          set -o pipefail
-          rm -rf world logs
-          mkdir -p build/ci
-          ./gradlew runGameTestServer -PshincolleCuriosRuntime=false \
-            --no-daemon --console=plain 2>&1 \
-            | tee build/ci/gametest-no-curios.log
-
-      - name: Run GameTests without Tinkers
-        shell: bash
-        run: |
-          set -o pipefail
-          rm -rf world logs
-          mkdir -p build/ci
-          ./gradlew runGameTestServer -PshincolleTinkersRuntime=false \
-            --no-daemon --console=plain 2>&1 \
-            | tee build/ci/gametest-no-tinkers.log
-
-      - name: Upload the built mod jar
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          # check already runs jar, addMixinsToJar and reobfJar, so the distributable
-          # is built on every run and was simply being thrown away. Keeping it lets a
-          # reviewer install the jar from a PR without building it themselves.
-          name: shincolle-kai-${{ github.run_id }}
-          path: build/libs/*.jar
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload reports and GameTest logs
+      - name: Upload GameTest logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ci-reports-${{ github.run_id }}
+          name: ci-gametest-${{ matrix.profile }}-${{ github.run_id }}
           path: |
-            build/reports/
             build/ci/
             logs/
             build/kubejs-gametest/logs/
           if-no-files-found: ignore
           retention-days: 14
+
+  verify:
+    name: Build and GameTests
+    needs: [checks, gametest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all required checks passed
+        shell: bash
+        run: |
+          if [ "${{ needs.checks.result }}" != "success" ] || [ "${{ needs.gametest.result }}" != "success" ]; then
+            echo "Required jobs failed: checks=${{ needs.checks.result }} gametest=${{ needs.gametest.result }}"
+            exit 1
+          fi

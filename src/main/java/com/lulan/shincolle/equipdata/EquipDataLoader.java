@@ -56,6 +56,14 @@ public class EquipDataLoader extends SimpleJsonResourceReloadListener {
         return serverSnapshot;
     }
 
+    /**
+     * Releases the server-side definitions once the server stops, so the next world never starts from
+     * the previous world's datapack set. The next resource reload publishes a fresh snapshot.
+     */
+    public static void clearServerSnapshot() {
+        serverSnapshot = EquipDataSnapshot.EMPTY;
+    }
+
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> object, ResourceManager resourceManager,
                           ProfilerFiller profiler) {

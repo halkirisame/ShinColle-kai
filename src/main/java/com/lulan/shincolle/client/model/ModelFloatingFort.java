@@ -6,8 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -38,65 +36,38 @@ public class ModelFloatingFort extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        PartDefinition bodyMain = partdefinition.addOrReplaceChild("BodyMain",
-                CubeListBuilder.create().texOffs(76, 43)
-                        .addBox(-6.5F, -6.4F, -6.5F, 13, 8, 13),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.2276F, 0.0F, 0.0F));
+        PartDefinition bodyMain = addBox(partdefinition, "BodyMain", 76, 43,
+                -6.5F, -6.4F, -6.5F, 13, 8, 13, 0.0F, 0.0F, 0.0F, 0.2276F, 0.0F, 0.0F);
 
         // Body1 (child of BodyMain)
-        bodyMain.addOrReplaceChild("Body1",
-                CubeListBuilder.create().texOffs(76, 20)
-                        .addBox(-5.0F, -4.3F, -8.0F, 10, 6, 16),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        addBox(bodyMain, "Body1", 76, 20, -5.0F, -4.3F, -8.0F, 10, 6, 16, 0.0F, 0.0F, 0.0F);
 
         // Body3 (child of BodyMain)
-        bodyMain.addOrReplaceChild("Body3",
-                CubeListBuilder.create().texOffs(76, 2)
-                        .addBox(-8.0F, -5.0F, -5.0F, 16, 7, 10),
-                PartPose.offset(0.0F, -0.5F, 0.0F));
+        addBox(bodyMain, "Body3", 76, 2, -8.0F, -5.0F, -5.0F, 16, 7, 10, 0.0F, -0.5F, 0.0F);
 
         // JawMain (child of BodyMain)
-        PartDefinition jawMain = bodyMain.addOrReplaceChild("JawMain",
-                CubeListBuilder.create().texOffs(1, 39)
-                        .addBox(-6.0F, -1.1F, -11.5F, 12, 5, 12),
-                PartPose.offsetAndRotation(0.0F, 2.8F, 6.0F, 0.5236F, 0.0F, 0.0F));
+        PartDefinition jawMain = addBox(bodyMain, "JawMain", 1, 39,
+                -6.0F, -1.1F, -11.5F, 12, 5, 12, 0.0F, 2.8F, 6.0F, 0.5236F, 0.0F, 0.0F);
 
         // Jaw2 (child of JawMain)
-        jawMain.addOrReplaceChild("Jaw2",
-                CubeListBuilder.create().texOffs(1, 3)
-                        .addBox(-7.5F, 0.0F, 0.0F, 15, 4, 9),
-                PartPose.offset(0.0F, -1.0F, -10.0F));
+        addBox(jawMain, "Jaw2", 1, 3, -7.5F, 0.0F, 0.0F, 15, 4, 9, 0.0F, -1.0F, -10.0F);
 
         // Jaw3 (child of JawMain)
-        jawMain.addOrReplaceChild("Jaw3",
-                CubeListBuilder.create().texOffs(42, 0)
-                        .addBox(-5.0F, 4.0F, 0.0F, 10, 1, 9),
-                PartPose.offset(0.0F, -0.1F, -9.5F));
+        addBox(jawMain, "Jaw3", 42, 0, -5.0F, 4.0F, 0.0F, 10, 1, 9, 0.0F, -0.1F, -9.5F);
 
         // Jaw1 (child of JawMain)
-        jawMain.addOrReplaceChild("Jaw1",
-                CubeListBuilder.create().texOffs(1, 18)
-                        .addBox(-4.5F, 0.0F, 0.0F, 9, 4, 15),
-                PartPose.offset(0.0F, -1.2F, -13.0F));
+        addBox(jawMain, "Jaw1", 1, 18, -4.5F, 0.0F, 0.0F, 9, 4, 15, 0.0F, -1.2F, -13.0F);
 
         // Body2 (child of BodyMain)
-        bodyMain.addOrReplaceChild("Body2",
-                CubeListBuilder.create().texOffs(54, 19)
-                        .addBox(-5.0F, -8.5F, -4.5F, 10, 2, 9),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -0.0136F));
+        addBox(bodyMain, "Body2", 54, 19, -5.0F, -8.5F, -4.5F, 10, 2, 9, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -0.0136F);
 
         // EarR (child of BodyMain)
-        bodyMain.addOrReplaceChild("EarR",
-                CubeListBuilder.create().texOffs(114, 20)
-                        .addBox(-2.0F, -6.0F, -2.0F, 4, 6, 4),
-                PartPose.offsetAndRotation(-5.0F, -5.5F, 0.7F, -0.1745F, -0.7854F, -0.0873F));
+        addBox(bodyMain, "EarR", 114, 20,
+                -2.0F, -6.0F, -2.0F, 4, 6, 4, -5.0F, -5.5F, 0.7F, -0.1745F, -0.7854F, -0.0873F);
 
         // EarL (child of BodyMain, mirrored)
-        bodyMain.addOrReplaceChild("EarL",
-                CubeListBuilder.create().texOffs(114, 20).mirror()
-                        .addBox(-2.0F, -6.0F, -2.0F, 4, 6, 4),
-                PartPose.offsetAndRotation(5.0F, -5.5F, 0.7F, -0.1745F, 0.7854F, 0.0873F));
+        addMirroredBox(bodyMain, "EarL", 114, 20,
+                -2.0F, -6.0F, -2.0F, 4, 6, 4, 5.0F, -5.5F, 0.7F, -0.1745F, 0.7854F, 0.0873F);
 
         return LayerDefinition.create(meshdefinition, 128, 64);
     }
@@ -116,14 +87,8 @@ public class ModelFloatingFort extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-
-        // Main body (no glow for this model)
-        this.BodyMain.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-
-        poseStack.popPose();
+        this.renderScaledModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.BodyMain, null);
     }
 
     // No face system - override all as no-ops

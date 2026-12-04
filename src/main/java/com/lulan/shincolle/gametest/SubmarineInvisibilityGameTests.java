@@ -1,5 +1,6 @@
 package com.lulan.shincolle.gametest;
 
+import com.lulan.shincolle.ai.ShipWanderGoal;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.reference.ID;
@@ -75,7 +76,22 @@ public final class SubmarineInvisibilityGameTests {
                         owner.setPos(ship.position().add(distance, 0, 0));
                         helper.assertTrue(ship.distanceToSqr(owner) == distance * distance, "Distance fixture ignored");
                         ship.tickCount = 128;
+                        // The distance above holds only while the ship stays put through its own step: start the
+                        // step at rest, and if something still moves it, fail with what was touching it.
+                        ship.setDeltaMovement(Vec3.ZERO);
+                        Vec3 at = ship.position();
                         ship.aiStep();
+                        // The first step above registers this ship's goals, including the random wander. One wander
+                        // draw moves the ship in a later step and changes the distance this test holds fixed; the
+                        // subject is the invisibility radius, not wandering, so the fixture drops that goal.
+                        com.lulan.shincolle.ai.GoalSelectorHelper.stopAndRemove(ship.goalSelector,
+                                goal -> goal instanceof ShipWanderGoal);
+                        helper.assertTrue(ship.goalSelector.getAvailableGoals().stream()
+                                        .noneMatch(goal -> goal.getGoal() instanceof ShipWanderGoal),
+                                "Fixture: the wander goal must be removed");
+                        helper.assertTrue(ship.position().equals(at), "The ship moved during its step at distance "
+                                + distance + ": " + at + " -> " + ship.position() + ", touching "
+                                + helper.getLevel().getEntities(ship, ship.getBoundingBox()));
                         invisible(helper, ship, duration);
                         if (distance == 10) invisible(helper, owner, duration);
                         else helper.assertTrue(!owner.hasEffect(MobEffects.INVISIBILITY),

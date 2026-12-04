@@ -143,7 +143,7 @@ public final class ShipEquipmentResolver {
     }
 
     /**
-     * Invokes only the Item or provider hook selected by the same successful resolution path.
+     * Invokes only the Item or provider hook selected by source precedence, without resolving attributes.
      * A hook failure is isolated to this stack and does not affect the completed attack.
      */
     public static void dispatchServerOnShipHit(LivingEntity ship, Entity target, float attackAmount,
@@ -152,19 +152,39 @@ public final class ShipEquipmentResolver {
                 ShipAttributeLayout.current());
     }
 
+    /**
+     * Invokes only the Item or provider hook chosen by the same source-selection path a full
+     * resolution uses. Attribute values, enchantments, {@code rebase}/{@code merge} and the merged
+     * compatibility set are never computed here: the caller discards that result, so every attack
+     * hit used to pay for a full resolution just to find one callback.
+     *
+     * <p>The explicit {@code snapshot} and {@code layout} are still validated for callers that pass
+     * them, but the hook path does not read either one; it needs only the source's own callback.</p>
+     */
     public void dispatchOnShipHit(LivingEntity ship, Entity target, float attackAmount, ItemStack stack,
                                   EquipDataSnapshot snapshot, ShipAttributeLayout layout) {
         Objects.requireNonNull(ship, "ship");
         Objects.requireNonNull(target, "target");
-        Optional<Resolution> result = resolveInternal(stack, snapshot, layout, false);
-        if (result.isEmpty() || result.get().hook() == null) {
+        Objects.requireNonNull(stack, "stack");
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(layout, "layout");
+        if (stack.isEmpty()) {
+            return;
+        }
+        DynamicSource source;
+        try {
+            source = findDynamicSource(stack);
+        } catch (RuntimeException error) {
+            reportFailure("dynamic", itemId(stack), equipMeta(stack), null, error);
+            return;
+        }
+        if (source == null || source.hook() == null) {
             return;
         }
         try {
-            result.get().hook().onHit(ship, target, attackAmount, stack.copy());
+            source.hook().onHit(ship, target, attackAmount, stack.copy());
         } catch (RuntimeException error) {
-            reportFailure("on-hit", itemId(stack), equipMeta(stack), result.get().equipment().providerId().orElse(null),
-                    error);
+            reportFailure("on-hit", itemId(stack), equipMeta(stack), source.providerId(), error);
         }
     }
 
@@ -238,7 +258,7 @@ public final class ShipEquipmentResolver {
     }
 
     private DynamicSource findDynamicSource(ItemStack stack) {
-        IShipEquipment itemEquipment = this.directItemLookup.apply(stack.copy());
+        IShipEquipment itemEquipment = this.directItemLookup.apply(stack);
         if (itemEquipment != null) {
             return new DynamicSource(null, itemEquipment::resolveShipEquipment, hookOf(itemEquipment));
         }

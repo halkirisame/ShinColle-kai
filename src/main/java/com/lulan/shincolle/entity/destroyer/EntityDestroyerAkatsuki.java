@@ -70,11 +70,19 @@ public class EntityDestroyerAkatsuki extends BasicEntityShipSmall implements ISh
     @Override
     protected boolean canAddPassenger(Entity passenger) {
         var member = DivisionSixRiding.passenger(passenger);
-        if (member != null && this.getPassengers().stream().allMatch(rider ->
-                DivisionSixRiding.passenger(rider) != null)) {
+        if (member != null && allPassengersDivisionSix(this.getPassengers())) {
             return !DivisionSixRiding.aboard(this).contains(member);
         }
         return super.canAddPassenger(passenger);
+    }
+
+    private static boolean allPassengersDivisionSix(java.util.List<Entity> passengers) {
+        for (int i = 0, n = passengers.size(); i < n; i++) {
+            if (DivisionSixRiding.passenger(passengers.get(i)) == null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -160,15 +168,21 @@ public class EntityDestroyerAkatsuki extends BasicEntityShipSmall implements ISh
             y += (this.isOrderedToSit() ? -0.08F : 0.68F) + 0.1D;
             z = -0.48F;
         } else if (passenger instanceof EntityDestroyerIkazuchi) {
-            var lightning = this.getPassengers().stream().filter(EntityDestroyerInazuma.class::isInstance)
-                    .map(EntityDestroyerInazuma.class::cast).findFirst();
-            if (lightning.isEmpty()) {
+            EntityDestroyerInazuma lightning = null;
+            var passengers = this.getPassengers();
+            for (int i = 0, n = passengers.size(); i < n; i++) {
+                if (passengers.get(i) instanceof EntityDestroyerInazuma found) {
+                    lightning = found;
+                    break;
+                }
+            }
+            if (lightning == null) {
                 super.positionRider(passenger, callback);
                 DivisionSixRiding.alignPassenger(this, passenger);
                 return;
             }
             y += this.isOrderedToSit() ? -0.08F : 0.68F;
-            y += lightning.get().getStateEmotion(ID.S.Emotion) == ID.Emotion.BORED ? 0.5F : 0.6F;
+            y += lightning.getStateEmotion(ID.S.Emotion) == ID.Emotion.BORED ? 0.5F : 0.6F;
             z = -0.68F;
         } else {
             super.positionRider(passenger, callback);

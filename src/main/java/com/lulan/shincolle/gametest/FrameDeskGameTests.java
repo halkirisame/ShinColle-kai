@@ -92,19 +92,22 @@ public final class FrameDeskGameTests {
         TileEntityDesk tile = (TileEntityDesk) helper.getLevel().getBlockEntity(pos);
         FakePlayer player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "desk_state"));
         player.moveTo(Vec3.atCenterOf(pos));
+        openDesk(player, tile);
         apply(player, pos, new int[]{4, 6, 123, 2});
-        assertState(helper, tile, 4, 6, 123, 2);
+        // The desk state is reachable only through its open menu, and every value is
+        // clamped to what the desk and the book can actually show.
+        assertState(helper, tile, 4, 6, 4, 2);
         TileEntityDesk loaded = new TileEntityDesk(pos, tile.getBlockState());
         loaded.load(tile.saveWithFullMetadata());
-        assertState(helper, loaded, 4, 6, 123, 2);
-        for (int[] invalid : new int[][]{{-1, 0, 0, 0}, {5, 0, 0, 0}, {0, -1, 0, 0},
-                {0, 7, 0, 0}, {0, 0, -1, 0}, {0, 0, 0, -1}, {0, 0, 0, 3}}) {
-            apply(player, pos, invalid);
-            assertState(helper, tile, 4, 6, 123, 2);
-        }
+        assertState(helper, loaded, 4, 6, 4, 2);
+        apply(player, pos, new int[]{-1, -1, -1, -1});
+        assertState(helper, tile, 0, 0, 0, 0);
+        apply(player, pos, new int[]{9, 9, 999, 9});
+        assertState(helper, tile, 4, 6, 4, 2);
         player.moveTo(Vec3.atCenterOf(pos).add(9, 0, 0));
         apply(player, pos, new int[]{0, 0, 0, 0});
-        assertState(helper, tile, 4, 6, 123, 2);
+        assertState(helper, tile, 4, 6, 4, 2);
+        player.containerMenu = player.inventoryMenu;
         helper.succeed();
     }
 
@@ -154,6 +157,10 @@ public final class FrameDeskGameTests {
         helper.assertTrue(tile.getGuiFunc() == function && tile.getBookChap() == chapter
                         && tile.getBookPage() == page && tile.getRadarZoomLv() == zoom,
                 "desk must retain all four GUI state values");
+    }
+
+    private static void openDesk(ServerPlayer player, TileEntityDesk tile) {
+        player.containerMenu = new ContainerDesk(1, player.getInventory(), 0, tile);
     }
 
     private static void apply(ServerPlayer player, BlockPos pos, int[] state) throws Exception {

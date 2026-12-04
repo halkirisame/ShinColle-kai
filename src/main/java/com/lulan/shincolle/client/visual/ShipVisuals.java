@@ -50,24 +50,49 @@ public final class ShipVisuals extends SimplePreparableReloadListener<ShipVisual
         }
     }
 
-    private static final ResourceLocation PLACEHOLDER_ID = new ResourceLocation("shincolle_kai", "placeholder");
+    /** One immutable generation: the published definitions and the resources they were validated against. */
+    private record VisualSnapshot(Snapshot visuals, ResourceManager textures) {
+        private static final VisualSnapshot EMPTY = new VisualSnapshot(null, null);
+    }
+
+    private static final int WARN_LIMIT = 256;
+    private static final ResourceLocation PLACEHOLDER_ID = parseId("shincolle_kai:placeholder");
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
-    private static volatile Snapshot snapshot;
-    private static ResourceManager textureResources;
-    private static final Map<ResourceLocation, Boolean> TEXTURES = new HashMap<>();
+    private static volatile VisualSnapshot snapshot = VisualSnapshot.EMPTY;
+    private static final Map<ResourceLocation, Boolean> TEXTURES = new ConcurrentHashMap<>();
 
     public record Resolved(Loaded visual, ResourceLocation texture) { }
 
     public static Resolved resolve(ResourceLocation id, String individualTexture) {
-        Loaded base = resolve(id);
+        VisualSnapshot current = snapshot;
+        if (current == null || current.visuals() == null) return null;
+        Loaded base = resolve(current, id);
         if (base == null) return null;
-        if (base == snapshot.placeholder() || individualTexture.isEmpty()) return new Resolved(base, base.definition().texture());
-        ResourceLocation texture = new ResourceLocation(individualTexture);
-        boolean exists = TEXTURES.computeIfAbsent(texture, key -> textureResources.getResource(key).isPresent());
+        if (base == current.visuals().placeholder() || individualTexture.isEmpty()) {
+            return new Resolved(base, base.definition().texture());
+        }
+        ResourceLocation texture = ResourceLocation.tryParse(individualTexture);
+        if (texture == null) {
+            warnOnce("texture:" + individualTexture, "Invalid individual ship texture " + individualTexture + "; using placeholder");
+            return placeholderOf(current);
+        }
+        boolean exists = TEXTURES.computeIfAbsent(texture, key -> current.textures().getResource(key).isPresent());
         if (exists) return new Resolved(base, texture);
         warnOnce("texture:" + texture, "Missing individual ship texture " + texture + "; using placeholder");
-        Loaded placeholder = snapshot.placeholder();
+        return placeholderOf(current);
+    }
+
+    private static Resolved placeholderOf(VisualSnapshot current) {
+        Loaded placeholder = current.visuals().placeholder();
         return new Resolved(placeholder, placeholder.definition().texture());
+    }
+
+    private static ResourceLocation parseId(String value) {
+        ResourceLocation id = ResourceLocation.tryParse(value);
+        if (id == null) {
+            throw new IllegalArgumentException("Invalid resource location " + value);
+        }
+        return id;
     }
 
     static void clearTextureCache() {
@@ -79,15 +104,21 @@ public final class ShipVisuals extends SimplePreparableReloadListener<ShipVisual
     public static final ShipVisuals LISTENER = new ShipVisuals();
 
     public static Snapshot snapshot() {
-        return snapshot;
+        VisualSnapshot current = snapshot;
+        return current == null ? null : current.visuals();
     }
 
     /** Null only before the first resource generation is ready; callers must defer rendering. */
     @javax.annotation.Nullable
     public static Loaded resolve(ResourceLocation id) {
-        Snapshot current = snapshot;
-        if (current == null) return null;
-        return ShipVisualPolicy.select(current.visuals(), id, current.placeholder(), missing ->
+        VisualSnapshot current = snapshot;
+        if (current == null || current.visuals() == null) return null;
+        return resolve(current, id);
+    }
+
+    private static Loaded resolve(VisualSnapshot current, ResourceLocation id) {
+        Snapshot visuals = current.visuals();
+        return ShipVisualPolicy.select(visuals.visuals(), id, visuals.placeholder(), missing ->
                 warnOnce("visual:" + missing, "Missing/rejected ship visual " + missing + "; using placeholder"));
     }
 
@@ -96,16 +127,16 @@ public final class ShipVisuals extends SimplePreparableReloadListener<ShipVisual
     }
 
     static void warnOnce(String key, String message) {
-        if (WARNED.add(key)) LogUtils.getLogger().warn(message);
+        if (WARNED.size() < WARN_LIMIT && WARNED.add(key)) LogUtils.getLogger().warn(message);
     }
 
     @Override
     protected Snapshot prepare(ResourceManager resources, ProfilerFiller profiler) {
         try {
             ShipVisualDefinition placeholder = new ShipVisualDefinition(
-                    new ResourceLocation("shincolle_kai", "ship_visual/placeholder.geo.json"),
-                    new ResourceLocation("minecraft", "textures/block/magenta_concrete.png"),
-                    new ResourceLocation("shincolle_kai", "ship_visual/placeholder.animation.json"),
+                    parseId("shincolle_kai:ship_visual/placeholder.geo.json"),
+                    parseId("minecraft:textures/block/magenta_concrete.png"),
+                    parseId("shincolle_kai:ship_visual/placeholder.animation.json"),
                     1, 0.35F, Map.of(), Map.of(), Map.of());
             Loaded fallback = load(PLACEHOLDER_ID, placeholder, resources);
             Map<ResourceLocation, Loaded> accepted = new HashMap<>();
@@ -124,7 +155,7 @@ public final class ShipVisuals extends SimplePreparableReloadListener<ShipVisual
             return new Snapshot(accepted, fallback);
         } catch (RuntimeException exception) {
             LogUtils.getLogger().error("Failed ship visual reload; keeping previous generation", exception);
-            if (snapshot == null) throw exception;
+            if (snapshot == null || snapshot.visuals() == null) throw exception;
             return null;
         }
     }
@@ -195,8 +226,7 @@ public final class ShipVisuals extends SimplePreparableReloadListener<ShipVisual
     @Override
     protected void apply(Snapshot candidate, ResourceManager resources, ProfilerFiller profiler) {
         if (candidate != null) {
-            snapshot = candidate;
-            textureResources = resources;
+            snapshot = new VisualSnapshot(candidate, resources);
             clearTextureCache();
             ShipAuraClient.reset();
             LogUtils.getLogger().info("Loaded {} ship visuals", candidate.visuals().size());

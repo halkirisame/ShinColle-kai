@@ -1,11 +1,8 @@
 package com.lulan.shincolle.network;
 
-import com.lulan.shincolle.client.gui.inventory.ContainerLargeShipyard;
-import com.lulan.shincolle.client.gui.inventory.ContainerSmallShipyard;
+import com.lulan.shincolle.client.network.ClientPacketHandlers;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
@@ -47,24 +44,8 @@ public class S2CShipyardStockPacket {
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
         ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> this::handleClient));
+                () -> () -> ClientPacketHandlers.handleShipyardStock(this)));
         ctx.setPacketHandled(true);
-    }
-
-    private void handleClient() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
-            return;
-        }
-        AbstractContainerMenu menu = minecraft.player.containerMenu;
-        if (menu.containerId != containerId) {
-            return;
-        }
-        if (menu instanceof ContainerSmallShipyard smallShipyard) {
-            smallShipyard.setMatStockFromServer(stocks);
-        } else if (menu instanceof ContainerLargeShipyard largeShipyard) {
-            largeShipyard.setMatStockFromServer(stocks);
-        }
     }
 
     public int getContainerId() {

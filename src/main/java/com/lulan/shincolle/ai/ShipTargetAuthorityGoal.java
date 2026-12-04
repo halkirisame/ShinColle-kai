@@ -1,11 +1,13 @@
 package com.lulan.shincolle.ai;
 
 import com.lulan.shincolle.ai.domain.AiRandomStream;
+import com.lulan.shincolle.ai.domain.ClassifiedTargetObservation;
+import com.lulan.shincolle.ai.domain.DimensionKey;
+import com.lulan.shincolle.ai.domain.ObservationPosition;
 import com.lulan.shincolle.ai.domain.action.ActionKind;
 import com.lulan.shincolle.ai.domain.CurrentLockObservation;
 import com.lulan.shincolle.ai.domain.ManualOrderObservation;
 import com.lulan.shincolle.ai.domain.OwnerAssistObservation;
-import com.lulan.shincolle.ai.domain.RawEntityObservation;
 import com.lulan.shincolle.ai.domain.RevengeObservation;
 import com.lulan.shincolle.ai.domain.ShipAiCompatibilityRules;
 import com.lulan.shincolle.ai.domain.ShipTargetAuthorityState;
@@ -18,7 +20,6 @@ import com.lulan.shincolle.ai.domain.TargetCandidateSelector;
 import com.lulan.shincolle.ai.domain.TargetHandle;
 import com.lulan.shincolle.ai.domain.TargetLock;
 import com.lulan.shincolle.ai.domain.TargetLockReducer;
-import com.lulan.shincolle.ai.domain.TargetObservationProfiler;
 import com.lulan.shincolle.ai.domain.TargetPredicateKind;
 import com.lulan.shincolle.ai.domain.TargetPredicatePolicy;
 import com.lulan.shincolle.ai.domain.TargetPriorityClassifier;
@@ -104,7 +105,10 @@ public final class ShipTargetAuthorityGoal extends Goal {
         SourceGate gate = sourceGate();
         Optional<ManualOrderObservation> manual = observeManual();
         Optional<RevengeObservation> revenge = observeRevenge();
-        Optional<CurrentLockObservation> current = observeCurrent(level);
+        TargetLock previousLock = this.state.lock().orElse(null);
+        Entity previousResolved = previousLock == null
+                ? null : MinecraftTargetResolver.resolveEntity(level, previousLock.target());
+        Optional<CurrentLockObservation> current = observeCurrent(previousLock, previousResolved);
         Optional<OwnerAssistObservation> assist = this.friendly == null ? Optional.empty()
                 : ShipOwnerAssistGate.observe(this.friendly, this.entity, assistRetentionRange());
         TargetAuthorityInput withoutScan = new TargetAuthorityInput(
@@ -122,9 +126,19 @@ public final class ShipTargetAuthorityGoal extends Goal {
         if (decision.consumeRevenge()) {
             this.host.setEntityRevengeTarget(null);
         }
-        Entity projected = this.state.lock()
-                .flatMap(lock -> new MinecraftTargetResolver(level).resolve(lock.target()))
-                .orElse(null);
+        TargetLock nextLock = this.state.lock().orElse(null);
+        Entity projected;
+        if (nextLock == null) {
+            projected = null;
+        } else if (previousLock != null
+                && nextLock.target().equals(previousLock.target())
+                && previousResolved != null
+                && !previousResolved.isRemoved()
+                && previousResolved.isAlive()) {
+            projected = previousResolved;
+        } else {
+            projected = MinecraftTargetResolver.resolveEntity(level, nextLock.target());
+        }
         project(projected);
     }
 
@@ -187,12 +201,10 @@ public final class ShipTargetAuthorityGoal extends Goal {
                 handle(target), this.host.getEntityRevengeTime(), this.revengeSelector.test(target)));
     }
 
-    private Optional<CurrentLockObservation> observeCurrent(ServerLevel level) {
-        TargetLock lock = this.state.lock().orElse(null);
+    private Optional<CurrentLockObservation> observeCurrent(TargetLock lock, Entity resolved) {
         if (lock == null) {
             return Optional.empty();
         }
-        Entity resolved = new MinecraftTargetResolver(level).resolve(lock.target()).orElse(null);
         double ordinaryRange = ShipAiCompatibilityRules.targetRetentionRange(
                 lock.source() == TargetSource.AUTO ? this.autoRange : this.fixedRange,
                 this.host.getAttrs().getAttackRange());
@@ -203,9 +215,9 @@ public final class ShipTargetAuthorityGoal extends Goal {
             TargetPredicateKind kind = this.friendly == null
                     ? TargetPredicateKind.HOSTILE_AUTOMATIC : TargetPredicateKind.FRIENDLY_AUTOMATIC;
             TargetPredicatePolicy policy = targetPolicy(this.host);
-            var classified = MinecraftTargetClassificationAdapter.classify(
-                    this.entity, resolved, kind, policy, this.host.getTickExisted(), TargetObservationProfiler.NOOP);
-            priority = TargetPriorityClassifier.classify(kind, classified.classification().value(), policy);
+            ClassifiedTargetObservation classified = MinecraftTargetClassificationAdapter.classifyDirect(
+                    this.entity, resolved, kind, policy);
+            priority = TargetPriorityClassifier.classify(kind, classified, policy);
         }
         return Optional.of(new CurrentLockObservation(
                 resolved != null,
@@ -216,31 +228,37 @@ public final class ShipTargetAuthorityGoal extends Goal {
     }
 
     private TargetState scan(ServerLevel level, int tick, Optional<TargetLock> currentLock) {
-        RawEntityObservation self = MinecraftEntityObservationAdapter.observe(this.entity);
+        DimensionKey levelDim = MinecraftEntityObservationAdapter.dimensionKey(level.dimension().location());
+        TargetHandle selfHandle = new TargetHandle(this.entity.getUUID(), levelDim);
+        double selfX = this.entity.getX();
+        double selfY = this.entity.getY();
+        double selfZ = this.entity.getZ();
         SpatialQuery query = new SpatialQuery(
-                self.handle(), self.position(), MinecraftEntityObservationAdapter.boundsOf(this.entity),
+                selfHandle, new ObservationPosition(selfX, selfY, selfZ),
+                MinecraftEntityObservationAdapter.boundsOf(this.entity),
                 this.autoRange, ShipAiCompatibilityRules.targetSearchVerticalInflation(this.autoRange));
         MinecraftSpatialCandidateProvider provider = new MinecraftSpatialCandidateProvider(level);
-        MinecraftTargetResolver resolver = new MinecraftTargetResolver(level);
         TargetPredicateKind kind = this.friendly == null
                 ? TargetPredicateKind.HOSTILE_AUTOMATIC : TargetPredicateKind.FRIENDLY_AUTOMATIC;
         TargetPredicatePolicy policy = targetPolicy(this.host);
-        List<TargetCandidate> candidates = new ArrayList<>();
-        for (RawEntityObservation raw : provider.query(query)) {
-            Entity candidate = resolver.resolve(raw.handle()).orElse(null);
+        List<Entity> rawEntities = provider.queryEntities(query);
+        List<TargetCandidate> candidates = new ArrayList<>(rawEntities.size());
+        for (int i = 0, n = rawEntities.size(); i < n; i++) {
+            Entity rawEntity = rawEntities.get(i);
+            Entity candidate = MinecraftTargetResolver.resolveEntityInLevel(level, rawEntity.getUUID());
             if (candidate == null) {
                 continue;
             }
-            var classified = MinecraftTargetClassificationAdapter.classify(
-                    this.entity, candidate, kind, policy, tick, TargetObservationProfiler.NOOP);
-            double x = self.position().x() - raw.position().x();
-            double y = self.position().y() - raw.position().y();
-            double z = self.position().z() - raw.position().z();
+            ClassifiedTargetObservation classified = MinecraftTargetClassificationAdapter.classifyDirect(
+                    this.entity, candidate, kind, policy);
+            double x = selfX - rawEntity.getX();
+            double y = selfY - rawEntity.getY();
+            double z = selfZ - rawEntity.getZ();
             candidates.add(new TargetCandidate(
-                    raw.handle(), classified.classification().value(), x * x + y * y + z * z));
+                    new TargetHandle(rawEntity.getUUID(), levelDim), classified, x * x + y * y + z * z));
         }
         return TargetCandidateSelector.selectAutomatic(
-                tick, self.handle(), candidates, kind, policy,
+                tick, selfHandle, candidates, kind, policy,
                 currentLock,
                 AiRandomSource.forEntity(this.entity, AiRandomStream.TARGET_SELECTION));
     }
@@ -263,7 +281,7 @@ public final class ShipTargetAuthorityGoal extends Goal {
     }
 
     private TargetHandle handle(Entity target) {
-        return MinecraftEntityObservationAdapter.observe(target).handle();
+        return MinecraftEntityObservationAdapter.handleOf(target);
     }
 
     private void project(Entity target) {

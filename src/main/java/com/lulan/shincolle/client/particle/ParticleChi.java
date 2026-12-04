@@ -62,86 +62,90 @@ public class ParticleChi extends Particle {
         float f12 = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
         float f13 = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
 
-        // Inner solid octahedron
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            // Inner solid octahedron
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        // face1
-        builder.vertex(f11, f12, f13 + particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11 + particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // face2
-        builder.vertex(f11 + particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12, f13 - particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // face3
-        builder.vertex(f11, f12, f13 - particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11 - particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // face4
-        builder.vertex(f11 - particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12, f13 + particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // face1
+            builder.vertex(f11, f12, f13 + particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11 + particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // face2
+            builder.vertex(f11 + particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12, f13 - particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // face3
+            builder.vertex(f11, f12, f13 - particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11 - particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // face4
+            builder.vertex(f11 - particleScale, f12, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 + particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12, f13 + particleScale).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 - particleScale, f13).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
 
-        tesselator.end();
+            tesselator.end();
 
-        // Semi-transparent outer shell (1.3x scale)
-        float parAlpha2 = this.alpha * 0.5F;
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            // Semi-transparent outer shell (1.3x scale)
+            float parAlpha2 = this.alpha * 0.5F;
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        // face1
-        builder.vertex(f11, f12, f13 + particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11 + particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        // face2
-        builder.vertex(f11 + particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12, f13 - particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        // face3
-        builder.vertex(f11, f12, f13 - particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11 - particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        // face4
-        builder.vertex(f11 - particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12, f13 + particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
-        builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
-                .endVertex();
+            // face1
+            builder.vertex(f11, f12, f13 + particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11 + particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            // face2
+            builder.vertex(f11 + particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12, f13 - particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            // face3
+            builder.vertex(f11, f12, f13 - particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11 - particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            // face4
+            builder.vertex(f11 - particleScale * 1.3F, f12, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 + particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12, f13 + particleScale * 1.3F).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
+            builder.vertex(f11, f12 - particleScale * 1.3F, f13).color(this.rCol, this.gCol, this.bCol, parAlpha2)
+                    .endVertex();
 
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override
@@ -157,12 +161,13 @@ public class ParticleChi extends Particle {
 
         float[] newPos = CalcHelper.rotateXZByAxis(radChi, 0F, 6.283185F / this.lifetime * this.age, 1F);
 
-        if (this.host != null) {
-            this.setPos(this.host.getX() + newPos[0], this.y, this.host.getZ() + newPos[1]);
+        if (this.host == null || !this.host.isAlive()) {
+            this.remove();
+            return;
         }
 
-        assert host != null;
-        int phase = ((IShipEmotion) host).getStateEmotion(ID.S.Phase);
+        this.setPos(this.host.getX() + newPos[0], this.y, this.host.getZ() + newPos[1]);
+        int phase = ((IShipEmotion) this.host).getStateEmotion(ID.S.Phase);
 
         if (this.age++ > this.lifetime) {
             this.remove();

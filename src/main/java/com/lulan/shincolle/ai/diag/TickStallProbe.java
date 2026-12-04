@@ -62,7 +62,9 @@ public final class TickStallProbe {
     private static long tickStartNanos;
     private static long tickEpochMs;
     private static long tickNumber;
-    private static long followMark;
+    /** One mark per open {@link #followEnd}; nested navigation ticks must not overwrite each other. */
+    private static long[] followMarks = new long[8];
+    private static int followDepth;
     private static long m3Running;
 
     private TickStallProbe() {
@@ -86,13 +88,17 @@ public final class TickStallProbe {
         enabled = false;
         tickOpen = false;
         TICK_MOBS.clear();
+        // Release the per-entity and per-caller maps of a tick that never reached its end.
+        STATS.discardPending();
+        followDepth = 0;
+        m3Running = 0L;
     }
 
     public static void reset() {
         STATS.reset();
         TICK_MOBS.clear();
         tickOpen = false;
-        followMark = 0L;
+        followDepth = 0;
         m3Running = 0L;
     }
 
@@ -171,6 +177,11 @@ public final class TickStallProbe {
     }
 
     public static void entityTickEnd(Entity entity, long start) {
+        // A disabled probe (or a tick that already ended) must not keep the entity alive
+        // in TICK_MOBS; without this, disabling leaked every mob it had seen.
+        if (!enabled || !tickOpen) {
+            return;
+        }
         long self = STATS.popEntity(System.nanoTime() - start);
         String id = entity.getUUID().toString();
         STATS.entityTick(id, typeOf(entity), sideOf(entity), self);
@@ -227,13 +238,20 @@ public final class TickStallProbe {
     // ---- M4 ----
 
     public static long followBegin() {
-        followMark = m3Running;
+        if (followDepth == followMarks.length) {
+            followMarks = java.util.Arrays.copyOf(followMarks, followMarks.length * 2);
+        }
+        followMarks[followDepth++] = m3Running;
         return System.nanoTime();
     }
 
     /** Path requests made inside the following tick are counted by M3 and left out here. */
     public static void followEnd(Mob mob, long start) {
-        long nanos = System.nanoTime() - start - (m3Running - followMark);
+        if (followDepth <= 0) {
+            return;
+        }
+        long mark = followMarks[--followDepth];
+        long nanos = System.nanoTime() - start - (m3Running - mark);
         STATS.followTick(mob.getUUID().toString(), typeOf(mob), sideOf(mob), Math.max(0L, nanos));
     }
 
@@ -447,6 +465,13 @@ public final class TickStallProbe {
             this.m5Returned = 0L;
             this.callers.clear();
             this.entities.clear();
+        }
+
+        /** Releases the per-tick maps of a tick that will not reach its end; cumulative values stay. */
+        public void discardPending() {
+            this.scratch.clear();
+            this.depth = 0;
+            java.util.Arrays.fill(this.childNanos, 0L);
         }
 
         public void beginTick() {

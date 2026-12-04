@@ -15,12 +15,14 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Quaternionf;
 
 /** Seated Midway Hime's animated companion, without spawning a world entity. */
 @OnlyIn(Dist.CLIENT)
 public final class LayerMidwayTakoyaki<T extends BasicEntityShip> extends RenderLayer<T, EntityModel<T>> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(
             Reference.MOD_ID, "textures/entity/entityaircrafttakoyaki.png");
+    private static final Quaternionf ROT_X_NEG_30 = Axis.XP.rotationDegrees(-30F);
 
     private final ModelMidwayHime hostModel;
     private final ModelTakoyaki takoyaki;
@@ -45,7 +47,7 @@ public final class LayerMidwayTakoyaki<T extends BasicEntityShip> extends Render
         poseStack.scale(-1F, -1F, 1F);
         poseStack.translate(0D, this.hostModel.takoyakiHeight, -0.18D);
         poseStack.scale(0.65F, 0.65F, 0.65F);
-        poseStack.mulPose(Axis.XP.rotationDegrees(-30F));
+        poseStack.mulPose(ROT_X_NEG_30);
         poseStack.scale(-1F, -1F, 1F);
         poseStack.translate(0D, -1.501D, 0D);
         this.takoyaki.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);

@@ -1,10 +1,5 @@
 package com.lulan.shincolle.utility;
 
-import com.lulan.shincolle.ai.domain.RelationClassification;
-import com.lulan.shincolle.ai.domain.RelationClassifier;
-import com.lulan.shincolle.ai.domain.RelationIdentity;
-import com.lulan.shincolle.ai.domain.RelationPolicy;
-import com.lulan.shincolle.ai.domain.TeamRelationSnapshot;
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.IShipOwner;
@@ -17,10 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.List;
 
 /**
  * Helper for owner / team / ally / friendly / hostile checking.
@@ -111,10 +103,24 @@ public class TeamHelper {
 
     /**
      * Check if two legacy relation PIDs are allied. SERVER SIDE ONLY.
-     * Captures team data at the Minecraft boundary and delegates to pure classification.
+     * Matches {@link com.lulan.shincolle.ai.domain.RelationClassifier} without allocating snapshots.
      */
     public static boolean checkIsAlly(int hostPID, int tarPID) {
-        return classifyRelation(hostPID, tarPID, hostPID != tarPID).allied();
+        if (hostPID < -1 && tarPID < -1) {
+            return true;
+        }
+        if (hostPID > 0 && tarPID > 0) {
+            if (hostPID == tarPID) {
+                return true;
+            }
+            TeamData selfTeam = getTeamDataByUID(hostPID);
+            if (selfTeam == null) {
+                return false;
+            }
+            TeamData targetTeam = getTeamDataByUID(tarPID);
+            return targetTeam != null && containsTeamId(selfTeam.getTeamAllyList(), targetTeam.getTeamID());
+        }
+        return false;
     }
 
     /**
@@ -131,40 +137,31 @@ public class TeamHelper {
 
     /**
      * Check if two legacy relation PIDs are banned (hostile). SERVER SIDE ONLY.
-     * Captures team data at the Minecraft boundary and delegates to pure classification.
+     * Matches {@link com.lulan.shincolle.ai.domain.RelationClassifier} without allocating snapshots.
      */
     public static boolean checkIsBanned(int hostPID, int tarPID) {
-        return classifyRelation(hostPID, tarPID, true).banned();
-    }
-
-    private static RelationClassification classifyRelation(
-            int hostPID, int tarPID, boolean captureTeams) {
-        return RelationClassifier.classify(
-                RelationIdentity.fromLegacyPlayerUid(hostPID),
-                RelationIdentity.fromLegacyPlayerUid(tarPID),
-                captureTeams ? captureRelationPolicy(hostPID, tarPID) : RelationPolicy.empty());
-    }
-
-    private static RelationPolicy captureRelationPolicy(int hostPID, int tarPID) {
-        Map<Integer, TeamRelationSnapshot> teams = new HashMap<>();
-        captureTeam(teams, hostPID);
-        captureTeam(teams, tarPID);
-        return new RelationPolicy(teams);
-    }
-
-    private static void captureTeam(Map<Integer, TeamRelationSnapshot> teams, int playerUid) {
-        if (playerUid <= 0 || teams.containsKey(playerUid)) {
-            return;
+        if ((hostPID > 0 && tarPID < -1) || (hostPID < -1 && tarPID > 0)) {
+            return true;
         }
-        TeamData team = getTeamDataByUID(playerUid);
-        if (team == null) {
-            return;
+        if (hostPID > 0 && tarPID > 0) {
+            TeamData selfTeam = getTeamDataByUID(hostPID);
+            if (selfTeam == null) {
+                return false;
+            }
+            TeamData targetTeam = hostPID == tarPID ? selfTeam : getTeamDataByUID(tarPID);
+            return targetTeam != null && containsTeamId(selfTeam.getTeamBannedList(), targetTeam.getTeamID());
         }
-        Set<Integer> allies = new HashSet<>(team.getTeamAllyList());
-        Set<Integer> banned = new HashSet<>(team.getTeamBannedList());
-        allies.remove(null);
-        banned.remove(null);
-        teams.put(playerUid, new TeamRelationSnapshot(team.getTeamID(), allies, banned));
+        return false;
+    }
+
+    private static boolean containsTeamId(List<Integer> teamIds, int targetTeamId) {
+        for (int i = 0, n = teamIds.size(); i < n; i++) {
+            Integer entry = teamIds.get(i);
+            if (entry != null && entry.intValue() == targetTeamId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

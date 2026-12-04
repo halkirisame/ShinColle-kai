@@ -36,7 +36,8 @@ public class OwnerPaper extends BasicItem {
         // server side
         if (!level.isClientSide && !player.isShiftKeyDown()) {
             CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
-
+            if (capa == null)
+                return InteractionResultHolder.pass(stack);
 
             CompoundTag nbt = stack.getOrCreateTag();
 

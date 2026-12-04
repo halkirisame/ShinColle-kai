@@ -2,6 +2,8 @@ package com.lulan.shincolle.ai;
 
 import com.lulan.shincolle.ai.domain.action.ActionKind;
 import com.lulan.shincolle.ai.domain.movement.FollowRange;
+import com.lulan.shincolle.ai.domain.movement.MountedMovementToken;
+import com.lulan.shincolle.ai.path.ShipPathNavigation;
 import com.lulan.shincolle.ai.domain.movement.LookPlanner;
 import com.lulan.shincolle.ai.domain.movement.LookReason;
 import com.lulan.shincolle.ai.domain.movement.LookRequest;
@@ -75,6 +77,9 @@ public class ShipGuardingGoal extends Goal {
     private int arrivalStopTick = -1;
     /** NEW: the guarded point is a waypoint the route goes on from, so the distances are the pass-through ones. */
     private boolean passThrough;
+    /** Formation slots can sit 15 blocks from the anchor; the safe-spot search reads 3 more. */
+    private static final int FORMATION_READ_RADIUS = 18;
+    private MountedMovementHandle mounted;
 
     public ShipGuardingGoal(IShipGuardian host) {
         this.host = host;
@@ -111,6 +116,9 @@ public class ShipGuardingGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        if (this.hostEntity instanceof BasicEntityMount && this.mounted != null && !this.mounted.binding().valid()) {
+            return false;
+        }
         if (ShipActionGate.blocked(this.hostEntity, ActionKind.MOVEMENT)) return false;
         if (isGuardBlocked()) {
             this.stop();
@@ -135,6 +143,8 @@ public class ShipGuardingGoal extends Goal {
 
     @Override
     public void start() {
+        this.mounted = this.hostEntity instanceof BasicEntityMount
+                ? MountedMovementHandle.begin(this.hostEntity, MountedMovementToken.Origin.GUARD_GOAL) : null;
         int now = this.hostEntity.tickCount;
         this.move = GuardMovePlanner.start(this.move, now);
         this.stuck = StuckState.NONE;
@@ -146,7 +156,12 @@ public class ShipGuardingGoal extends Goal {
         this.move = GuardMovePlanner.stopped(this.move);
         // the paths are already dropped, and the executor's last request stays the arrival
         if (this.arrivalStopTick == this.hostEntity.tickCount) return;
-        ShipMovementExecutor.run(this.hostEntity, ShipMovementExecutor.GOAL_STOPPED);
+        if (this.hostEntity instanceof BasicEntityMount) {
+            ShipMovementExecutor.stopMounted(this.hostEntity, this.mounted, MovementReason.GOAL_STOPPED);
+            this.mounted = null;
+        } else {
+            ShipMovementExecutor.run(this.hostEntity, ShipMovementExecutor.GOAL_STOPPED);
+        }
     }
 
     @Override
@@ -192,7 +207,9 @@ public class ShipGuardingGoal extends Goal {
                 // a guarded point is in the ship's dimension; checkGuardTarget ends the guard otherwise
                 ShipCommandStateAdapter.handle(this.guarded != null ? this.guarded : this.hostEntity).dimension(),
                 ShipMovementGate.teleportRule(), this.stuck, this.guarded != null));
-        this.move = GuardMovePlanner.pathed(planned.state(), ShipMovementExecutor.run(this.hostEntity, planned.plan()));
+        this.move = GuardMovePlanner.pathed(planned.state(), this.hostEntity instanceof BasicEntityMount
+                ? ShipMovementExecutor.runMounted(this.hostEntity, planned.plan(), this.mounted)
+                : ShipMovementExecutor.run(this.hostEntity, planned.plan()));
 
         if (LogHelper.diagEnabled()) {
             logMoveProgress();
@@ -259,6 +276,26 @@ public class ShipGuardingGoal extends Goal {
         return String.format(Locale.ROOT, "%.3f", value);
     }
 
+    /**
+     * True when every chunk the formation safe-spot search can read around {@code target} is already loaded.
+     * The search loads chunks otherwise, which a goal tick must never do for a guarded entity elsewhere.
+     */
+    private boolean formationChunksLoaded(Entity target) {
+        BlockPos at = target.blockPosition();
+        int minX = (at.getX() - FORMATION_READ_RADIUS) >> 4;
+        int maxX = (at.getX() + FORMATION_READ_RADIUS) >> 4;
+        int minZ = (at.getZ() - FORMATION_READ_RADIUS) >> 4;
+        int maxZ = (at.getZ() + FORMATION_READ_RADIUS) >> 4;
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
+                if (!this.hostEntity.level().hasChunkAt(new BlockPos(cx << 4, at.getY(), cz << 4))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private boolean isTemporaryBlockMove() {
         BasicEntityShip ship = commandedShip();
         return ship != null && ship.shouldReleaseGuardOnArrival();
@@ -307,12 +344,19 @@ public class ShipGuardingGoal extends Goal {
         }
         BasicEntityShip commandShip = commandedShip();
         if (commandShip == null) return false;
+        MountedMovementHandle arrived = moveNavigator instanceof ShipPathNavigation navigation
+                ? navigation.mountedGuardPath() : null;
         commandShip.applyCommandState(new CommandIssuer.Ship(ShipTransitionReason.ARRIVED),
                 new CommandStateOp.EndMovement());
         // the goal's own stop first, so the executor's last request names the arrival
         this.stop();
-        ShipMovementExecutor.run(this.hostEntity, MovementPlan.of(new MovementStep.Stop(
-                this.host.getIsRiding() ? MovementBody.VEHICLE : MovementBody.SELF, MovementReason.MOVE_ARRIVED)));
+        if (moveNavigator instanceof ShipPathNavigation && (this.hostEntity instanceof BasicEntityMount
+                || this.host.getIsRiding())) {
+            ShipMovementExecutor.stopMounted(this.hostEntity, arrived, MovementReason.MOVE_ARRIVED);
+        } else {
+            ShipMovementExecutor.run(this.hostEntity, MovementPlan.of(new MovementStep.Stop(
+                    this.host.getIsRiding() ? MovementBody.VEHICLE : MovementBody.SELF, MovementReason.MOVE_ARRIVED)));
+        }
         // a running goal is stopped once more by its selector on the way out
         this.arrivalStopTick = this.hostEntity.tickCount;
         BasicEntityShip basicShip = commandedShip();
@@ -354,7 +398,7 @@ public class ShipGuardingGoal extends Goal {
             MovementPoint anchor = ShipMovementGate.point(this.guarded);
             if (hostSettings.formation()) {
                 // if guarded entity moved significantly, recalculate position
-                if (GuardMovePlanner.formationStale(this.move, anchor)) {
+                if (GuardMovePlanner.formationStale(this.move, anchor) && formationChunksLoaded(this.guarded)) {
                     double[] place = FormationHelper.getFormationGuardingPos(host, guarded,
                             this.move.anchorMemory().x(), this.move.anchorMemory().z());
                     this.move = GuardMovePlanner.formationPlace(this.move,

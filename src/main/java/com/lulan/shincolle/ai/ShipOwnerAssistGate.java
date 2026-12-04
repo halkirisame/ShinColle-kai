@@ -29,7 +29,7 @@ public final class ShipOwnerAssistGate {
         Optional<RecentOwnerAttack> latest = ShipOwnerAssistHandler.latest(level, ship.getOwnerUUID());
         return latest.map(attack -> {
             ServerPlayer owner = ship.getOwner() instanceof ServerPlayer player ? player : null;
-            Entity target = new MinecraftTargetResolver(level).resolve(attack.target()).orElse(null);
+            Entity target = MinecraftTargetResolver.resolveEntity(level, attack.target());
             boolean ownerAvailable = availableOwner(ship, owner);
             boolean sameDimension = owner != null && owner.level() == level && ship.level() == level;
             boolean eligible = target != null && !target.isInvulnerable() && !TeamHelper.checkIsAlly(ship, target)

@@ -40,15 +40,19 @@ public final class ShipEquipCurioCapabilityHandler {
     @SubscribeEvent
     public void onAttachItemCapabilities(AttachCapabilitiesEvent<ItemStack> event) {
         ItemStack stack = event.getObject();
+        if (stack.isEmpty()) {
+            return;
+        }
 
         // Items implementing ICurioItem themselves already get the capability
         // from Curios directly - attaching a second one would be redundant.
         if (stack.getItem() instanceof ICurioItem) {
             return;
         }
-        // Provider predicates receive a defensive ItemStack copy. Creating
-        // that copy can itself fire AttachCapabilitiesEvent, so suppress only
-        // the nested attachment pass to avoid unbounded recursion.
+        // Provider predicates are handed this stack without a defensive copy:
+        // copying an ItemStack fires this same event again, and the predicate
+        // contract forbids mutating the stack. The guard still stops a provider
+        // that builds a stack of its own from recursing.
         if (CHECKING_DYNAMIC_SOURCE.get()) {
             return;
         }

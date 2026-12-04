@@ -28,6 +28,11 @@ public final class ModelPoseProbe {
     private ModelPoseProbe() {
     }
 
+    /** Drops per-entity throttle entries so a new connection starts clean. */
+    public static void reset() {
+        LAST_TICK.clear();
+    }
+
     /** Render exactly once; any instrumentation failure falls back to ordinary rendering. */
     public static void trace(BasicEntityShip entity, PoseStack stack, MultiBufferSource buffers,
                              EntityModel<?> model, Consumer<MultiBufferSource> render) {

@@ -11,7 +11,12 @@ public record ManualOrderObservation(TargetHandle target, boolean valid, boolean
 
     /** Whether the target is close enough to acquire or retain a manual lock. */
     public static boolean inChaseRange(double distanceSquared, double retentionRange) {
-        double range = Math.max(MANUAL_CHASE_RANGE, retentionRange);
+        if (!Double.isFinite(distanceSquared) || distanceSquared < 0D) {
+            return false;
+        }
+        double range = Double.isFinite(retentionRange)
+                ? Math.max(MANUAL_CHASE_RANGE, retentionRange)
+                : MANUAL_CHASE_RANGE;
         return distanceSquared <= range * range;
     }
 }

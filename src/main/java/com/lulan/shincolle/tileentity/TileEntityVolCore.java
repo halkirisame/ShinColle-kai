@@ -2,7 +2,7 @@ package com.lulan.shincolle.tileentity;
 
 import com.lulan.shincolle.client.gui.inventory.ContainerVolCore;
 import com.lulan.shincolle.client.gui.inventory.SlotVolCore;
-import com.lulan.shincolle.client.particle.VolCoreClientEffects;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.entity.BasicEntityAirplane;
 import com.lulan.shincolle.entity.BasicEntityMount;
 import com.lulan.shincolle.entity.BasicEntityShip;
@@ -35,9 +35,11 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.items.IItemHandler;
 
 import javax.annotation.Nullable;
@@ -320,7 +322,7 @@ public class TileEntityVolCore extends BasicTileInventory implements MenuProvide
         };
 
         for (BasicEntityShip ship : level.getEntitiesOfClass(BasicEntityShip.class, area)) {
-            ship.applyParticleEmotion(emote);
+            sendEntityEmote(ship, ship.getBbHeight() * 0.6F, emote);
         }
     }
 
@@ -375,7 +377,7 @@ public class TileEntityVolCore extends BasicTileInventory implements MenuProvide
     private void tickClient(Level level, BlockPos pos) {
         clientTick++;
         if ((clientTick & 15) == 0 && isWorking()) {
-            VolCoreClientEffects.spawnParticles(level, pos);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.volCoreParticles(level, pos));
         }
     }
 

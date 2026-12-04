@@ -34,7 +34,6 @@ public final class ShipAuraClient {
     private static final ResourceLocation PARTICLE_SPRITE = new ResourceLocation("minecraft", "block/white_concrete");
     private static ClientLevel world;
     private static Entity cameraEntity;
-    private static Object cameraType;
     private static long frame;
     private static long tick;
 
@@ -51,14 +50,11 @@ public final class ShipAuraClient {
     private static boolean context() {
         Minecraft mc = Minecraft.getInstance();
         Entity camera = mc.getCameraEntity();
-        Object type = mc.options.getCameraType();
-        if (world != mc.level || cameraEntity != camera || cameraType != type) {
+        if (world != mc.level) {
             reset();
-            ShipVisuals.clearTextureCache();
-            world = mc.level;
-            cameraEntity = camera;
-            cameraType = type;
         }
+        world = mc.level;
+        cameraEntity = camera;
         return world != null && cameraEntity != null;
     }
 
@@ -134,16 +130,15 @@ public final class ShipAuraClient {
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         reset();
         ShipVisuals.clearTextureCache();
-        world = null;
-        cameraEntity = null;
-        cameraType = null;
     }
 
-    static void reset() {
+    public static void reset() {
         SELECTION.reset();
         BUDGET.reset();
         PARTICLES.forEach(ShipAuraParticle::remove);
         PARTICLES.clear();
+        world = null;
+        cameraEntity = null;
     }
 
     /** The state {@link #reset()} disposes, for lifecycle tests in this package. */

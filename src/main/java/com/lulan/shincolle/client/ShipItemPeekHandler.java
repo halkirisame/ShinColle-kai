@@ -65,6 +65,16 @@ public class ShipItemPeekHandler {
         cachedAtMs = System.currentTimeMillis();
     }
 
+    /** Drops everything held across a connection or level. */
+    public static void reset() {
+        cachedEntityId = -1;
+        cachedEquip = List.of();
+        cachedCurios = List.of();
+        cachedCargo = List.of();
+        cachedAtMs = 0L;
+        requestCooldown = 0;
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {

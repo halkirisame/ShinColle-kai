@@ -28,13 +28,16 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.lang.reflect.Field;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
 
 /** Runs each skill through the real damage, authority, movement, and projectile adapters. */
 @GameTestHolder(Reference.MOD_ID)
@@ -217,7 +220,17 @@ public final class ShipSpecialAttackGameTests {
             helper.assertTrue(ship.getAttrs().getAttackRange() == initialRange, "Skill must not mutate ordinary attack range");
             moveWithinReach(helper, target, host.position().add(Math.ceil(initialRange) + 4D, 0D, 0D));
             authority(host).tick();
-            helper.assertTrue(!ShipCombatGate.engagement(host).engaged(), "Finished skill must restore ordinary lock range");
+            // A test running beside this structure can put a valid target (a player or a friendly ship) in the
+            // hostile search range, and automatic acquisition then engages it after the skill lock is released.
+            // The rule under test is the lock on this fixture's target, so check that handle rather than asking
+            // whether anything at all is engaged.
+            var targetHandle = com.lulan.shincolle.ai.observation.MinecraftEntityObservationAdapter.handleOf(target);
+            var lock = host instanceof BasicEntityShipHostile hostileHost
+                    ? hostileHost.currentTargetLock() : ((BasicEntityShip) host).currentTargetLock();
+            helper.assertTrue(lock.filter(held -> held.target().equals(targetHandle)).isEmpty(),
+                    "Finished skill must restore ordinary lock range: the target is still locked at distanceSq "
+                            + host.distanceToSqr(target) + " with attack range " + ship.getAttrs().getAttackRange()
+                            + ", lock=" + lock + ", engaged=" + ShipCombatGate.engagement(host));
             helper.assertTrue(slashCount == slashes, "Unexpected slash count: " + slashCount + " " + transitions);
             var beams = helper.getLevel().getEntities(host, host.getBoundingBox().inflate(40D), e -> e instanceof EntityProjectileBeam);
             helper.assertTrue(beams.size() == (beam ? 1 : 0), "Finisher beam count: " + beams.size());
@@ -367,9 +380,15 @@ public final class ShipSpecialAttackGameTests {
                 helper.assertTrue(ShipCombatGate.engagement(host).target() == target, "Fixture must hold the real target lock");
                 helper.assertTrue(!host.isNoAi() && !ship.getIsSitting() && !ship.getStateFlag(ID.F.NoFuel),
                         "Fixture must permit firing");
+                // A missile another test left in a loaded chunk that no longer ticks stays where it is, and the
+                // skill can carry the host within range of it; only a missile the skill launched counts.
+                Set<Integer> earlierMissiles = helper.getLevel().getEntities(
+                        EntityTypeTest.forClass(EntityAbyssMissile.class), missile -> true).stream()
+                        .map(missile -> missile.getId()).collect(Collectors.toSet());
                 verify.accept(host, target);
                 helper.assertTrue(helper.getLevel().getEntities(host, host.getBoundingBox().inflate(40D),
-                        e -> e instanceof EntityAbyssMissile).isEmpty(), "Skill heavy must not also launch an ordinary missile");
+                        e -> e instanceof EntityAbyssMissile && !earlierMissiles.contains(e.getId())).isEmpty(),
+                        "Skill heavy must not also launch an ordinary missile");
             }
             helper.succeed();
         }, REACH);

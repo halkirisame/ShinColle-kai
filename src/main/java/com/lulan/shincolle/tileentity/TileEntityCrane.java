@@ -1,6 +1,7 @@
 package com.lulan.shincolle.tileentity;
 
 import com.lulan.shincolle.client.gui.inventory.ContainerCrane;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.capability.CapaShipInventory;
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
@@ -41,9 +42,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.templates.FluidTank;
@@ -53,6 +56,7 @@ import javax.annotation.Nullable;
 
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -70,13 +74,10 @@ import java.util.UUID;
 public class TileEntityCrane extends BasicTileInventory implements MenuProvider, ITileWaypoint {
 
     public static final int SLOT_COUNT = 18;
-    public static final String[] MODE_NAMES = {
-            "No Wait", "Until Full", "Until Empty", "Excess", "Remain",
-            "16 ticks", "32 ticks", "48 ticks", "64 ticks", "80 ticks",
-            "5 sec", "10 sec", "15 sec", "20 sec", "25 sec",
-            "1 min", "2 min", "3 min", "4 min", "5 min",
-            "10 min", "20 min", "30 min", "40 min", "50 min"
-    };
+    /**
+     * Number of wait modes: 0-4 are conditions, 5-24 are timed waits.
+     */
+    public static final int MODE_COUNT = 25;
     /**
      * Tick counter
      */
@@ -219,7 +220,7 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, TileEntityCrane tile) {
-        com.lulan.shincolle.client.particle.BlockWaypointVisuals.tick(level, pos, tile);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.craneTick(level, pos, tile));
     }
 
     @Override
@@ -248,8 +249,37 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
     }
 
     public void setCraneMode(int mode) {
-        this.craneMode = Math.max(0, Math.min(mode, MODE_NAMES.length - 1));
+        this.craneMode = clampCraneMode(mode);
         setChanged();
+    }
+
+    private static int clampCraneMode(int mode) {
+        return Math.max(0, Math.min(mode, MODE_COUNT - 1));
+    }
+
+    /**
+     * Display label for a wait mode, in the player's language.
+     * Reads the same wait-time table as the crane logic.
+     */
+    public static Component getModeLabel(int mode) {
+        return switch (mode) {
+            case 0 -> Component.translatable("gui.shincolle_kai.crane.nowait");
+            case 1 -> Component.translatable("gui.shincolle_kai.crane.untilfull");
+            case 2 -> Component.translatable("gui.shincolle_kai.crane.untilempty");
+            case 3 -> Component.translatable("gui.shincolle_kai.crane.excess");
+            case 4 -> Component.translatable("gui.shincolle_kai.crane.remain");
+            default -> {
+                int ticks = getWaitTime(mode);
+                if (mode < 10) {
+                    yield Component.translatable("gui.shincolle_kai.crane.waitsec",
+                            String.format(Locale.ROOT, "%.1f", ticks / 20f));
+                } else if (mode < 15) {
+                    yield Component.translatable("gui.shincolle_kai.crane.waitsec", String.valueOf(ticks / 20));
+                } else {
+                    yield Component.translatable("gui.shincolle_kai.crane.waitmin", String.valueOf(ticks / 1200));
+                }
+            }
+        };
     }
 
     public boolean isActive() {
@@ -545,13 +575,6 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
         return TeamHelper.checkSameOwner(playerUID, ship.getPlayerUID());
     }
 
-    public String getModeName() {
-        if (craneMode >= 0 && craneMode < MODE_NAMES.length) {
-            return MODE_NAMES[craneMode];
-        }
-        return "Unknown";
-    }
-
     // ==================== Crane Logic ====================
 
     public BasicEntityShip getDockedShip() {
@@ -778,7 +801,10 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
         for (int slot = CapaShipInventory.EquipSlots; slot < shipInventory.getSlots(); slot++) {
             if (shipInventory.isSlotAvailable(slot)) cargo.add(shipInventory.getStackInSlot(slot));
         }
-        Container chest = (Container) level.getBlockEntity(chestPos);
+        // The paired chest can be gone (broken, moved, or replaced by a non-container) between
+        // the neighbour update and this read; a blind cast crashed the crane tick.
+        if (!(level.getBlockEntity(chestPos) instanceof Container chest))
+            return new CraneLifecycle.InventoryCompletion(false, false, false, false);
         List<ItemStack> chestItems = new ArrayList<>();
         for (int slot = 0; slot < chest.getContainerSize(); slot++) chestItems.add(chest.getItem(slot));
         boolean full = (!enabLoad || cargo.stream().noneMatch(ItemStack::isEmpty))
@@ -962,7 +988,7 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
     /**
      * Get wait time in ticks for timed modes
      */
-    private int getWaitTime() {
+    public static int getWaitTime(int craneMode) {
         return switch (craneMode) {
             case 5 -> 16;
             case 6 -> 32;
@@ -1049,7 +1075,7 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
                 CraneLifecycle.InventoryCompletion completion = craneMode >= 1 && craneMode <= 4 ? itemCompletion()
                         : new CraneLifecycle.InventoryCompletion(false, false, false, false);
                 if (CraneLifecycle.complete(waitMode(), work, completion,
-                        dockedShip.getStateTimer(ID.T.CraneTime), getWaitTime())) {
+                        dockedShip.getStateTimer(ID.T.CraneTime), getWaitTime(craneMode))) {
                     if (redSignalMode == 2) setRedSignalTicks(2);
                     releaseDockedShip(true);
                 }
@@ -1098,7 +1124,7 @@ public class TileEntityCrane extends BasicTileInventory implements MenuProvider,
         if (dockedShip != null) ShipCraneStateAdapter.reset(dockedShip);
         dockedShip = null;
         super.load(tag);
-        craneMode = tag.getInt("CraneMode");
+        craneMode = clampCraneMode(tag.getInt("CraneMode"));
         isActive = tag.getBoolean("Active");
         isPaired = tag.getBoolean("Paired");
         enabLoad = tag.getBoolean("EnabLoad");

@@ -29,7 +29,6 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
@@ -177,11 +176,7 @@ public class ShinColleJeiPlugin implements IModPlugin {
         registration.addGuiContainerHandler(GuiShipInventory.class, new IGuiContainerHandler<>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(GuiShipInventory screen) {
-                if (!ModList.get().isLoaded("curios")) {
-                    return Collections.emptyList();
-                }
-
-                if (ShipEquipSlots.slotCount() <= 0) {
+                if (!ShipEquipSlots.stripVisible()) {
                     return Collections.emptyList();
                 }
 

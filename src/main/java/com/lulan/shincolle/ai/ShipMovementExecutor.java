@@ -5,6 +5,8 @@ import com.lulan.shincolle.ai.domain.TargetHandle;
 import com.lulan.shincolle.ai.domain.movement.CombatMove;
 import com.lulan.shincolle.ai.domain.movement.FollowRecallRequest;
 import com.lulan.shincolle.ai.domain.movement.LookRequest;
+import com.lulan.shincolle.ai.domain.movement.MountedMovementToken;
+import com.lulan.shincolle.ai.domain.movement.MovementIntent;
 import com.lulan.shincolle.ai.domain.movement.MovementBody;
 import com.lulan.shincolle.ai.domain.movement.MovementPlan;
 import com.lulan.shincolle.ai.domain.movement.MovementPoint;
@@ -18,6 +20,7 @@ import com.lulan.shincolle.ai.domain.movement.TeleportDenial;
 import com.lulan.shincolle.ai.domain.movement.TeleportSafety;
 import com.lulan.shincolle.ai.path.ShipPathNavigation;
 import com.lulan.shincolle.entity.BasicEntityMount;
+import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.utility.LogHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -57,8 +60,55 @@ public final class ShipMovementExecutor {
     private int lastTeleportAt;
     private FollowRecallRequest followRecall;
     private Detour detour;
+    private ShipPathNavigation mountedNavigation;
     Optional<com.lulan.shincolle.ai.domain.movement.VerticalSeparation.State> separation = Optional.empty();
     Optional<com.lulan.shincolle.ai.domain.movement.VoidRescue.State> voidRescue = Optional.empty();
+
+    /** One cached request-time navigation, not a lookup of the ship's current vehicle at cancellation. */
+    public void bindMountedNavigation(ShipPathNavigation navigation) {
+        if (this.mountedNavigation != null && this.mountedNavigation != navigation) {
+            this.mountedNavigation.invalidateMountedMovement();
+        }
+        this.mountedNavigation = navigation;
+    }
+
+    public void invalidateMountedMovement() {
+        if (this.mountedNavigation != null) this.mountedNavigation.invalidateMountedMovement();
+        this.mountedNavigation = null;
+        if (this.detour != null && this.detour.mounted != null) this.detour = null;
+    }
+
+    public void unbindMountedNavigation(ShipPathNavigation navigation) {
+        if (this.mountedNavigation == navigation) this.mountedNavigation = null;
+        if (this.detour != null && this.detour.mounted != null
+                && this.detour.mounted.binding().navigation() == navigation) this.detour = null;
+    }
+
+    /** Explicit, newly planned work may re-adopt the same period; a pending detour may not. */
+    public static PathOutcome runMounted(Mob host, MovementPlan plan, MountedMovementHandle handle) {
+        if (handle == null) return PathOutcome.UNRESOLVED;
+        if (plan.steps().isEmpty()) return PathOutcome.NONE;
+        return handle.binding().navigation().withMountedRequest(handle,
+                () -> of(host).execute(host, plan, Optional.empty(), handle), PathOutcome.UNRESOLVED);
+    }
+
+    /** Command acceptance/projection has already happened; only its mounted move is gated here. */
+    public static PathOutcome runGuardCommand(BasicEntityShip ship, MovementPlan plan) {
+        if (!(ship.getVehicle() instanceof BasicEntityMount body)
+                || ShipMovementGate.intent(body) instanceof MovementIntent.CranePosition) return run(ship, plan);
+        MountedMovementHandle handle = MountedMovementHandle.begin(ship, MountedMovementToken.Origin.GUARD_COMMAND);
+        return runMounted(ship, plan, handle);
+    }
+
+    /** End only this generation, even if another issuer has already adopted its path or target. */
+    public static void stopMounted(Mob host, MountedMovementHandle handle, MovementReason reason) {
+        if (handle == null) return;
+        handle.cancel();
+        ShipMovementExecutor executor = of(host);
+        if (executor.detour != null && executor.detour.mounted == handle) executor.detour = null;
+        MovementBody body = host == handle.binding().body() ? MovementBody.SELF : MovementBody.VEHICLE;
+        executor.last = new Request(host.tickCount, new MovementStep.Stop(body, reason), Optional.empty(), PathOutcome.NONE);
+    }
 
     public void requestFollowRecall(FollowRecallRequest request) {
         this.followRecall = request;
@@ -143,12 +193,17 @@ public final class ShipMovementExecutor {
     }
 
     private PathOutcome execute(Mob host, MovementPlan plan, Optional<CombatMove.Reason> combat) {
+        return execute(host, plan, combat, null);
+    }
+
+    private PathOutcome execute(Mob host, MovementPlan plan, Optional<CombatMove.Reason> combat,
+            MountedMovementHandle mounted) {
         PathOutcome outcome = PathOutcome.NONE;
         for (MovementStep step : plan.steps()) {
             // a later move of the host's, in this plan or a later one, takes the place of a detour still
             // looking for its point
             this.detour = null;
-            PathOutcome result = this.step(host, step);
+            PathOutcome result = this.step(host, step, mounted);
             if (this.detour != null && this.detour.step == step) this.detour.combat = combat;
             if (step instanceof MovementStep.PathTo) outcome = result;
             this.last = new Request(host.tickCount, step, combat, result);
@@ -156,8 +211,9 @@ public final class ShipMovementExecutor {
         return outcome;
     }
 
-    private PathOutcome step(Mob host, MovementStep step) {
-        Mob body = body(host, step.body());
+    private PathOutcome step(Mob host, MovementStep step, MountedMovementHandle mounted) {
+        if (mounted != null && !mounted.canIssue()) return PathOutcome.UNRESOLVED;
+        Mob body = mounted == null ? body(host, step.body()) : mounted.binding().body();
         if (body == null) return PathOutcome.UNRESOLVED;
         if (step instanceof MovementStep.SkillMotion motion) {
             MovementPoint velocity = motion.velocity();
@@ -179,11 +235,12 @@ public final class ShipMovementExecutor {
             return PathOutcome.NONE;
         }
         if (step instanceof MovementStep.Stop) {
-            body.getNavigation().stop();
+            if (mounted == null) body.getNavigation().stop();
+            else mounted.binding().navigation().stopMountedPath(mounted);
             return PathOutcome.NONE;
         }
         if (step instanceof MovementStep.Teleport teleport) {
-            this.teleport(host, body, teleport);
+            this.teleport(host, body, teleport, mounted);
             return PathOutcome.NONE;
         }
         MovementStep.PathTo path = (MovementStep.PathTo) step;
@@ -192,7 +249,7 @@ public final class ShipMovementExecutor {
             MovementPoint at = point.point();
             issued = body.getNavigation().moveTo(at.x(), at.y(), at.z(), path.speed());
         } else if (path.target() instanceof MovementTarget.Around around) {
-            this.detour = new Detour(path, body, around.center());
+            this.detour = new Detour(path, body, around.center(), mounted);
             DetourProgress progress = this.advanceDetour(host);
             // still looking: the request is taken and the path in hand goes on meanwhile
             if (progress == DetourProgress.SEARCHING) return PathOutcome.ISSUED;
@@ -204,7 +261,10 @@ public final class ShipMovementExecutor {
             issued = body.getNavigation().moveTo(target, path.speed());
         }
         if (issued) return PathOutcome.ISSUED;
-        path.onFailure().ifPresent(jump -> this.teleport(host, body(host, jump.body()), jump));
+        if (mounted == null || mounted.canContinue()) {
+            path.onFailure().ifPresent(jump -> this.teleport(host,
+                    mounted == null ? body(host, jump.body()) : mounted.binding().body(), jump, mounted));
+        }
         return PathOutcome.FAILED;
     }
 
@@ -221,6 +281,7 @@ public final class ShipMovementExecutor {
         private final Mob body;
         private final Level level;
         private final MovementPoint center;
+        private final MountedMovementHandle mounted;
         private final List<MovementPoint> points = new ArrayList<>();
         private final List<BlockPos> blocks = new ArrayList<>();
         private Optional<CombatMove.Reason> combat = Optional.empty();
@@ -229,11 +290,12 @@ public final class ShipMovementExecutor {
         /** The tick of the last search made for a point, which allows no other that tick. */
         private int searchedAt = Integer.MIN_VALUE;
 
-        private Detour(MovementStep.PathTo step, Mob body, MovementPoint center) {
+        private Detour(MovementStep.PathTo step, Mob body, MovementPoint center, MountedMovementHandle mounted) {
             this.step = step;
             this.body = body;
             this.level = body.level();
             this.center = center;
+            this.mounted = mounted;
             for (MovementPoint point : StuckDetector.detourPoints(center)) {
                 double dx = point.x() - body.getX();
                 double dz = point.z() - body.getZ();
@@ -254,7 +316,11 @@ public final class ShipMovementExecutor {
      */
     private DetourProgress advanceDetour(Mob host) {
         Detour detour = this.detour;
-        Mob body = body(host, detour.step.body());
+        if (detour.mounted != null && !detour.mounted.canContinue()) {
+            this.detour = null;
+            return DetourProgress.DROPPED;
+        }
+        Mob body = detour.mounted == null ? body(host, detour.step.body()) : detour.mounted.binding().body();
         if (body != detour.body || !host.isAlive() || !body.isAlive() || body.level() != detour.level) {
             this.detour = null;
             return DetourProgress.DROPPED;
@@ -306,11 +372,21 @@ public final class ShipMovementExecutor {
         ShipMovementExecutor executor = movementHost.shipMovementExecutor();
         Detour detour = executor.detour;
         if (detour == null) return;
-        DetourProgress progress = executor.advanceDetour(host);
+        if (detour.mounted != null && !detour.mounted.canContinue()) {
+            executor.detour = null;
+            return;
+        }
+        DetourProgress progress = detour.mounted == null ? executor.advanceDetour(host)
+                : detour.mounted.binding().navigation().withMountedRequest(detour.mounted,
+                        () -> detour.mounted.canContinue() ? executor.advanceDetour(host) : DetourProgress.DROPPED,
+                        DetourProgress.DROPPED);
+        if (progress == DetourProgress.DROPPED && executor.detour == detour) executor.detour = null;
         if (progress == DetourProgress.SEARCHING || progress == DetourProgress.DROPPED) return;
         PathOutcome outcome = progress == DetourProgress.ISSUED ? PathOutcome.ISSUED : PathOutcome.FAILED;
-        if (outcome == PathOutcome.FAILED) {
-            detour.step.onFailure().ifPresent(jump -> executor.teleport(host, body(host, jump.body()), jump));
+        if (outcome == PathOutcome.FAILED && (detour.mounted == null || detour.mounted.canContinue())) {
+            detour.step.onFailure().ifPresent(jump -> executor.teleport(host,
+                    detour.mounted == null ? body(host, jump.body()) : detour.mounted.binding().body(), jump,
+                    detour.mounted));
         }
         executor.last = new Request(host.tickCount, detour.step, detour.combat, outcome);
     }
@@ -329,6 +405,11 @@ public final class ShipMovementExecutor {
      * without the path the body was on.
      */
     private boolean teleport(Mob host, Mob body, MovementStep.Teleport teleport) {
+        return teleport(host, body, teleport, null);
+    }
+
+    private boolean teleport(Mob host, Mob body, MovementStep.Teleport teleport, MountedMovementHandle mounted) {
+        if (mounted != null && !mounted.canIssue()) return false;
         if (body == null) return false;
         if (teleport.reason() == MovementReason.SKILL_ATTACK && !ShipSkillAttackGate.teleportAuthorized(host)) {
             this.lastDenials = Set.of(TeleportDenial.SKILL_NOT_AUTHORIZED);
@@ -356,7 +437,8 @@ public final class ShipMovementExecutor {
         }
         MovementPoint to = landing.get();
         LogHelper.debug("DEBUG: movement: " + body + " " + teleport.reason() + " teleport");
-        body.getNavigation().stop();
+        if (mounted == null) body.getNavigation().stop();
+        else mounted.binding().navigation().stopMountedPath(mounted);
         body.teleportTo(to.x(), to.y(), to.z());
         this.teleported = true;
         this.lastTeleportAt = host.tickCount;

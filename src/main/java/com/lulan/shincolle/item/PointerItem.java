@@ -531,7 +531,8 @@ public class PointerItem extends BasicItem {
      */
     private void sendFormationChange(Player player) {
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
-
+        if (capa == null)
+            return;
 
         int teamId = capa.getSelectTeam();
         int fid = (capa.getFormatID(teamId) + PointerItem.formatAddID) % 6;

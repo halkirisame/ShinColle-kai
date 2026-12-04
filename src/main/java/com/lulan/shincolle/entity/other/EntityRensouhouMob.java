@@ -2,6 +2,7 @@ package com.lulan.shincolle.entity.other;
 
 import com.lulan.shincolle.entity.BasicEntityShipHostile;
 import com.lulan.shincolle.entity.BasicEntitySummon;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.entity.IShipAttackBase;
 import com.lulan.shincolle.entity.IShipEmotion;
 import com.lulan.shincolle.equip.ShipOnHitEffects;
@@ -14,6 +15,8 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import java.util.EnumSet;
 import java.util.Objects;
@@ -43,7 +46,7 @@ public class EntityRensouhouMob extends BasicEntitySummon implements IShipEmotio
     public void tick() {
         super.tick();
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.tick(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.rensouhouMobAmbientTick(this));
         }
     }
 
@@ -105,9 +108,10 @@ public class EntityRensouhouMob extends BasicEntitySummon implements IShipEmotio
                     }
                 }
 
-                // re-acquire target from host if current target died
-                if (!target.isAlive() && self.host != null) {
-                    Entity newTarget = self.getEntityTarget();
+                // re-acquire target from the host if the current target died
+                if (!target.isAlive() && self.host != null
+                        && (!(self.host instanceof Entity hostEntity) || hostEntity.isAlive())) {
+                    Entity newTarget = self.host.getEntityTarget();
                     if (newTarget != null && newTarget.isAlive()) {
                         self.setEntityTarget(newTarget);
                     }
@@ -197,7 +201,7 @@ public class EntityRensouhouMob extends BasicEntitySummon implements IShipEmotio
 
     @Override
     public float getMoveSpeed() {
-        return 0;
+        return this.shipAttrs != null ? this.shipAttrs.getMoveSpeed() : 0F;
     }
 
     @Override

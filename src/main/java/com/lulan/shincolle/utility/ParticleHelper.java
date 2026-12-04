@@ -1,15 +1,13 @@
 package com.lulan.shincolle.utility;
 
-import com.lulan.shincolle.client.particle.*;
+import com.lulan.shincolle.client.particle.ClientParticleDispatch;
 import com.lulan.shincolle.network.ModNetworking;
 import com.lulan.shincolle.network.S2CSpawnParticlePacket;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.DistExecutor;
 
 /**
  * Particle spawning utility class for ShinColle.
@@ -19,16 +17,11 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * Types 1-49: Position-based particles (explosions, flames, etc.)
  * Entity-attached packet routes are decoded separately before dispatch.
  * <p>
- * Sprite-based particles (Spray, Smoke) are spawned via level.addParticle()
- * through the registered provider system.
- * Custom-rendered particles (Laser, Lightning, etc.) are spawned directly via
- * Minecraft.getInstance().particleEngine.add() since they need complex
- * constructor parameters (Entity references, type IDs, float arrays) that
- * can't pass through the standard ParticleProvider interface.
+ * Every client-only implementation lives in
+ * {@link com.lulan.shincolle.client.particle.ClientParticleDispatch} and is reached through a
+ * {@code DistExecutor} supplier, so this class loads safely on a dedicated server.
  */
 public class ParticleHelper {
-
-    private static final float TEAM_CIRCLE_ENTITY_SCALE = 0.35F;
 
     /**
      * Spawn attack particles at a position. Type IDs match the original mod's
@@ -46,9 +39,11 @@ public class ParticleHelper {
      */
     public static void spawnAttackParticleAt(Level level, double x, double y, double z,
                                              double lookX, double lookY, double lookZ, int type) {
-        if (level != null && level.isClientSide() && level instanceof ClientLevel clientLevel) {
-            PositionParticleVisuals.spawn(clientLevel, x, y, z, lookX, lookY, lookZ, type);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnAttackParticleAt(level, x, y, z, lookX, lookY, lookZ, type));
     }
 
     /**
@@ -64,12 +59,16 @@ public class ParticleHelper {
      * 0 = sweat/drop, 1 = heart, 2 = panic, etc.
      *
      * @param entity      the entity to spawn particles on
+     * @param height      height of the emote above the entity's feet
+     * @param entityType  0 = any entity, 1 = entity, 2 = block
      * @param emotionType the emotion type ID
      */
-    public static void spawnEmotionParticle(Entity entity, int emotionType) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnEmotionParticleClient(entity, emotionType);
+    public static void spawnEmotionParticle(Entity entity, float height, int entityType, int emotionType) {
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnEmotionParticle(entity, height, entityType, emotionType));
     }
 
     /**
@@ -83,9 +82,11 @@ public class ParticleHelper {
      * @param count number of particles to spawn
      */
     public static void spawnSprayParticle(Level level, double x, double y, double z, int count) {
-        if (level != null && level.isClientSide()) {
-            spawnSprayParticleClient(level, x, y, z, count);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnSprayParticle(level, x, y, z, count));
     }
 
     /**
@@ -94,11 +95,14 @@ public class ParticleHelper {
      * @param entity the entity that was missed
      */
     public static void spawnMissParticle(Entity entity) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnTextParticleClient((ClientLevel) entity.level(),
-                    entity.getX(), entity.getY() + entity.getBbHeight() + 0.5, entity.getZ(),
-                    1.0f, 0);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        Level level = entity.level();
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnTextParticle(level,
+                        entity.getX(), entity.getY() + entity.getBbHeight() + 0.5, entity.getZ(),
+                        1.0f, 0));
     }
 
     /**
@@ -109,9 +113,11 @@ public class ParticleHelper {
      * @param indicatorType the visual subtype (determines color and marker behavior)
      */
     public static void spawnTeamCircle(Entity entity, int indicatorType) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnTeamCircleClient(entity, indicatorType);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnTeamCircle(entity, indicatorType));
     }
 
     /**
@@ -119,9 +125,11 @@ public class ParticleHelper {
      * Used for pointer block/waypoint target visualization.
      */
     public static void spawnTeamCircleAt(Level level, double x, double y, double z, int indicatorType) {
-        if (level != null && level.isClientSide()) {
-            spawnTeamCircleAtClient((ClientLevel) level, x, y, z, indicatorType);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnTeamCircleAt(level, x, y, z, indicatorType));
     }
 
     /** Spawn the legacy green marker that identifies an entity as a movement target. */
@@ -146,48 +154,47 @@ public class ParticleHelper {
 
     /** Spawn the legacy short-lived guard line from a ship to a block destination. */
     public static void spawnGuardLineTo(LivingEntity host, double x, double y, double z) {
-        if (host != null && host.level().isClientSide()) {
-            spawnGuardLineToClient(host, x, y, z);
+        if (host == null || !host.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnGuardLineTo(host, x, y, z));
     }
 
     /** Spawn the legacy short-lived guard line from a ship to the entity it guards. */
     public static void spawnGuardLineToEntity(LivingEntity host, Entity target) {
-        if (host != null && target != null && host.level().isClientSide()) {
-            spawnTargetLineClient(host, target, 2);
+        if (host == null || target == null || !host.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnTargetLine(host, target, 2));
     }
 
     /** Spawn the legacy long-lived position line from a player to one of the player's ships. */
     public static void spawnPositionLine(LivingEntity host, Entity target) {
-        if (host != null && target != null && host.level().isClientSide()) {
-            spawnTargetLineClient(host, target, 5);
+        if (host == null || target == null || !host.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnTargetLine(host, target, 5));
     }
 
     /** Show the local debug caress height without changing the target's hit state. */
     public static void spawnCaressPosition(Entity target, float height) {
-        if (target != null && target.isAlive() && target.level().isClientSide()) {
-            spawnCaressPositionClient(target, height);
+        if (target == null || !target.isAlive() || !target.level().isClientSide()) {
+            return;
         }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnCaressPositionClient(Entity target, float height) {
-        Minecraft.getInstance().particleEngine.add(new ParticleDebugPlane(target, 0, height));
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnCaressPosition(target, height));
     }
 
     /** Show the currently aimed body band without changing the target's hit state. */
     public static void spawnCaressBody(Entity target, float top, float bottom, int band, boolean sensitive) {
-        if (target.level().isClientSide()) {
-            spawnCaressBodyClient(target, top, bottom, band, sensitive);
+        if (!target.level().isClientSide()) {
+            return;
         }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnCaressBodyClient(Entity target, float top, float bottom, int band, boolean sensitive) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleDebugPlane(target, sensitive ? 2 : 1, top, bottom, band));
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnCaressBody(target, top, bottom, band, sensitive));
     }
 
     public static void spawnTeamCircleAtPlayer(net.minecraft.server.level.ServerPlayer player, double x, double y, double z,
@@ -216,9 +223,11 @@ public class ParticleHelper {
     /** Spawn the red marker for an order that could not be accepted. */
     public static void spawnOrderRejectedParticle(Level level, double x, double y, double z,
                                                    double vx, double vy, double vz) {
-        if (level != null && level.isClientSide() && level instanceof ClientLevel clientLevel) {
-            PositionParticleVisuals.spray(clientLevel, x, y, z, vx, vy, vz, 4);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnOrderRejectedParticle(level, x, y, z, vx, vy, vz));
     }
 
     /** Spawn blue fire at the equipment's eye position. */
@@ -243,9 +252,11 @@ public class ParticleHelper {
      */
     public static void spawnLaserParticle(Level level, double x, double y, double z,
                                           double tarX, double tarY, double tarZ, float scale, int type) {
-        if (level != null && level.isClientSide()) {
-            spawnLaserParticleClient((ClientLevel) level, x, y, z, tarX, tarY, tarZ, scale, type);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnLaserParticle(level, x, y, z, tarX, tarY, tarZ, scale, type));
     }
 
     /**
@@ -256,9 +267,11 @@ public class ParticleHelper {
      * @param type   lightning visual type
      */
     public static void spawnLightningParticle(Entity entity, float scale, int type) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnLightningParticleClient(entity, scale, type);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnLightningParticle(entity, scale, type));
     }
 
     /**
@@ -269,9 +282,11 @@ public class ParticleHelper {
      * @param type   chi visual type
      */
     public static void spawnChiParticle(Entity entity, float scale, int type) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnChiParticleClient(entity, scale, type);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnChiParticle(entity, scale, type));
     }
 
     /**
@@ -282,9 +297,11 @@ public class ParticleHelper {
      * @param type   cube visual type
      */
     public static void spawnCubeParticle(LivingEntity entity, float scale, int type) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnCubeParticleClient(entity, scale, type);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnCubeParticle(entity, scale, type));
     }
 
     /**
@@ -295,9 +312,11 @@ public class ParticleHelper {
      * @param parms  additional parameters
      */
     public static void spawnGradientParticle(Entity entity, int type, float... parms) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnGradientParticleClient(entity, type, parms);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnGradientParticle(entity, type, parms));
     }
 
     /**
@@ -308,9 +327,11 @@ public class ParticleHelper {
      * @param parms  additional parameters
      */
     public static void spawnSphereLightParticle(Entity entity, int type, float... parms) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnSphereLightParticleClient(entity, type, parms);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnSphereLightParticle(entity, type, parms));
     }
 
     /**
@@ -318,9 +339,11 @@ public class ParticleHelper {
      * Ported for legacy projectile beam effects.
      */
     public static void spawnStickyLightningParticle(Entity entity, float scale, int life, int type) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnStickyLightningParticleClient(entity, scale, life, type);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnStickyLightningParticle(entity, scale, life, type));
     }
 
     /**
@@ -331,9 +354,11 @@ public class ParticleHelper {
      * @param parms  additional parameters
      */
     public static void spawnSparkleParticle(Entity entity, int type, float... parms) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnSparkleParticleClient(entity, type, parms);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnSparkleParticle(entity, type, parms));
     }
 
     /**
@@ -344,9 +369,11 @@ public class ParticleHelper {
      * @param parms line parameters (positions, etc.)
      */
     public static void spawnLineParticle(Level level, int type, float[] parms) {
-        if (level != null && level.isClientSide()) {
-            spawnLineParticleClient((ClientLevel) level, type, parms);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnLineParticle(level, type, parms));
     }
 
     /**
@@ -357,9 +384,11 @@ public class ParticleHelper {
      * @param parms  sweep parameters
      */
     public static void spawnSweepParticle(Entity entity, int type, float... parms) {
-        if (entity != null && entity.level().isClientSide()) {
-            spawnSweepParticleClient(entity, type, parms);
+        if (entity == null || !entity.level().isClientSide()) {
+            return;
         }
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnSweepParticle(entity, type, parms));
     }
 
     /**
@@ -376,152 +405,11 @@ public class ParticleHelper {
      */
     public static void spawnCraningParticle(Level level, double x, double y, double z,
                                             double lengthMax, double par1, double scale, int type) {
-        if (level != null && level.isClientSide()) {
-            spawnCraningParticleClient((ClientLevel) level, x, y, z, lengthMax, par1, scale, type);
+        if (level == null || !level.isClientSide()) {
+            return;
         }
-    }
-
-    // ========== Client-side implementation methods ==========
-    // These methods use @OnlyIn(Dist.CLIENT) and directly instantiate
-    // custom particle classes, adding them to the particle engine.
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnTextParticleClient(ClientLevel level, double x, double y, double z,
-                                                float scale, int type) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleTexts(level, x, y, z, scale, type));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnTargetLineClient(LivingEntity host, Entity target, int type) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleLaserNoTexture((ClientLevel) host.level(), host, target, 0D, 0D, 0D, 0.1F, type));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnGuardLineToClient(LivingEntity host, double x, double y, double z) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleLaserNoTexture((ClientLevel) host.level(), host, x, y, z, 0.1F, 3));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnEmotionParticleClient(Entity entity, int emotionType) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleEmotion(level, entity,
-                        entity.getX(), entity.getY() + entity.getBbHeight(),
-                        entity.getZ(), entity.getBbHeight(), 0, emotionType));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnSprayParticleClient(Level level, double x, double y, double z, int count) {
-        ClientLevel clientLevel = (ClientLevel) level;
-        for (int i = 0; i < count; i++) {
-            double offsetX = (level.random.nextDouble() - 0.5) * 0.5;
-            double offsetZ = (level.random.nextDouble() - 0.5) * 0.5;
-            double speedY = level.random.nextDouble() * 0.2 + 0.1;
-            Minecraft.getInstance().particleEngine.add(
-                    new ParticleSpray(clientLevel, x + offsetX, y, z + offsetZ, 0, speedY, 0, 0));
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnSprayParticleVariantClient(ClientLevel level, double x, double y, double z,
-                                                        double motionX, double motionY, double motionZ, int sprayType) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleSpray(level, x, y, z, motionX, motionY, motionZ, sprayType));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnTeamCircleClient(Entity entity, int indicatorType) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleTeam(level, entity, TEAM_CIRCLE_ENTITY_SCALE, indicatorType));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnTeamCircleAtClient(ClientLevel level, double x, double y, double z, int indicatorType) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleTeam(level, TEAM_CIRCLE_ENTITY_SCALE, indicatorType, x, y, z));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnLaserParticleClient(ClientLevel level, double x, double y, double z,
-                                                 double tarX, double tarY, double tarZ, float scale, int type) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleLaser(level, x, y, z, tarX, tarY, tarZ, scale, type));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnLightningParticleClient(Entity entity, float scale, int type) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleLightning(level, entity, scale, type));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnChiParticleClient(Entity entity, float scale, int type) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleChi(level, entity, scale, type));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnCubeParticleClient(LivingEntity entity, float scale, int type) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleCube(level, entity,
-                        entity.getX(), entity.getY(), entity.getZ(), scale, type));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnGradientParticleClient(Entity entity, int type, float... parms) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleGradient(level, entity, type, parms));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnSphereLightParticleClient(Entity entity, int type, float... parms) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleSphereLight(entity, type, parms));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnStickyLightningParticleClient(Entity entity, float scale, int life, int type) {
-        ClientLevel level = (ClientLevel) entity.level();
-        // Keep legacy visual density: railgun beam emitted 4 sticky-lightning strips
-        // per tick.
-        for (int i = 0; i < 4; i++) {
-            Minecraft.getInstance().particleEngine.add(
-                    new ParticleStickyLightning(level, entity, scale, life, type));
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnSparkleParticleClient(Entity entity, int type, float... parms) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleSparkle(entity, type, parms));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnLineParticleClient(ClientLevel level, int type, float[] parms) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleLine(level, type, parms));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnSweepParticleClient(Entity entity, int type, float... parms) {
-        ClientLevel level = (ClientLevel) entity.level();
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleSweep(level, entity, type, parms));
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static void spawnCraningParticleClient(ClientLevel level, double x, double y, double z,
-                                                   double lengthMax, double par1, double scale, int type) {
-        Minecraft.getInstance().particleEngine.add(
-                new ParticleCraning(level, x, y, z, lengthMax, par1, scale, type));
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientParticleDispatch.spawnCraningParticle(level, x, y, z, lengthMax, par1, scale, type));
     }
 
     /**

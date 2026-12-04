@@ -35,6 +35,7 @@ public final class VerticalSeparation {
             if (now <= previous) return new Observation(state, false);
             if (now != previous + 1) state = State.empty();
         }
+        if (!Double.isFinite(relativeY)) return new Observation(state, false);
         double difference = Math.abs(relativeY);
         Optional<Window> window = state.window();
         List<Sample> history = new ArrayList<>(state.history());

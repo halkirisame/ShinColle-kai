@@ -678,6 +678,19 @@ public class TileMultiGrudgeHeavy extends BasicTileInventory implements MenuProv
 
     // ==================== NBT ====================
 
+    /**
+     * Direct tank read for the drop path. The fluid capability is invalidated before
+     * {@code playerDestroy}/{@code getDrops} runs on a survival break, so callers must not
+     * go through {@code ForgeCapabilities.FLUID_HANDLER}.
+     */
+    public CompoundTag writeFuelFluid() {
+        return fuelTank.writeToNBT(new CompoundTag());
+    }
+
+    public boolean hasFuelFluid() {
+        return fuelTank.getFluidAmount() > 0;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);

@@ -1,7 +1,6 @@
 package com.lulan.shincolle.ai.observation;
 
 import com.lulan.shincolle.ai.domain.ClassifiedTargetObservation;
-import com.lulan.shincolle.ai.domain.DimensionKey;
 import com.lulan.shincolle.ai.domain.EntityClassification;
 import com.lulan.shincolle.ai.domain.RelationClassification;
 import com.lulan.shincolle.ai.domain.TargetClassificationObservation;
@@ -29,7 +28,6 @@ import com.lulan.shincolle.server.ServerDataManager;
 import com.lulan.shincolle.utility.TeamHelper;
 import com.lulan.shincolle.utility.TargetHelper;
 
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
@@ -43,6 +41,44 @@ import java.util.Set;
 /** Single Minecraft fact-capture boundary for combat-target classification. */
 public final class MinecraftTargetClassificationAdapter {
     private MinecraftTargetClassificationAdapter() {
+    }
+
+    /**
+     * Direct classification for callers that do not need {@link TargetHandle},
+     * {@link TimedObservation}, {@link TargetLineOfSightObservation}, or profiling counters.
+     */
+    public static ClassifiedTargetObservation classifyDirect(
+            Entity source,
+            Entity target,
+            TargetPredicateKind kind,
+            TargetPredicatePolicy policy) {
+        Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(policy, "policy");
+
+        boolean hostPresent = source != null;
+        boolean targetAlive = target.isAlive();
+        boolean sameEntity = hostPresent && source.equals(target);
+        boolean player = target instanceof Player;
+        boolean playerInvulnerable = player && ((Player) target).getAbilities().invulnerable;
+        boolean entityInvulnerable = TargetHelper.isEntityInvulnerable(target);
+
+        boolean invisible = target.isInvisible();
+        boolean hostDetectsInvisible = invisible && canDetectInvisible(source);
+        boolean invisibleDetectable = !invisible || hostDetectsInvisible;
+
+        boolean lineOfSightRequired = requiresLineOfSight(kind, source);
+        boolean measurementRequired = lineOfSightRequired
+                && targetAlive
+                && !sameEntity
+                && !player
+                && !entityInvulnerable
+                && invisibleDetectable;
+        boolean hasLineOfSight = !measurementRequired || hasLineOfSight(source, target);
+
+        return classifyCore(source, target, kind, policy, TargetObservationProfiler.NOOP,
+                hostPresent, targetAlive, sameEntity, player, playerInvulnerable, entityInvulnerable,
+                invisible, hostDetectsInvisible, invisibleDetectable, lineOfSightRequired, hasLineOfSight);
     }
 
     public static TargetClassificationObservation classify(
@@ -88,6 +124,30 @@ public final class MinecraftTargetClassificationAdapter {
             lineOfSight = TargetLineOfSightObservation.notMeasured(handle);
         }
 
+        ClassifiedTargetObservation classified = classifyCore(source, target, kind, policy, profiler,
+                hostPresent, targetAlive, sameEntity, player, playerInvulnerable, entityInvulnerable,
+                invisible, hostDetectsInvisible, invisibleDetectable, lineOfSightRequired, hasLineOfSight);
+        return new TargetClassificationObservation(
+                handle, new TimedObservation<>(classified, observedAtTick), lineOfSight);
+    }
+
+    private static ClassifiedTargetObservation classifyCore(
+            Entity source,
+            Entity target,
+            TargetPredicateKind kind,
+            TargetPredicatePolicy policy,
+            TargetObservationProfiler profiler,
+            boolean hostPresent,
+            boolean targetAlive,
+            boolean sameEntity,
+            boolean player,
+            boolean playerInvulnerable,
+            boolean entityInvulnerable,
+            boolean invisible,
+            boolean hostDetectsInvisible,
+            boolean invisibleDetectable,
+            boolean lineOfSightRequired,
+            boolean hasLineOfSight) {
         boolean airplane = target instanceof BasicEntityAirplane;
         boolean abyssMissile = target instanceof EntityAbyssMissile;
         boolean submarine = target instanceof IShipInvisible;
@@ -129,10 +189,7 @@ public final class MinecraftTargetClassificationAdapter {
                 antiSubmarineEligible, policy, profiler);
         TargetTraitClassification traits = TargetTraitClassifier.classify(
                 facts, registeredTraits);
-        ClassifiedTargetObservation classified =
-                new ClassifiedTargetObservation(entity, relation, traits);
-        return new TargetClassificationObservation(
-                handle, new TimedObservation<>(classified, observedAtTick), lineOfSight);
+        return new ClassifiedTargetObservation(entity, relation, traits);
     }
 
     private static RelationClassification captureRequiredRelation(
@@ -146,7 +203,7 @@ public final class MinecraftTargetClassificationAdapter {
             TargetPredicatePolicy policy,
             TargetObservationProfiler profiler) {
         if (!entity.valid()) {
-            return new RelationClassification(false, false, false);
+            return RelationClassification.of(false, false, false);
         }
         boolean sameOwner = false;
         boolean allied = false;
@@ -223,7 +280,7 @@ public final class MinecraftTargetClassificationAdapter {
             }
             default -> throw new IllegalStateException("Unsupported target predicate kind: " + kind);
         }
-        return new RelationClassification(sameOwner, allied, banned);
+        return RelationClassification.of(sameOwner, allied, banned);
     }
 
     private static boolean sameOwner(
@@ -271,12 +328,10 @@ public final class MinecraftTargetClassificationAdapter {
             return false;
         }
         Map<Integer, String> classes = ServerDataManager.getPlayerTargetClass(host.getPlayerUID());
-        return classes != null && classes.containsKey(target.getClass().getSimpleName().hashCode());
+        return classes != null && !classes.isEmpty() && classes.containsKey(TargetHelper.simpleNameHash(target));
     }
 
     private static TargetHandle handleOf(Entity target) {
-        ResourceLocation dimension = target.level().dimension().location();
-        return new TargetHandle(target.getUUID(),
-                new DimensionKey(dimension.getNamespace(), dimension.getPath()));
+        return MinecraftEntityObservationAdapter.handleOf(target);
     }
 }

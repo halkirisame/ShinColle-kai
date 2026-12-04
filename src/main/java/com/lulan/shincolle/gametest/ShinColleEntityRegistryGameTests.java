@@ -9,6 +9,7 @@ import com.lulan.shincolle.attribute.LegacyShipAttributeBridge;
 import com.lulan.shincolle.capability.CapaShipInventory;
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
+import com.lulan.shincolle.client.gui.inventory.ContainerDesk;
 import com.lulan.shincolle.client.gui.inventory.ContainerFormation;
 import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.client.gui.inventory.ContainerSmallShipyard;
@@ -93,6 +94,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -352,6 +354,8 @@ public final class ShinColleEntityRegistryGameTests {
         ServerDataManager.setTeamData(new TeamData(allyTid, "DeskBreakAlly", "desk_break_ally"));
         ServerDataManager.teamAddAlly(myTid, allyTid);
 
+        // The desk commands are only reachable from the desk menu.
+        openDeskMenu(player);
         C2SGUIInputPacket packet = new C2SGUIInputPacket(
                 C2SGUIInputPacket.Desk_Break,
                 new int[]{allyTid});
@@ -387,6 +391,8 @@ public final class ShinColleEntityRegistryGameTests {
         ServerDataManager.setTeamData(new TeamData(bannedTid, "DeskUnbanTarget", "desk_unban_target"));
         ServerDataManager.teamAddBan(myTid, bannedTid);
 
+        // The desk commands are only reachable from the desk menu.
+        openDeskMenu(player);
         C2SGUIInputPacket packet = new C2SGUIInputPacket(
                 C2SGUIInputPacket.Desk_Unban,
                 new int[]{bannedTid});
@@ -473,7 +479,7 @@ public final class ShinColleEntityRegistryGameTests {
                 throw new AssertionError("Crane_Mode should clamp low values to 0.");
             }
             method.invoke(null, tile, (int) ID.B.Crane_Mode, 999);
-            if (tile.getCraneMode() != TileEntityCrane.MODE_NAMES.length - 1) {
+            if (tile.getCraneMode() != TileEntityCrane.MODE_COUNT - 1) {
                 throw new AssertionError("Crane_Mode should clamp high values to max mode index.");
             }
 
@@ -913,171 +919,239 @@ public final class ShinColleEntityRegistryGameTests {
         });
     }
 
-    @GameTest(template = "arena")
-    public static void hostileSearchlightPlacesLightOnlyAtNight(GameTestHelper helper) {
-        withEntities(helper, entities -> {
-            ServerLevel level = helper.getLevel();
-
-            Entity entity = entities.add(ModEntities.BB_KIRISHIMA_MOB.get().create(level));
-            if (!(entity instanceof BasicEntityShipHostile hostile)) {
-                throw new AssertionError("BB_KIRISHIMA_MOB is not BasicEntityShipHostile in searchlight test.");
-            }
-
-            Vec3 shipPos = helper.absoluteVec(new Vec3(2.5D, 2D, 2.5D));
-            hostile.moveTo(shipPos.x, shipPos.y, shipPos.z, 0F, 0F);
-            if (!level.addFreshEntity(hostile)) {
-                throw new AssertionError("Failed to add hostile ship for searchlight test.");
-            }
-
-            hostile.setStateMinor(ID.M.LevelSearchlight, 1);
-            BlockPos lightPos = hostile.blockPosition().above(2);
-            helper.assertTrue(lightPos.equals(helper.absolutePos(new BlockPos(2, 4, 2))),
-                    "Searchlight must stay at this arena's relative light position");
-            com.mojang.logging.LogUtils.getLogger().info(
-                    "Searchlight fixture: ship={}, light={}", hostile.position(), lightPos);
-
-            level.setDayTime(6000L);
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).isAir()) {
-                throw new AssertionError("Searchlight should not place light block during daytime.");
-            }
-
-            level.setDayTime(13000L);
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).is(ModBlocks.LIGHT_AIR.get())) {
-                throw new AssertionError("Searchlight should place LIGHT_AIR block at night.");
-            }
-
-            helper.succeed();
-        });
+    @GameTest(template = "arena", batch = "hostile_searchlight_darkness", timeoutTicks = 200)
+    public static void hostileSearchlightLightsDarkness(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        long dayTime = level.getDayTime();
+        boolean enabled = ConfigHandler.canSearchlight();
+        int period = ConfigHandler.cdSearchLight();
+        BlockPos shipPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> scan = searchlightScan(shipPos);
+        GameTestEntities entities = GameTestEntities.open(helper);
+        ConfigHandler.canSearchlight = true;
+        ConfigHandler.cdSearchLight = 256;
+        BasicEntityShipHostile hostile = spawnHostile(helper, entities, shipPos);
+        GameTestEntities.onCompletion(helper, () -> {
+            clearSearchlights(level, scan);
+            level.setDayTime(dayTime);
+            ConfigHandler.canSearchlight = enabled;
+            ConfigHandler.cdSearchLight = period;
+        }, "hostile searchlight cleanup");
+        level.setDayTime(6000L);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) >= 11,
+                        "Fixture: daytime arena did not settle at raw brightness 11+"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    clearSearchlights(level, scan);
+                    helper.assertTrue(level.getMaxLocalRawBrightness(hostile.blockPosition()) >= 11,
+                            "Fixture: hostile must stand in bright daylight");
+                    hostile.setStateMinor(ID.M.LevelSearchlight, 1);
+                    hostile.tickCount = 0;
+                    hostile.updateSearchlight();
+                    helper.assertTrue(searchlightBlocks(level, scan).isEmpty(),
+                            "Searchlight should not place a light in bright daylight.");
+                    level.setDayTime(18000L);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) < 11,
+                        "Fixture: night arena did not settle below raw brightness 11"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    clearSearchlights(level, scan);
+                    helper.assertTrue(level.getMaxLocalRawBrightness(hostile.blockPosition()) < 11,
+                            "Fixture: hostile must stand in darkness");
+                    hostile.setStateMinor(ID.M.LevelSearchlight, 1);
+                    hostile.tickCount = 0;
+                    hostile.updateSearchlight();
+                    helper.assertTrue(!searchlightBlocks(level, scan).isEmpty(),
+                            "Searchlight should place a light in darkness.");
+                }).thenSucceed();
     }
 
-    @GameTest(template = "arena")
+    @GameTest(template = "arena", batch = "hostile_searchlight_nofuel", timeoutTicks = 200)
     public static void hostileSearchlightSkipsWhenNoFuel(GameTestHelper helper) {
-        withEntities(helper, entities -> {
-            ServerLevel level = helper.getLevel();
-
-            Entity entity = entities.add(ModEntities.BB_KIRISHIMA_MOB.get().create(level));
-            if (!(entity instanceof BasicEntityShipHostile hostile)) {
-                throw new AssertionError("BB_KIRISHIMA_MOB is not BasicEntityShipHostile in no-fuel searchlight test.");
-            }
-
-            Vec3 shipPos = helper.absoluteVec(new Vec3(2.5D, 2D, 2.5D));
-            hostile.moveTo(shipPos.x, shipPos.y, shipPos.z, 0F, 0F);
-            if (!level.addFreshEntity(hostile)) {
-                throw new AssertionError("Failed to add hostile ship for no-fuel searchlight test.");
-            }
-
-            hostile.setStateMinor(ID.M.LevelSearchlight, 1);
-            hostile.setStateFlag(ID.F.NoFuel, true);
-            BlockPos lightPos = hostile.blockPosition().above(2);
-            helper.assertTrue(lightPos.equals(helper.absolutePos(new BlockPos(2, 4, 2))),
-                    "Searchlight must stay at this arena's relative light position");
-            com.mojang.logging.LogUtils.getLogger().info(
-                    "Searchlight fixture: ship={}, light={}", hostile.position(), lightPos);
-
-            level.setDayTime(13000L);
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).isAir()) {
-                throw new AssertionError("Searchlight should not place LIGHT_AIR when NoFuel flag is set.");
-            }
-
-            helper.succeed();
-        });
+        ServerLevel level = helper.getLevel();
+        long dayTime = level.getDayTime();
+        boolean enabled = ConfigHandler.canSearchlight();
+        int period = ConfigHandler.cdSearchLight();
+        BlockPos shipPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> scan = searchlightScan(shipPos);
+        GameTestEntities entities = GameTestEntities.open(helper);
+        ConfigHandler.canSearchlight = true;
+        ConfigHandler.cdSearchLight = 256;
+        BasicEntityShipHostile hostile = spawnHostile(helper, entities, shipPos);
+        GameTestEntities.onCompletion(helper, () -> {
+            clearSearchlights(level, scan);
+            level.setDayTime(dayTime);
+            ConfigHandler.canSearchlight = enabled;
+            ConfigHandler.cdSearchLight = period;
+        }, "hostile no-fuel searchlight cleanup");
+        level.setDayTime(18000L);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) < 11,
+                        "Fixture: darkness for the no-fuel searchlight did not settle"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    clearSearchlights(level, scan);
+                    helper.assertTrue(level.getMaxLocalRawBrightness(hostile.blockPosition()) < 11,
+                            "Fixture: no-fuel test must run in darkness");
+                    hostile.setStateMinor(ID.M.LevelSearchlight, 1);
+                    hostile.setStateFlag(ID.F.NoFuel, true);
+                    helper.assertTrue(hostile.getStateFlag(ID.F.NoFuel), "Fixture: NoFuel flag was ignored");
+                    hostile.tickCount = 0;
+                    hostile.updateSearchlight();
+                    helper.assertTrue(searchlightBlocks(level, scan).isEmpty(),
+                            "Searchlight should not place a light when NoFuel flag is set.");
+                }).thenSucceed();
     }
 
-    @GameTest(template = "arena")
+    @GameTest(template = "arena", batch = "hostile_searchlight_notalive", timeoutTicks = 200)
     public static void hostileSearchlightSkipsWhenNotAlive(GameTestHelper helper) {
-        withEntities(helper, entities -> {
-            ServerLevel level = helper.getLevel();
-
-            Entity entity = entities.add(ModEntities.BB_KIRISHIMA_MOB.get().create(level));
-            if (!(entity instanceof BasicEntityShipHostile hostile)) {
-                throw new AssertionError("BB_KIRISHIMA_MOB is not BasicEntityShipHostile in not-alive searchlight test.");
-            }
-
-            Vec3 shipPos = helper.absoluteVec(new Vec3(2.5D, 2D, 2.5D));
-            hostile.moveTo(shipPos.x, shipPos.y, shipPos.z, 0F, 0F);
-            if (!level.addFreshEntity(hostile)) {
-                throw new AssertionError("Failed to add hostile ship for not-alive searchlight test.");
-            }
-
-            hostile.setStateMinor(ID.M.LevelSearchlight, 1);
-            BlockPos lightPos = hostile.blockPosition().above(2);
-            helper.assertTrue(lightPos.equals(helper.absolutePos(new BlockPos(2, 4, 2))),
-                    "Searchlight must stay at this arena's relative light position");
-            com.mojang.logging.LogUtils.getLogger().info(
-                    "Searchlight fixture: ship={}, light={}", hostile.position(), lightPos);
-
-            level.setDayTime(13000L);
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            // This discard is the test setup, not cleanup: it creates the not-alive
-            // state that updateSearchlight() must refuse. The scope still owns removal.
-            hostile.discard();
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).isAir()) {
-                throw new AssertionError("Searchlight should not place LIGHT_AIR when entity is not alive.");
-            }
-
-            helper.succeed();
-        });
+        ServerLevel level = helper.getLevel();
+        long dayTime = level.getDayTime();
+        boolean enabled = ConfigHandler.canSearchlight();
+        int period = ConfigHandler.cdSearchLight();
+        BlockPos shipPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> scan = searchlightScan(shipPos);
+        GameTestEntities entities = GameTestEntities.open(helper);
+        ConfigHandler.canSearchlight = true;
+        ConfigHandler.cdSearchLight = 256;
+        BasicEntityShipHostile hostile = spawnHostile(helper, entities, shipPos);
+        GameTestEntities.onCompletion(helper, () -> {
+            clearSearchlights(level, scan);
+            level.setDayTime(dayTime);
+            ConfigHandler.canSearchlight = enabled;
+            ConfigHandler.cdSearchLight = period;
+        }, "hostile not-alive searchlight cleanup");
+        level.setDayTime(18000L);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) < 11,
+                        "Fixture: darkness for the not-alive searchlight did not settle"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    clearSearchlights(level, scan);
+                    helper.assertTrue(level.getMaxLocalRawBrightness(hostile.blockPosition()) < 11,
+                            "Fixture: not-alive test must run in darkness");
+                    hostile.setStateMinor(ID.M.LevelSearchlight, 1);
+                    // This discard is the test setup, not cleanup: it creates the not-alive
+                    // state that updateSearchlight() must refuse. The scope still owns removal.
+                    hostile.discard();
+                    hostile.tickCount = 0;
+                    hostile.updateSearchlight();
+                    helper.assertTrue(searchlightBlocks(level, scan).isEmpty(),
+                            "Searchlight should not place a light when entity is not alive.");
+                }).thenSucceed();
     }
 
-    @GameTest(template = "arena")
-    public static void hostileSearchlightNightWindowBoundaries(GameTestHelper helper) {
-        withEntities(helper, entities -> {
-            ServerLevel level = helper.getLevel();
+    @GameTest(template = "arena", batch = "hostile_searchlight_boundaries", timeoutTicks = 200)
+    public static void hostileSearchlightBrightnessBoundaries(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        long dayTime = level.getDayTime();
+        boolean enabled = ConfigHandler.canSearchlight();
+        int period = ConfigHandler.cdSearchLight();
+        BlockPos shipPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        List<BlockPos> scan = searchlightScan(shipPos);
+        BlockPos brightnessTenSource = shipPos.offset(5, 0, 0);
+        BlockPos brightnessElevenSource = shipPos.offset(4, 0, 0);
+        GameTestEntities entities = GameTestEntities.open(helper);
+        ConfigHandler.canSearchlight = true;
+        ConfigHandler.cdSearchLight = 256;
+        BasicEntityShipHostile hostile = spawnHostile(helper, entities, shipPos);
+        GameTestEntities.onCompletion(helper, () -> {
+            clearSearchlights(level, scan);
+            level.setBlockAndUpdate(brightnessTenSource, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(brightnessElevenSource, Blocks.AIR.defaultBlockState());
+            level.setDayTime(dayTime);
+            ConfigHandler.canSearchlight = enabled;
+            ConfigHandler.cdSearchLight = period;
+        }, "hostile brightness boundary cleanup");
+        level.setDayTime(18000L);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) < 11,
+                        "Fixture: night brightness for the boundary test did not settle"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    clearSearchlights(level, scan);
+                    level.setBlockAndUpdate(brightnessTenSource, Blocks.GLOWSTONE.defaultBlockState());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) == 10,
+                        "Fixture: glowstone five blocks away did not settle at raw brightness 10"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    hostile.setStateMinor(ID.M.LevelSearchlight, 1);
+                    hostile.tickCount = 0;
+                    hostile.updateSearchlight();
+                    helper.assertTrue(!searchlightBlocks(level, scan).isEmpty(),
+                            "Searchlight should place LIGHT_AIR at raw brightness 10.");
+                    clearSearchlights(level, scan);
+                    level.setBlockAndUpdate(brightnessTenSource, Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(brightnessElevenSource, Blocks.GLOWSTONE.defaultBlockState());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        level.getMaxLocalRawBrightness(shipPos) == 11,
+                        "Fixture: glowstone four blocks away did not settle at raw brightness 11"))
+                .thenExecute(() -> {
+                    moveHostile(helper, hostile, shipPos);
+                    hostile.setStateMinor(ID.M.LevelSearchlight, 1);
+                    hostile.tickCount = 0;
+                    hostile.updateSearchlight();
+                    helper.assertTrue(searchlightBlocks(level, scan).isEmpty(),
+                            "Searchlight should not place LIGHT_AIR at raw brightness 11.");
+                    level.setBlockAndUpdate(brightnessElevenSource, Blocks.AIR.defaultBlockState());
+                }).thenSucceed();
+    }
 
-            Entity entity = entities.add(ModEntities.BB_KIRISHIMA_MOB.get().create(level));
-            if (!(entity instanceof BasicEntityShipHostile hostile)) {
-                throw new AssertionError("BB_KIRISHIMA_MOB is not BasicEntityShipHostile in boundary searchlight test.");
+    private static BasicEntityShipHostile spawnHostile(GameTestHelper helper, GameTestEntities entities,
+                                                       BlockPos shipPos) {
+        Entity entity = entities.add(ModEntities.BB_KIRISHIMA_MOB.get().create(helper.getLevel()));
+        if (!(entity instanceof BasicEntityShipHostile hostile)) {
+            throw new AssertionError("BB_KIRISHIMA_MOB is not BasicEntityShipHostile in searchlight test.");
+        }
+        moveHostile(helper, hostile, shipPos);
+        if (!helper.getLevel().addFreshEntity(hostile)) {
+            throw new AssertionError("Failed to add hostile ship for searchlight test.");
+        }
+        return hostile;
+    }
+
+    private static void moveHostile(GameTestHelper helper, BasicEntityShipHostile hostile, BlockPos shipPos) {
+        hostile.moveTo(shipPos.getX() + 0.5D, shipPos.getY(), shipPos.getZ() + 0.5D, 0F, 0F);
+        helper.assertTrue(hostile.blockPosition().equals(shipPos),
+                "Searchlight must stay at this arena's relative light position");
+    }
+
+    private static List<BlockPos> searchlightScan(BlockPos shipPos) {
+        List<BlockPos> positions = new ArrayList<>();
+        for (int x = -1; x <= 1; x++) {
+            for (int y = 1; y <= 2; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    positions.add(shipPos.offset(x, y, z));
+                }
             }
+        }
+        return positions;
+    }
 
-            Vec3 shipPos = helper.absoluteVec(new Vec3(2.5D, 2D, 2.5D));
-            hostile.moveTo(shipPos.x, shipPos.y, shipPos.z, 0F, 0F);
-            if (!level.addFreshEntity(hostile)) {
-                throw new AssertionError("Failed to add hostile ship for boundary searchlight test.");
+    private static List<BlockPos> searchlightBlocks(ServerLevel level, List<BlockPos> positions) {
+        List<BlockPos> found = new ArrayList<>();
+        for (BlockPos pos : positions) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(ModBlocks.LIGHT_AIR.get()) || state.is(ModBlocks.LIGHT_LIQUID.get())) {
+                found.add(pos);
             }
+        }
+        return found;
+    }
 
-            hostile.setStateMinor(ID.M.LevelSearchlight, 1);
-            BlockPos lightPos = hostile.blockPosition().above(2);
-            helper.assertTrue(lightPos.equals(helper.absolutePos(new BlockPos(2, 4, 2))),
-                    "Searchlight must stay at this arena's relative light position");
-            com.mojang.logging.LogUtils.getLogger().info(
-                    "Searchlight fixture: ship={}, light={}", hostile.position(), lightPos);
-
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            level.setDayTime(12499L);
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).isAir()) {
-                throw new AssertionError("Searchlight should not place LIGHT_AIR at time 12499.");
+    private static void clearSearchlights(ServerLevel level, List<BlockPos> positions) {
+        for (BlockPos pos : positions) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(ModBlocks.LIGHT_AIR.get()) || state.is(ModBlocks.LIGHT_LIQUID.get())) {
+                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
             }
-
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            level.setDayTime(12500L);
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).is(ModBlocks.LIGHT_AIR.get())) {
-                throw new AssertionError("Searchlight should place LIGHT_AIR at time 12500.");
-            }
-
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            level.setDayTime(23500L);
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).is(ModBlocks.LIGHT_AIR.get())) {
-                throw new AssertionError("Searchlight should place LIGHT_AIR at time 23500.");
-            }
-
-            level.setBlockAndUpdate(lightPos, Blocks.AIR.defaultBlockState());
-            level.setDayTime(23501L);
-            hostile.updateSearchlight();
-            if (!level.getBlockState(lightPos).isAir()) {
-                throw new AssertionError("Searchlight should not place LIGHT_AIR at time 23501.");
-            }
-
-            helper.succeed();
-        });
+        }
     }
 
     @GameTest(template = "arena", batch = "isolated_ship_pick_item_goal_respects_fuel_and_pick_flag")
@@ -3845,6 +3919,13 @@ public final class ShinColleEntityRegistryGameTests {
         }
 
         return bestPriority == Integer.MAX_VALUE ? -1 : bestPriority;
+    }
+
+    private static void openDeskMenu(ServerPlayer player) {
+        // The radar desk item opens guiType 1; no block placement is needed to make
+        // the desk menu valid for the command.
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.DESK_ITEM_RADAR.get()));
+        player.containerMenu = new ContainerDesk(1, player.getInventory(), 1, null);
     }
 
     private static void invokePacketHandler(C2SGUIInputPacket packet, String methodName, ServerPlayer player) {

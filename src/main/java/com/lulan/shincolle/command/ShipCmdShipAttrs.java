@@ -41,16 +41,14 @@ public class ShipCmdShipAttrs {
                 .then(Commands.argument("level", IntegerArgumentType.integer(1))
                         // /shipattrs <level>
                         .executes(ctx -> execute(ctx.getSource(),
-                                IntegerArgumentType.getInteger(ctx, "level"),
-                                0, 0, 0, 0, 0, 0))
+                                IntegerArgumentType.getInteger(ctx, "level")))
                         .then(Commands.argument("bonusHP", IntegerArgumentType.integer(0, 100))
                                 // /shipattrs <level> <bonusHP>
                                 .executes(ctx -> execute(ctx.getSource(),
                                         IntegerArgumentType.getInteger(ctx,
                                                 "level"),
                                         IntegerArgumentType.getInteger(ctx,
-                                                "bonusHP"),
-                                        0, 0, 0, 0, 0))
+                                                "bonusHP")))
                                 .then(Commands.argument("bonusATK",
                                                 IntegerArgumentType.integer(0, 100))
                                         // /shipattrs <level> <bonusHP>
@@ -62,8 +60,7 @@ public class ShipCmdShipAttrs {
                                                 IntegerArgumentType
                                                         .getInteger(ctx, "bonusHP"),
                                                 IntegerArgumentType
-                                                        .getInteger(ctx, "bonusATK"),
-                                                0, 0, 0, 0))
+                                                        .getInteger(ctx, "bonusATK")))
                                         .then(Commands.argument("bonusDEF",
                                                         IntegerArgumentType
                                                                 .integer(0, 100))
@@ -79,9 +76,7 @@ public class ShipCmdShipAttrs {
                                                         IntegerArgumentType
                                                                 .getInteger(ctx, "bonusATK"),
                                                         IntegerArgumentType
-                                                                .getInteger(ctx, "bonusDEF"),
-                                                        0, 0,
-                                                        0))
+                                                                .getInteger(ctx, "bonusDEF")))
                                                 .then(Commands.argument(
                                                                 "bonusSPD",
                                                                 IntegerArgumentType
@@ -101,9 +96,7 @@ public class ShipCmdShipAttrs {
                                                                 IntegerArgumentType
                                                                         .getInteger(ctx, "bonusDEF"),
                                                                 IntegerArgumentType
-                                                                        .getInteger(ctx, "bonusSPD"),
-                                                                0,
-                                                                0))
+                                                                        .getInteger(ctx, "bonusSPD")))
                                                         .then(Commands.argument(
                                                                         "bonusMOV",
                                                                         IntegerArgumentType
@@ -125,8 +118,7 @@ public class ShipCmdShipAttrs {
                                                                         IntegerArgumentType
                                                                                 .getInteger(ctx, "bonusSPD"),
                                                                         IntegerArgumentType
-                                                                                .getInteger(ctx, "bonusMOV"),
-                                                                        0))
+                                                                                .getInteger(ctx, "bonusMOV")))
                                                                 .then(Commands.argument(
                                                                                 "bonusHIT",
                                                                                 IntegerArgumentType
@@ -153,9 +145,7 @@ public class ShipCmdShipAttrs {
                                                                                         .getInteger(ctx, "bonusHIT")))))))))));
     }
 
-    private static int execute(CommandSourceStack source, int level,
-                               int bonusHP, int bonusATK, int bonusDEF,
-                               int bonusSPD, int bonusMOV, int bonusHIT) {
+    private static int execute(CommandSourceStack source, int level, int... bonuses) {
         ServerPlayer player;
         try {
             player = source.getPlayerOrException();
@@ -188,12 +178,9 @@ public class ShipCmdShipAttrs {
 
         ship.setShipLevel(level, false);
 
-        // Set bonus attrs
-        byte[] bonus = new byte[]{
-                (byte) bonusHP, (byte) bonusATK, (byte) bonusDEF,
-                (byte) bonusSPD, (byte) bonusMOV, (byte) bonusHIT
-        };
-        ship.getAttrs().setAttrsBonus(bonus);
+        for (int i = 0; i < bonuses.length; i++) {
+            ship.getAttrs().setAttrsBonus(i, bonuses[i]);
+        }
 
         // Recalculate all attributes
         ship.calcShipAttributes(31, true);
@@ -202,11 +189,12 @@ public class ShipCmdShipAttrs {
         ship.setExpNext();
 
         final int shipUID = ship.getShipUID();
+        byte[] bonus = ship.getAttrs().getAttrsBonus();
         source.sendSuccess(() -> Component.literal(
                         "[ShinColle] Ship (UID: " + shipUID + ") attrs updated. Level: " + level
-                                + ", Bonus: HP=" + bonusHP + " ATK=" + bonusATK
-                                + " DEF=" + bonusDEF + " SPD=" + bonusSPD
-                                + " MOV=" + bonusMOV + " HIT=" + bonusHIT),
+                                + ", Bonus: HP=" + bonus[0] + " ATK=" + bonus[1]
+                                + " DEF=" + bonus[2] + " SPD=" + bonus[3]
+                                + " MOV=" + bonus[4] + " HIT=" + bonus[5]),
                 true);
 
         return 1;

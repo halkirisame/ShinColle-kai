@@ -9,8 +9,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -33,11 +31,7 @@ public class ModelVortex extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        partdefinition.addOrReplaceChild("Vortex",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-64.0F, -64.0F, 0.0F, 128.0F, 128.0F, 0.0F),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        addBox(partdefinition, "Vortex", 0, 0, -64.0F, -64.0F, 0.0F, 128.0F, 128.0F, 0.0F, 0.0F, 0.0F, 0.0F);
 
         return LayerDefinition.create(meshdefinition, 256, 128);
     }
@@ -60,11 +54,8 @@ public class ModelVortex extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-        this.Vortex.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        poseStack.popPose();
+        this.renderScaledModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.Vortex, null);
     }
 
     @Override

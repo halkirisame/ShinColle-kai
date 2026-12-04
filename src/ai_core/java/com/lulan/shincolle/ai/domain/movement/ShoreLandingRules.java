@@ -49,8 +49,8 @@ public final class ShoreLandingRules {
             reasons.add(NO_LEDGE);
         } else {
             double top = facts.ledgeTopY().getAsDouble();
-            if (facts.wantedY() < top - 0.5) reasons.add(TARGET_NOT_ON_LEDGE);
-            if (facts.afloat() && top - facts.waterTopY() > facts.maxUpStep() + 0.01) {
+            if (!(facts.wantedY() >= top - 0.5)) reasons.add(TARGET_NOT_ON_LEDGE);
+            if (facts.afloat() && !(top - facts.waterTopY() <= facts.maxUpStep() + 0.01)) {
                 reasons.add(LEDGE_TOO_HIGH);
             }
             if (!facts.headroomClear()) reasons.add(NO_HEADROOM);

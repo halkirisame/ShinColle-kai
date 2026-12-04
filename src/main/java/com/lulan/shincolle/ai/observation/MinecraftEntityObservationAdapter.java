@@ -15,9 +15,40 @@ import net.minecraft.world.entity.Entity;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class MinecraftEntityObservationAdapter {
+    private static final int MAX_CACHED_DIMENSIONS = 64;
+    private static final ConcurrentHashMap<ResourceLocation, DimensionKey> DIMENSION_KEY_CACHE =
+            new ConcurrentHashMap<>();
+
     private MinecraftEntityObservationAdapter() {
+    }
+
+    /** Cached conversion from Minecraft dimension id to AI-domain {@link DimensionKey}. */
+    public static DimensionKey dimensionKey(ResourceLocation dimension) {
+        Objects.requireNonNull(dimension, "dimension");
+        DimensionKey cached = DIMENSION_KEY_CACHE.get(dimension);
+        if (cached != null) {
+            return cached;
+        }
+        DimensionKey created = new DimensionKey(dimension.getNamespace(), dimension.getPath());
+        synchronized (DIMENSION_KEY_CACHE) {
+            DimensionKey existing = DIMENSION_KEY_CACHE.get(dimension);
+            if (existing != null) {
+                return existing;
+            }
+            if (DIMENSION_KEY_CACHE.size() < MAX_CACHED_DIMENSIONS) {
+                DIMENSION_KEY_CACHE.put(dimension, created);
+            }
+        }
+        return created;
+    }
+
+    /** Lightweight handle construction without capturing full entity observation fields. */
+    public static TargetHandle handleOf(Entity entity) {
+        Objects.requireNonNull(entity, "entity");
+        return new TargetHandle(entity.getUUID(), dimensionKey(entity.level().dimension().location()));
     }
 
     /** Size of an entity, so callers never read Minecraft dimensions themselves. */
@@ -35,8 +66,7 @@ public final class MinecraftEntityObservationAdapter {
         ResourceLocation entityType = Objects.requireNonNull(
                 ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()), "entityType");
         return new RawEntityObservation(
-                new TargetHandle(entity.getUUID(), new DimensionKey(
-                        dimension.getNamespace(), dimension.getPath())),
+                new TargetHandle(entity.getUUID(), dimensionKey(dimension)),
                 new EntityTypeKey(entityType.getNamespace(), entityType.getPath()),
                 RelationIdentity.fromLegacyPlayerUid(TeamHelper.getPlayerUID(entity)),
                 new ObservationPosition(entity.getX(), entity.getY(), entity.getZ()),

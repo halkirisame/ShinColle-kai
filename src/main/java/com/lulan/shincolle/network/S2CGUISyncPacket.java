@@ -2,24 +2,20 @@ package com.lulan.shincolle.network;
 
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.handler.ConfigHandler;
-import com.lulan.shincolle.capability.CapaTeitokuProvider;
-import com.lulan.shincolle.client.gui.GuiDesk;
+import com.lulan.shincolle.client.network.ClientPacketHandlers;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.server.CacheDataShip;
 import com.lulan.shincolle.server.ServerDataManager;
 import com.lulan.shincolle.team.TeamData;
-import com.lulan.shincolle.utility.LogHelper;
 import com.lulan.shincolle.utility.PacketHelper;
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -332,44 +328,7 @@ public class S2CGUISyncPacket {
         return new S2CGUISyncPacket(SyncGUI_EntityItemList, data);
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static List<Integer> buildFallbackKnownTeamIds(CapaTeitoku capa,
-                                                           List<Integer> allyList, List<Integer> banList) {
-        List<Integer> known = new ArrayList<>();
-
-        if (capa != null && capa.getPlayerUID() > 0) {
-            known.add(capa.getPlayerUID());
-        }
-
-        if (allyList != null) {
-            for (Integer tid : allyList) {
-                if (tid != null && tid > 0 && !known.contains(tid)) {
-                    known.add(tid);
-                }
-            }
-        }
-
-        if (banList != null) {
-            for (Integer tid : banList) {
-                if (tid != null && tid > 0 && !known.contains(tid)) {
-                    known.add(tid);
-                }
-            }
-        }
-
-        Collections.sort(known);
-        return known;
-    }
-
     // ========== Handler ==========
-
-    @OnlyIn(Dist.CLIENT)
-    private static CapaTeitoku getClientCapa() {
-        Player player = Minecraft.getInstance().player;
-        if (player == null)
-            return null;
-        return player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
-    }
 
     /**
      * Encode
@@ -380,138 +339,11 @@ public class S2CGUISyncPacket {
         buf.writeByteArray(payload);
     }
 
-    // ========== Handler Methods ==========
+    // ========== Payload readers ==========
+    // Pure buffer-to-capability readers, shared by the client handler and the
+    // server-side wire tests; none of them touches a client-only type.
 
-    public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
-        NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() -> {
-            // [PORT] 1.10.2 -> 1.20.1: enforce client-only execution at reception side.
-            if (ctx.getDirection().getReceptionSide().isClient()) {
-                handleClient();
-            }
-        });
-        ctx.setPacketHandled(true);
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleClient() {
-        if (payload.length == 0)
-            return;
-
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(payload));
-        try {
-            switch (type) {
-                // tile entity syncs
-                case TileSmallSY:
-                case TileLargeSY:
-                case TileDesk:
-                case TileVolCore:
-                case TileWaypoint:
-                case TileCrane:
-                    handleTileSync(buf);
-                    break;
-
-                // player capability syncs
-                case SyncPlayerProp:
-                    handleSyncPlayerProp(buf);
-                    break;
-                case SyncPlayerProp_Misc:
-                    handleSyncPlayerMisc(buf);
-                    break;
-                case SyncPlayerProp_Formation:
-                    handleSyncFormation(buf);
-                    break;
-                case SyncPlayerProp_UnitName:
-                    handleSyncUnitName(buf);
-                    break;
-                case SyncPlayerProp_ShipsAll:
-                    handleSyncShipsAll(buf);
-                    break;
-                case SyncPlayerProp_ShipsInTeam:
-                    handleSyncShipsInTeam(buf);
-                    break;
-                case SyncPlayerProp_ColledShip:
-                case SyncPlayerProp_ColledEquip:
-                case SyncGUI_ShipList:
-                    handleSyncIntList(buf);
-                    break;
-                case SyncPlayerProp_TargetClass:
-                    handleSyncTargetClass(buf);
-                    break;
-                case SyncPlayerProp_TeamData:
-                    handleSyncTeamData(buf);
-                    break;
-
-                // flags
-                case FlagInitSID:
-                case FlagShowPlayerSkill:
-                    handleSyncFlag(buf);
-                    break;
-
-                // GUI syncs
-                case SyncGUI_ShipInv:
-                    handleSyncShipInv(buf);
-                    break;
-                case SyncGUI_EntityItemList:
-                    handleSyncEntityItemList(buf);
-                    break;
-
-                default:
-                    LogHelper.debug("S2CGUISyncPacket: unknown type=" + type);
-                    break;
-            }
-        } catch (Exception e) {
-            LogHelper.debug("S2CGUISyncPacket: handler error type=" + type
-                    + " err=" + e.getMessage());
-        } finally {
-            buf.release();
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleTileSync(FriendlyByteBuf buf) {
-        // Tile entity GUI data sync - log the received payload
-        // Full tile entity field sync will be implemented when tile entities
-        // have per-type power/progress fields (e.g., build progress, fuel remaining)
-        LogHelper.debug("S2CGUISyncPacket: tile sync type=" + type + " payload=" + buf.readableBytes() + " bytes");
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncPlayerProp(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-
-        readPlayerProp(buf, capa);
-    }
-
-    private static void readPlayerProp(FriendlyByteBuf buf, CapaTeitoku capa) {
-        readPlayerMisc(buf, capa);
-
-        // formation IDs (9)
-        for (int i = 0; i < CapaTeitoku.TEAM_NUM; i++) {
-            capa.setFormatID(i, buf.readInt());
-        }
-
-        // current team ship list
-        int teamId = capa.getSelectTeam();
-        for (int i = 0; i < CapaTeitoku.SLOT_NUM; i++) {
-            capa.setTeamMember(teamId, i, buf.readInt());
-            capa.setTeamSID(teamId, i, buf.readInt());
-            capa.setShipSelected(teamId, i, buf.readBoolean());
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncPlayerMisc(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-
-        readPlayerMisc(buf, capa);
-    }
-
-    private static void readPlayerMisc(FriendlyByteBuf buf, CapaTeitoku capa) {
+    public static void readPlayerMisc(FriendlyByteBuf buf, CapaTeitoku capa) {
         capa.setHasRing(buf.readBoolean());
         capa.setRingActive(buf.readBoolean());
         capa.setRingFlying(buf.readBoolean());
@@ -534,40 +366,24 @@ public class S2CGUISyncPacket {
         ConfigHandler.syncedRingAbility = abilities;
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncFormation(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
+    public static void readPlayerProp(FriendlyByteBuf buf, CapaTeitoku capa) {
+        readPlayerMisc(buf, capa);
 
+        // formation IDs (9)
         for (int i = 0; i < CapaTeitoku.TEAM_NUM; i++) {
-            capa.setFormatID(i, buf.readByte());
+            capa.setFormatID(i, buf.readInt());
+        }
+
+        // current team ship list
+        int teamId = capa.getSelectTeam();
+        for (int i = 0; i < CapaTeitoku.SLOT_NUM; i++) {
+            capa.setTeamMember(teamId, i, buf.readInt());
+            capa.setTeamSID(teamId, i, buf.readInt());
+            capa.setShipSelected(teamId, i, buf.readBoolean());
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncUnitName(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-
-        List<String> names = PacketHelper.readStringList(buf);
-        for (int i = 0; i < Math.min(names.size(), CapaTeitoku.TEAM_NUM); i++) {
-            String name = names.get(i);
-            capa.setUnitName(i, (name != null && !name.trim().isEmpty()) ? name : "");
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncShipsAll(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-
-        readShipsAll(buf, capa);
-    }
-
-    private static void readShipsAll(FriendlyByteBuf buf, CapaTeitoku capa) {
+    public static void readShipsAll(FriendlyByteBuf buf, CapaTeitoku capa) {
         capa.setSelectTeam(buf.readInt());
 
         // formation IDs
@@ -576,8 +392,9 @@ public class S2CGUISyncPacket {
         }
 
         int hasData = buf.readByte();
-        if (hasData <= 0)
+        if (hasData <= 0) {
             return;
+        }
 
         for (int t = 0; t < CapaTeitoku.TEAM_NUM; t++) {
             for (int s = 0; s < CapaTeitoku.SLOT_NUM; s++) {
@@ -588,22 +405,14 @@ public class S2CGUISyncPacket {
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncShipsInTeam(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-
-        readShipsInTeam(buf, capa);
-    }
-
-    private static void readShipsInTeam(FriendlyByteBuf buf, CapaTeitoku capa) {
+    public static void readShipsInTeam(FriendlyByteBuf buf, CapaTeitoku capa) {
         int teamId = buf.readInt();
         capa.setFormatID(teamId, buf.readByte());
 
         int hasData = buf.readByte();
-        if (hasData <= 0)
+        if (hasData <= 0) {
             return;
+        }
 
         for (int i = 0; i < CapaTeitoku.SLOT_NUM; i++) {
             capa.setTeamMember(teamId, i, buf.readInt());
@@ -614,106 +423,13 @@ public class S2CGUISyncPacket {
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncTargetClass(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-        capa.setTargetClassNames(PacketHelper.readStringList(buf));
-        if (Minecraft.getInstance().screen instanceof GuiDesk desk) {
-            desk.updateTargetClassList();
-        }
-    }
+    // ========== Handler Methods ==========
 
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncTeamData(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-        // TeamData format: team name (string), ally list (int list), ban list (int
-        // list), known team id list (int list)
-        String teamName = PacketHelper.readNullableString(buf);
-        List<Integer> allyList = PacketHelper.readIntList(buf);
-        List<Integer> banList = PacketHelper.readIntList(buf);
-        List<Integer> knownTeamIds = buf.readableBytes() > 0
-                ? PacketHelper.readIntList(buf)
-                : buildFallbackKnownTeamIds(capa, allyList, banList);
-        capa.setTeamName(teamName != null ? teamName : "");
-        capa.setAllyList(allyList);
-        capa.setBanList(banList);
-        capa.setKnownTeamIds(knownTeamIds);
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncIntList(FriendlyByteBuf buf) {
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-        List<Integer> list = PacketHelper.readIntList(buf);
-        switch (type) {
-            case SyncPlayerProp_ColledShip:
-                capa.setColledShipList(list);
-                break;
-            case SyncPlayerProp_ColledEquip:
-                capa.setColledEquipList(list);
-                break;
-            case SyncGUI_ShipList:
-                capa.setShipList(list);
-                break;
-            default:
-                LogHelper.debug("S2CGUISyncPacket: unhandled int list type=" + type);
-                break;
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncFlag(FriendlyByteBuf buf) {
-        boolean value = buf.readBoolean();
-        CapaTeitoku capa = getClientCapa();
-        if (capa == null)
-            return;
-        switch (type) {
-            case FlagInitSID:
-                capa.setInitSID(value);
-                break;
-            case FlagShowPlayerSkill:
-                capa.setShowPlayerSkill(value);
-                break;
-        }
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncShipInv(FriendlyByteBuf buf) {
-        net.minecraft.world.level.Level level = Minecraft.getInstance().level;
-        if (level == null)
-            return;
-
-        int entityId = buf.readInt();
-        int kills = buf.readInt();
-        int grudge = buf.readInt();
-        int ammoLight = buf.readInt();
-        int ammoHeavy = buf.readInt();
-        int invPage = buf.readInt();
-
-        Entity entity = level.getEntity(entityId);
-        if (entity instanceof BasicEntityShip ship) {
-            ship.setStateMinor(ID.M.Kills, kills);
-            ship.setStateMinor(ID.M.NumGrudge, grudge);
-            ship.setStateMinor(ID.M.NumAmmoLight, ammoLight);
-            ship.setStateMinor(ID.M.NumAmmoHeavy, ammoHeavy);
-            ship.getCapaShipInventory().setInventoryPage(invPage);
-        }
-    }
-
-    // ========== Client Utility ==========
-
-    @OnlyIn(Dist.CLIENT)
-    private void handleSyncEntityItemList(FriendlyByteBuf buf) {
-        float[] items = PacketHelper.readFloatArray(buf);
-        CapaTeitoku capa = getClientCapa();
-        if (capa != null) {
-            capa.setEntityItemList(items);
-        }
+    public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleGuiSync(this)));
+        ctx.setPacketHandled(true);
     }
 
     // ========== Getters ==========

@@ -41,6 +41,13 @@ public abstract class BasicEntityShipCV extends BasicEntityShip implements IShip
      */
     protected int delayAircraft = 0;
 
+    /**
+     * Equipment contribution already folded into the max aircraft counts, so an equipment-only
+     * recalculation can replace it instead of adding to it again.
+     */
+    private int aircraftEquipLightBonus;
+    private int aircraftEquipHeavyBonus;
+
     protected BasicEntityShipCV(EntityType<? extends BasicEntityShipCV> type, Level level) {
         super(type, level);
     }
@@ -144,16 +151,33 @@ public abstract class BasicEntityShipCV extends BasicEntityShip implements IShip
         // calc basic airplane max from level
         this.maxAircraftLight = 8 + getLevel() / 5;
         this.maxAircraftHeavy = 4 + getLevel() / 10;
+        // the equipment contribution is no longer part of these values
+        this.aircraftEquipLightBonus = 0;
+        this.aircraftEquipHeavyBonus = 0;
     }
 
     @Override
     public void calcShipAttributesAddEquip() {
         super.calcShipAttributesAddEquip();
 
-        // add airplane max from equipped aircraft items
+        // Replace the previous equipment contribution instead of adding to it again, so an
+        // equipment-only recalculation cannot grow the caps on every equipment change.
+        this.maxAircraftLight -= this.aircraftEquipLightBonus;
+        this.maxAircraftHeavy -= this.aircraftEquipHeavyBonus;
+
         int numair = getNumOfAircraftEquip();
-        this.maxAircraftLight += (numair * 4);
-        this.maxAircraftHeavy += (numair * 2);
+        this.aircraftEquipLightBonus = numair * 4;
+        this.aircraftEquipHeavyBonus = numair * 2;
+        this.maxAircraftLight += this.aircraftEquipLightBonus;
+        this.maxAircraftHeavy += this.aircraftEquipHeavyBonus;
+
+        // keep the current stock within the recalculated caps
+        if (getNumAircraftLight() > this.maxAircraftLight) {
+            setStateMinor(ID.M.NumAirLight, this.maxAircraftLight);
+        }
+        if (getNumAircraftHeavy() > this.maxAircraftHeavy) {
+            setStateMinor(ID.M.NumAirHeavy, this.maxAircraftHeavy);
+        }
     }
 
     /**

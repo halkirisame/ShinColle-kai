@@ -10,6 +10,7 @@ import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.BasicEntityShipCV;
 import com.lulan.shincolle.entity.ShipLevelCapSummary;
+import com.lulan.shincolle.entity.battleship.EntityBattleshipTa;
 import com.lulan.shincolle.entity.destroyer.EntityDestroyerShimakaze;
 import com.lulan.shincolle.equip.ShipEquipSlots;
 import com.lulan.shincolle.item.ShipAttributeTooltipFormatter;
@@ -21,6 +22,7 @@ import com.lulan.shincolle.reference.unitclass.Attrs;
 import com.lulan.shincolle.reference.unitclass.AttrsAdv;
 import com.lulan.shincolle.utility.BuffHelper;
 import com.lulan.shincolle.utility.GuiHelper;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -31,7 +33,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -172,10 +173,8 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
             renderAISettingsButton(graphics);
             renderAppearanceToggles(graphics, ship);
             renderInventoryTaskOverlay(graphics, ship);
-            if (ModList.get().isLoaded("curios")) {
-                renderEquipPanel(graphics);
-                renderEquipDetailButton(graphics);
-            }
+            renderEquipPanel(graphics);
+            renderEquipDetailButton(graphics);
         }
     }
 
@@ -199,10 +198,10 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
      * continuous panel rather than a stack of separate frames.
      */
     private void renderEquipPanel(GuiGraphics graphics) {
-        int count = ShipEquipSlots.slotCount();
-        if (count <= 0) {
+        if (!ShipEquipSlots.stripVisible()) {
             return;
         }
+        int count = ShipEquipSlots.slotCount();
 
         int[] panel = equipPanelRelBounds();
         int x = this.leftPos + panel[0];
@@ -249,7 +248,7 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
     }
 
     private void renderEquipDetailButton(GuiGraphics graphics) {
-        if (ShipEquipSlots.slotCount() <= 0) {
+        if (!ShipEquipSlots.stripVisible()) {
             return;
         }
         int[] b = equipDetailButtonRelBounds();
@@ -321,7 +320,8 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
      */
     private static int[] appearanceBits(BasicEntityShip ship) {
         int count = Mth.clamp(ship.getStateMinor(ID.M.NumState), 0, 8);
-        int firstBit = ship instanceof EntityDestroyerShimakaze ? 1 : 0;
+        int firstBit = ship instanceof EntityBattleshipTa
+                || ship instanceof EntityDestroyerShimakaze ? 1 : 0;
         int[] bits = new int[Math.max(0, count - firstBit)];
         for (int i = 0; i < bits.length; i++) {
             bits[i] = i + firstBit;
@@ -552,7 +552,7 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
     private void renderMoraleIcon(GuiGraphics graphics, BasicEntityShip ship) {
         int morale = ship.getMorale();
         int moraleIdx = BuffHelper.getMoraleLevel(morale);
-        graphics.blit(TEXTURE, this.leftPos + 239, this.topPos + 18,
+        graphics.blit(TEXTURE, this.leftPos + 239, this.topPos + 21,
                 moraleIdx * 11, 240, 11, 11);
     }
 
@@ -620,7 +620,13 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
         String levelStr = "Lv." + level;
         ShipLevelCapSummary caps = ClientShipLevelCaps.current();
         int levelColor = caps.isAbsoluteCapReached(level) ? 0xFFD700 : 0xFFFFFF;
-        graphics.drawString(this.font, levelStr, this.imageWidth - 6 - this.font.width(levelStr), 6, levelColor, true);
+        int levelX = this.imageWidth - 6 - this.font.width(levelStr);
+        // The background sheet's level box (x 231-250) is too narrow for three digits; widen it
+        // leftward so the gap before the text matches the gap after it (shadow included).
+        int levelBoxRight = 251;
+        int levelPad = levelBoxRight - (levelX + this.font.width(levelStr));
+        graphics.fill(Math.min(231, levelX - levelPad), 4, levelBoxRight, 15, 0xFF8B8B8B);
+        graphics.drawString(this.font, levelStr, levelX, 6, levelColor, true);
 
         renderHPText(graphics, ship);
 
@@ -770,7 +776,7 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
             }
 
             // Equipment traits detail button, below the third-party equip panel
-            if (ModList.get().isLoaded("curios") && ShipEquipSlots.slotCount() > 0) {
+            if (ShipEquipSlots.stripVisible()) {
                 int[] b = equipDetailButtonRelBounds();
                 if (relX >= b[0] && relX < b[0] + b[2] && relY >= b[1] && relY < b[1] + b[3]) {
                     BasicEntityShip clickedShip = this.menu.getShip();
@@ -899,6 +905,8 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
             return;
         } else if (ship != null && isHoveringAttributePanel(mouseX, mouseY)) {
             renderCustomAttributeTooltip(graphics, ship, mouseX, mouseY);
+        } else if (ship != null) {
+            renderEquipStripTooltip(graphics, mouseX, mouseY);
         }
     }
 
@@ -917,6 +925,37 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
             }
         }
         return false;
+    }
+
+    /**
+     * Hover hint for the third-party equipment strip, drawn after the vanilla
+     * slot tooltip: an empty strip slot explains what belongs there, and the
+     * "..." button names the equipment-traits screen. Filled stacks keep their
+     * ordinary item tooltip.
+     */
+    private void renderEquipStripTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (!ShipEquipSlots.stripVisible()) {
+            return;
+        }
+        if (this.hoveredSlot != null && ShipEquipSlots.isOurSlot(this.hoveredSlot)
+                && !this.hoveredSlot.hasItem()) {
+            List<Component> lines = new ArrayList<>(3);
+            lines.add(Component.translatable("gui.shincolle_kai.equip.stripslot.title")
+                    .withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("gui.shincolle_kai.equip.stripslot.line1")
+                    .withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.shincolle_kai.equip.stripslot.line2")
+                    .withStyle(ChatFormatting.GRAY));
+            graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            return;
+        }
+        int relX = mouseX - this.leftPos;
+        int relY = mouseY - this.topPos;
+        int[] b = equipDetailButtonRelBounds();
+        if (relX >= b[0] && relX < b[0] + b[2] && relY >= b[1] && relY < b[1] + b[3]) {
+            graphics.renderComponentTooltip(this.font,
+                    List.of(Component.translatable("gui.shincolle_kai.equip.detailtitle")), mouseX, mouseY);
+        }
     }
 
     private boolean isHoveringAttributePanel(int mouseX, int mouseY) {
@@ -953,7 +992,7 @@ public class GuiShipInventory extends AbstractContainerScreen<ContainerShipInven
      */
     private boolean isHoveringMoraleIcon(int mouseX, int mouseY) {
         int x0 = this.leftPos + 238;
-        int y0 = this.topPos + 17;
+        int y0 = this.topPos + 20;
         return mouseX >= x0 && mouseX < x0 + 13 && mouseY >= y0 && mouseY < y0 + 13;
     }
 

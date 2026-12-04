@@ -1,5 +1,6 @@
 package com.lulan.shincolle.client.visual.yukikaze;
 
+import com.lulan.shincolle.client.visual.ShaderPackState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,6 +17,7 @@ import java.util.Set;
 /**
  * The root callback runs after native animations and before any child geometry.
  * Eyes, mouths and skin use Forge's unlit shader instead of directional shading.
+ * While a shader pack is active they stay in the native pass instead.
  * Skin keeps the lightmap and damage overlay; eyes and mouths stay full-bright.
  * Each surface is submitted once in its existing bone transform.
  */
@@ -29,6 +31,7 @@ public final class YukikazeExpressionLayer extends GeoRenderLayer<GeoAnimatable>
     private final GeoReplacedEntityRenderer<?, ?> replacedRenderer;
     private int unlitFace = -1;
     private int unlitMouth = -1;
+    private boolean unlitSkin = true;
 
     @SuppressWarnings("unchecked")
     public YukikazeExpressionLayer(GeoReplacedEntityRenderer<?, ?> renderer) {
@@ -56,7 +59,7 @@ public final class YukikazeExpressionLayer extends GeoRenderLayer<GeoAnimatable>
         if (!bone.getName().equals("root")) {
             boolean eye = unlitFace >= 0 && bone.getName().equals("Face" + unlitFace);
             boolean mouth = unlitMouth >= 0 && bone.getName().equals("Mouth" + unlitMouth);
-            if (eye || mouth || SKIN_BONES.contains(bone.getName())) {
+            if (eye || mouth || unlitSkin && SKIN_BONES.contains(bone.getName())) {
                 // Full-bright lightmap alone still leaves minecraft_mix_light
                 // in the normal shader. Forge's unlit material removes that
                 // directional multiplier, while preserving normal depth tests.
@@ -82,14 +85,18 @@ public final class YukikazeExpressionLayer extends GeoRenderLayer<GeoAnimatable>
         boolean flushed = getGeoModel().getBone("Flush0").map(b -> !b.isHidden()).orElse(false);
         var state = ExpressionPolicy.select(selected("Face", 5), selected("Mouth", 3), flushed,
                 clip, animatable.getTick(replacedRenderer.getCurrentEntity()), id);
-        unlitFace = state.face() >= 0 && state.face() < 4 ? state.face() : -1;
-        unlitMouth = state.mouth() >= 0 && state.mouth() < 3 ? state.mouth() : -1;
+        // A shader pack drops geometry drawn with Forge's unlit shader, which
+        // would erase the face. Keep every surface in the native pass then.
+        boolean unlit = !ShaderPackState.active();
+        unlitSkin = unlit;
+        unlitFace = unlit && state.face() >= 0 && state.face() < 4 ? state.face() : -1;
+        unlitMouth = unlit && state.mouth() >= 0 && state.mouth() < 3 ? state.mouth() : -1;
         // Face4 is the native hungry black band. Keep its original rendering.
         // Eye faces are hidden in the main pass and drawn by the callback above.
-        for (int i = 0; i < 5; i++) show("Face" + i, i == 4 && i == state.face());
-        for (int i = 0; i < 3; i++) show("Mouth" + i, false);
+        for (int i = 0; i < 5; i++) show("Face" + i, i == state.face() && (i == 4 || !unlit));
+        for (int i = 0; i < 3; i++) show("Mouth" + i, i == state.mouth() && !unlit);
         for (int i = 0; i < 2; i++) show("Flush" + i, state.flush());
-        for (String name : SKIN_BONES) show(name, false);
+        for (String name : SKIN_BONES) show(name, !unlit);
         if (state.exhausted()) {
             getGeoModel().getBone("Head").ifPresent(head -> {
                 head.setRotX(0);

@@ -224,9 +224,9 @@ public final class ShipSummonLoadGameTests {
                 } else if (ending == Ending.SHIP_DEATH) {
                     late.setHealth(0F);
                 } else if (ending == Ending.OFF_ON) {
-                    ConfigHandler.COMMON.canTeleport.set(false);
+                    ConfigHandler.canTeleport = false;
                     ShipSummonHandler.onConfigReload();
-                    ConfigHandler.COMMON.canTeleport.set(true);
+                    ConfigHandler.canTeleport = true;
                     helper.assertTrue(ShipSummonHandler.loadTicketCount(owner.getUUID()) == 0, "OFF reload kept lease");
                 } else if (ending == Ending.LOGOUT) {
                     ShipSummonHandler.onLogout(new PlayerEvent.PlayerLoggedOutEvent(owner));
@@ -324,7 +324,7 @@ public final class ShipSummonLoadGameTests {
             source.getChunkSource().removeRegionTicket(PREPARE, chunk, 2, holder);
             entities.close();
             ServerDataManager.removeShipData(uid);
-            if (ending == Ending.OFF_ON) ConfigHandler.COMMON.canTeleport.set(oldTeleport);
+            if (ending == Ending.OFF_ON) ConfigHandler.canTeleport = oldTeleport;
         }
     }
 }

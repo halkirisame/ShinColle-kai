@@ -16,12 +16,14 @@ import com.lulan.shincolle.utility.TeamHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -29,8 +31,10 @@ import java.util.WeakHashMap;
 /** Server admission and execution for the four mounted manual weapons. */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
 public final class ShipSkillHandler {
-    private static final Map<BasicEntityShip, EnumMap<Skill, Long>> ACCEPTED_TICKS = new WeakHashMap<>();
-    private static final Map<ServerPlayer, S2CMountSkillPacket> SENT = new WeakHashMap<>();
+    private static final Map<BasicEntityShip, EnumMap<Skill, Long>> ACCEPTED_TICKS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerPlayer, S2CMountSkillPacket> SENT =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private ShipSkillHandler() { }
 
@@ -71,13 +75,18 @@ public final class ShipSkillHandler {
     public static void handleMountSkill(ServerPlayer player, Skill skill, C2SMountSkillPacket.Target proposed) {
         BasicEntityShip ship = controlledHost(player);
         if (ship == null) return;
+        if (ship.getStateFlag(ID.F.NoFuel)) return;
         Entity target = null;
         BlockPos pos = null;
         double range = ship.getAttrs().getAttackRange();
         if (proposed instanceof C2SMountSkillPacket.EntityTarget entity) {
             target = player.level().getEntity(entity.entityId());
-            if (target == null || !target.isAlive() || target == player || target == player.getVehicle() || target == ship
-                    || TeamHelper.checkSameOwner(ship, target) || ship.distanceToSqr(target) > range * range) return;
+            if (!(target instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
+                    || living.isInvulnerable() || target == player || target == player.getVehicle()
+                    || target == ship || TeamHelper.checkSameOwner(player, target)
+                    || TeamHelper.checkIsAlly(player, target) || living.isInvisibleTo(player)
+                    || ship.distanceToSqr(target) > range * range
+                    || !(ship.hasLineOfSight(living) || player.hasLineOfSight(living))) return;
         } else {
             pos = ((C2SMountSkillPacket.BlockTarget) proposed).pos();
             if (player.level().isOutsideBuildHeight(pos) || !player.level().getWorldBorder().isWithinBounds(pos)
@@ -90,15 +99,18 @@ public final class ShipSkillHandler {
                 hasAbility(ship, skill), ship instanceof BasicEntityShipCV, cooldown(ship, skill), sameTick).isEmpty()) return;
 
         accepted.put(skill, tick);
-        switch (skill) {
+        int actionsBefore = ship.getCombatActionSeq();
+        boolean fired = switch (skill) {
             case LIGHT -> ship.attackEntityWithAmmo(target);
-            case HEAVY -> {
-                if (target != null) ship.attackEntityWithHeavyAmmo(target);
-                else ship.attackEntityWithHeavyAmmo(pos);
-            }
+            case HEAVY -> target != null ? ship.attackEntityWithHeavyAmmo(target) : ship.attackEntityWithHeavyAmmo(pos);
             case AIR_LIGHT -> ((BasicEntityShipCV) ship).attackEntityWithAircraft(target);
             case AIR_HEAVY -> ((BasicEntityShipCV) ship).attackEntityWithHeavyAircraft(target);
-        }
+        };
+        // A refusal before spending anything costs no cooldown either. An attack that spent
+        // ammo, grudge or morale and still returned false (the target dodged or was in its hurt
+        // immunity window, or Yamato only charged) must start the cooldown, or every tick could
+        // spend again.
+        if (!fired && ship.getCombatActionSeq() == actionsBefore) return;
         int delay = CombatHelper.getAttackDelay(ship.getAttrs().getAttackSpeed(), skill.ordinal() + 1);
         ship.setStateTimer(timer(skill), delay);
         if (skill == Skill.AIR_LIGHT || skill == Skill.AIR_HEAVY) {

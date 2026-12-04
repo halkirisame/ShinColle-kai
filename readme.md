@@ -167,19 +167,18 @@ Reforgeのワールドを開くこと自体はできますが、**自動移行�
 
 不具合の報告は [Issues](https://github.com/halkirisame/ShinColle-kai/issues) へお願いします。
 
-## v1.20.1-1.2.0 について
+## v1.20.1-1.3.0 について
 
-Minecraft 1.20.1向け「深これ改」1.2.0の案内です。
+Minecraft 1.20.1向け「深これ改」1.3.0の案内です。
 
 造船所で艦を建造し、装備を整え、艦隊を指揮して戦い、育成や婚約を楽しめます。
 初めてワールドに入ると説明書が配られ、入門の章「はじめに」で遊び方を案内します。
 
-この版では、離れた所にいる自分の艦を呼び戻せる艦隊羅針盤を追加しました。
-第六駆逐隊の六駆合体・雷電合体とタ級の連装砲ちゃんの召喚を原典 ShinColle 1.10.2 から復元し、
-怨念の消費の倍率設定を加え、戦闘や指揮まわりの不具合を修正しています。
+この版では、探照灯が周囲の明るさに応じて点くようになり、
+Curios の追加装備欄は入れられる装備があるときだけ表示するようにしました。
+シェーダーパック使用中の雪風の顔やエモートの表示位置など、表示や操作まわりの不具合を修正しています。
 
 更新の前にワールドをバックアップし、サーバーとすべてのクライアントを同じ版にそろえてください。
-怨念の消費の倍率は既定で0.5のため、味方艦の怨念の定期消費は従来の半分になります。
 
 変更点は [CHANGELOG.md](CHANGELOG.md) をご覧ください。
 
@@ -226,6 +225,7 @@ ShinColle-kai についての質問、感想、動作報告、開発の相談は
 - しらたき氏（Texture Artist） — サファリネットのテクスチャ制作
 - Ciao_Min氏（Development Contributor） — 開発協力
 - ズィズィ氏 — 雪風のモデル制作
+- たそ氏（tas0dev / Contributor & Moderator） — バグ修正パッチの提供、Minecraft サーバー管理人、Discord サーバーのモデレーター
 
 ## ライセンス
 
@@ -411,20 +411,19 @@ Problems currently known to affect play.
 Please report bugs at
 [Issues](https://github.com/halkirisame/ShinColle-kai/issues).
 
-## About v1.20.1-1.2.0
+## About v1.20.1-1.3.0
 
-This guide covers ShinColle-kai 1.2.0 for Minecraft 1.20.1.
+This guide covers ShinColle-kai 1.3.0 for Minecraft 1.20.1.
 
 Build a shipyard, construct and equip ships, command your fleet in battle,
 and enjoy training and marriage. New players receive a guide book;
 its "Getting Started" chapter introduces the basics.
 
-This version adds the Fleet Compass for recalling your own ships from far away.
-It restores DesDiv 6 combining and the Ta-class Rensouhou-chan summon from the original
-ShinColle 1.10.2, adds a grudge upkeep multiplier, and fixes combat and command issues.
+In this version, searchlights turn on by ambient brightness,
+and the Curios extra equipment column appears only when there is equipment that can go in it.
+It also fixes display and control issues, such as Yukikaze's face with shader packs and the height of emotion icons.
 
 Back up your worlds before updating, and use the same version on the server and every client.
-The grudge upkeep multiplier defaults to 0.5, so friendly ships' periodic grudge upkeep is half the previous amount.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes.
 
@@ -473,6 +472,7 @@ fork.** It is maintained independently of both.
 - しらたき (Texture Artist) — Safari Net textures
 - Ciao_Min (Development Contributor) — development contributions
 - ズィズィ — Yukikaze model
+- たそ (tas0dev / Contributor & Moderator) — bug fix patches, Minecraft server admin, and Discord moderator
 
 ## License
 

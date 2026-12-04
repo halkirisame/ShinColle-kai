@@ -49,6 +49,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +57,8 @@ import java.util.Objects;
 import java.util.WeakHashMap;
 
 public final class ShipCommandDispatcher {
-    private static final Map<MinecraftServer, Long> SEQUENCES = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Long> SEQUENCES =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static final String PREFIX = "chat.shincolle_kai.pointer.command.";
 
     private ShipCommandDispatcher() { }
@@ -104,7 +106,8 @@ public final class ShipCommandDispatcher {
                     : new RequestedCommand.GuardEntity(new RequestedEntityRef(targetId));
             target = level.getEntity(targetId);
             if (target == null || player.distanceToSqr(target) > 4096D) return null;
-            if (kind == CommandKind.ATTACK && (!(target instanceof LivingEntity)
+            if (kind == CommandKind.ATTACK && (!(target instanceof LivingEntity living) || !living.isAlive()
+                    || living.isSpectator()
                     || TargetHelper.isEntityInvulnerable(target) || TargetHelper.isInvulnerablePlayer(target)
                     || TeamHelper.checkSameOwner(player, target) || TeamHelper.checkIsAlly(player, target))) return null;
         } else if (kind == CommandKind.TOGGLE_SIT) {
@@ -182,7 +185,13 @@ public final class ShipCommandDispatcher {
                     observed == null || observed.level() != level ? 0 : player.distanceToSqr(observed),
                     observed != null && observed.getStateFlag(ID.F.NoFuel));
             RecipientValidator.validate(kind, observation).ifPresent(reason -> failures.put(recipient, reason));
-            if (ship != null) resolved.put(recipient, ship);
+            if (ship == null) {
+                // A recipient known only through the persistent cache has no live entity in
+                // this level; the decision and apply paths require one, so reject it here.
+                failures.putIfAbsent(recipient, CommandRejectReason.NOT_FOUND);
+                continue;
+            }
+            resolved.put(recipient, ship);
         }
 
         int formatId = capa.getFormatID(team);

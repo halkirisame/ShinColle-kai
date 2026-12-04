@@ -22,7 +22,9 @@ public final class WaypointTraversal {
      * have none.
      */
     public static Optional<CommandPos> passThrough(WaypointFacts facts) {
-        if (!entryReasons(facts).isEmpty() || !facts.currentIsWaypoint() || facts.links().next().isEmpty()) {
+        if (!facts.blockGuard() || !facts.sameDimension() || facts.guardingEntity()
+                || facts.sitting() || facts.leashed() || (facts.riding() && !facts.ridingMount())
+                || facts.formationMember() || !facts.currentIsWaypoint() || facts.links().next().isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(facts.current());
@@ -45,7 +47,10 @@ public final class WaypointTraversal {
         if (!reasons.isEmpty()) return new WaypointStep.Skip(reasons);
 
         if (!facts.currentIsWaypoint()) reasons.add(WaypointSkipReason.NOT_A_WAYPOINT);
-        if (facts.bodyDistanceSqToCenter() >= ARRIVAL_DISTANCE_SQ) reasons.add(WaypointSkipReason.NOT_ARRIVED);
+        double distSq = facts.bodyDistanceSqToCenter();
+        if (!Double.isFinite(distSq) || distSq < 0D || distSq >= ARRIVAL_DISTANCE_SQ) {
+            reasons.add(WaypointSkipReason.NOT_ARRIVED);
+        }
         if (!reasons.isEmpty()) return new WaypointStep.Skip(reasons);
 
         WaypointProgress progress = facts.progress();

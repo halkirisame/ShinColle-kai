@@ -24,13 +24,25 @@ public final class RingFogHandler {
         if (capa == null || !capa.hasRing() || !capa.isRingActive()) return;
         float factor = limit == 0 ? 0 : (float) (limit - capa.getMarriageNum()) / limit;
         if (factor >= 1) return;
-        if (factor <= 0) {
-            event.setNearPlaneDistance(Float.MAX_VALUE);
-            event.setFarPlaneDistance(Float.MAX_VALUE);
-        } else {
-            event.setNearPlaneDistance(event.getNearPlaneDistance() / factor);
-            event.setFarPlaneDistance(event.getFarPlaneDistance() / factor);
-        }
+        float[] distances = fogDistances(event.getNearPlaneDistance(), event.getFarPlaneDistance(), factor);
+        event.setNearPlaneDistance(distances[0]);
+        event.setFarPlaneDistance(distances[1]);
         event.setCanceled(true);
+    }
+
+    /**
+     * Fog planes for the ring effect. A disabled ring (factor &lt;= 0) uses finite,
+     * ordered distances so the shader never divides by {@code far - near == 0}.
+     */
+    static float[] fogDistances(float near, float far, float factor) {
+        if (factor <= 0F) {
+            return new float[]{1.0E6F, 2.0E6F};
+        }
+        float scaledNear = near / factor;
+        float scaledFar = far / factor;
+        if (scaledFar <= scaledNear) {
+            scaledFar = scaledNear + 1.0F;
+        }
+        return new float[]{scaledNear, scaledFar};
     }
 }

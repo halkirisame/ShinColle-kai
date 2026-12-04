@@ -1,6 +1,10 @@
 package com.lulan.shincolle.ai.path;
 
 import com.lulan.shincolle.ai.diag.TickStallProbe;
+import com.lulan.shincolle.ai.MountedMovementHandle;
+import com.lulan.shincolle.ai.domain.movement.MountedMovementToken;
+import com.lulan.shincolle.ai.domain.movement.MountedMovementTrace;
+import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.IShipNavigator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +23,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 /** Amphibious path generation with the original ships' waypoint lookahead. */
 public final class ShipPathNavigation extends AmphibiousPathNavigation {
@@ -28,6 +34,101 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
     private @Nullable List<String> callLog;
     /** Diagnostics only, off unless a test sets it: every path search, with how it ended. */
     private @Nullable List<String> searchLog;
+    private MountedMovementTrace mountedTrace = MountedMovementTrace.EMPTY;
+    private @Nullable MountedMovementHandle.Binding mountedBinding;
+    private @Nullable MountedMovementToken requestContext;
+    private int contextDepth;
+    private int moveDepth;
+
+    /** Internal typed entry: opening a generation neither adopts a target nor assigns a path. */
+    public MountedMovementHandle beginMountedRequest(BasicEntityShip ship, MountedMovementToken.Origin origin) {
+        if (!(this.mob instanceof com.lulan.shincolle.entity.BasicEntityMount body)
+                || !MountedMovementHandle.matches(ship, body)) return null;
+        if (this.mountedBinding == null || this.mountedBinding.ship() != ship || !this.mountedBinding.valid()) {
+            invalidateMountedMovement();
+            this.mountedBinding = new MountedMovementHandle.Binding(ship, body,
+                    (net.minecraft.server.level.ServerLevel) this.level, this, new MountedMovementToken.PairEpoch());
+            ship.shipMovementExecutor().bindMountedNavigation(this);
+        }
+        MountedMovementToken token = new MountedMovementToken(this.mountedBinding.epoch(), origin);
+        this.mountedTrace = this.mountedTrace.open(token);
+        return new MountedMovementHandle(this.mountedBinding, token);
+    }
+
+    public boolean canContinueMounted(MountedMovementHandle handle) {
+        return this.mountedBinding == handle.binding() && this.mountedTrace.canContinue(handle.token());
+    }
+
+    public boolean hasMountedBinding(MountedMovementHandle handle) {
+        return this.mountedBinding == handle.binding();
+    }
+
+    /** The adopted command path can arrive before the guard goal starts its own period. */
+    public MountedMovementHandle mountedGuardPath() {
+        if (this.mountedBinding == null) return null;
+        return this.mountedTrace.path().filter(token -> token.origin() != MountedMovementToken.Origin.FLEE)
+                .map(token -> new MountedMovementHandle(this.mountedBinding, token)).orElse(null);
+    }
+
+    /** Run synchronous nested overloads and searches under one explicit provenance. */
+    public <T> T withMountedRequest(MountedMovementHandle handle, Supplier<T> operation, T refused) {
+        refreshMountedMovement();
+        if (!handle.canIssue()) return refused;
+        this.mountedTrace = this.mountedTrace.interrupt().open(handle.token());
+        MountedMovementToken previous = this.requestContext;
+        this.requestContext = handle.token();
+        this.contextDepth++;
+        try {
+            return operation.get();
+        } finally {
+            this.contextDepth--;
+            this.requestContext = previous;
+        }
+    }
+
+    public void cancelMountedRequest(MountedMovementHandle handle) {
+        applyCancellation(this.mountedTrace.cancel(handle.token()));
+    }
+
+    public void stopMountedPath(MountedMovementHandle handle) {
+        applyCancellation(this.mountedTrace.stopOwned(handle.token()));
+    }
+
+    public void invalidateMountedMovement() {
+        applyCancellation(this.mountedTrace.invalidate());
+        MountedMovementHandle.Binding previous = this.mountedBinding;
+        this.mountedBinding = null;
+        if (previous != null) previous.ship().shipMovementExecutor().unbindMountedNavigation(this);
+    }
+
+    private void applyCancellation(MountedMovementTrace.Cancellation cancellation) {
+        this.mountedTrace = cancellation.trace();
+        if (cancellation.stopPath()) {
+            super.stop();
+            logStop();
+        }
+        if (cancellation.cancelRecomputation()) this.hasDelayedRecomputation = false;
+    }
+
+    /** No historical requests or world scans: three fixed origins and the current binding only. */
+    private void refreshMountedMovement() {
+        if (this.mountedBinding == null || !this.mountedTrace.tracked()) return;
+        if (!this.mountedBinding.valid()) {
+            invalidateMountedMovement();
+            return;
+        }
+        for (MountedMovementToken.Origin origin : MountedMovementToken.Origin.values()) {
+            if (!MountedMovementHandle.permitted(this.mountedBinding, origin)) {
+                applyCancellation(this.mountedTrace.cancelOrigin(origin));
+            }
+        }
+    }
+
+    private void beginMove() {
+        if (this.moveDepth++ == 0 && this.contextDepth == 0 && this.mountedTrace.tracked()) {
+            this.mountedTrace = this.mountedTrace.interrupt();
+        }
+    }
 
     public ShipPathNavigation(Mob mob, Level level) {
         super(mob, level);
@@ -55,15 +156,40 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
 
     @Override
     public boolean moveTo(double x, double y, double z, double speed) {
-        return this.logMoveTo(x, y, z, speed, super.moveTo(x, y, z, speed));
+        beginMove();
+        try {
+            return this.logMoveTo(x, y, z, speed, super.moveTo(x, y, z, speed));
+        } finally {
+            this.moveDepth--;
+        }
     }
 
     /**
      * As {@link #moveTo(double, double, double, double)}, with the path searched by {@link #createPathAfresh}.
      */
     public boolean moveToAfresh(double x, double y, double z, double speed) {
-        return this.logMoveTo(x, y, z, speed,
-                super.moveTo(this.createPathAfresh(BlockPos.containing(x, y, z), 1), speed));
+        beginMove();
+        try {
+            return this.logMoveTo(x, y, z, speed,
+                    this.moveTo(this.createPathAfresh(BlockPos.containing(x, y, z), 1), speed));
+        } finally {
+            this.moveDepth--;
+        }
+    }
+
+    @Override
+    public boolean moveTo(@Nullable Path path, double speed) {
+        beginMove();
+        try {
+            boolean issued = super.moveTo(path, speed);
+            if (this.mountedTrace.tracked()) {
+                this.mountedTrace = this.mountedTrace.pathAssigned(this.path == null
+                        ? Optional.empty() : Optional.ofNullable(this.requestContext));
+            }
+            return issued;
+        } finally {
+            this.moveDepth--;
+        }
     }
 
     private boolean logMoveTo(double x, double y, double z, double speed, boolean issued) {
@@ -97,18 +223,40 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
      * negative malus. The types are read as the search would read them, in the same region.
      */
     public boolean[] provenUnreachable(List<BlockPos> targets) {
-        boolean[] proven = new boolean[targets.size()];
+        int count = targets.size();
+        boolean[] proven = new boolean[count];
+        if (count == 0) return proven;
         int range = (int) ((float) this.mob.getAttributeValue(Attributes.FOLLOW_RANGE) + BLOCK_SEARCH_REGION_OFFSET);
         BlockPos at = this.mob.blockPosition();
-        PathNavigationRegion region = new PathNavigationRegion(this.level, at.offset(-range, -range, -range),
-                at.offset(range, range, range));
+        int minX = at.getX(), maxX = at.getX();
+        int minY = at.getY(), maxY = at.getY();
+        int minZ = at.getZ(), maxZ = at.getZ();
+        for (int i = 0; i < count; i++) {
+            BlockPos t = targets.get(i);
+            if (t.getX() < minX) minX = t.getX();
+            if (t.getX() > maxX) maxX = t.getX();
+            if (t.getY() < minY) minY = t.getY();
+            if (t.getY() > maxY) maxY = t.getY();
+            if (t.getZ() < minZ) minZ = t.getZ();
+            if (t.getZ() > maxZ) maxZ = t.getZ();
+        }
+        int pad = Math.max(2, (int) Math.ceil(this.mob.getBbWidth() + 1.0F));
+        BlockPos regionMin = new BlockPos(
+                Math.max(at.getX() - range, minX - pad),
+                Math.max(at.getY() - range, minY - pad),
+                Math.max(at.getZ() - range, minZ - pad));
+        BlockPos regionMax = new BlockPos(
+                Math.min(at.getX() + range, maxX + pad),
+                Math.min(at.getY() + range, maxY + pad),
+                Math.min(at.getZ() + range, maxZ + pad));
+        PathNavigationRegion region = new PathNavigationRegion(this.level, regionMin, regionMax);
         this.nodeEvaluator.prepare(region, this.mob);
         try {
             Node start = this.nodeEvaluator.getStart();
             if (start == null || start.costMalus < 0.0F) return proven;
-            for (int i = 0; i < proven.length; i++) {
+            for (int i = 0; i < count; i++) {
                 BlockPos target = targets.get(i);
-                if (target.equals(start.asBlockPos())) continue;
+                if (target.getX() == start.x && target.getY() == start.y && target.getZ() == start.z) continue;
                 BlockPathTypes type = this.nodeEvaluator.getBlockPathType(region, target.getX(), target.getY(),
                         target.getZ(), this.mob);
                 proven[i] = type == BlockPathTypes.OPEN || this.mob.getPathfindingMalus(type) < 0.0F;
@@ -121,6 +269,15 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
 
     @Override
     public boolean moveTo(Entity entity, double speed) {
+        beginMove();
+        try {
+            return moveToEntity(entity, speed);
+        } finally {
+            this.moveDepth--;
+        }
+    }
+
+    private boolean moveToEntity(Entity entity, double speed) {
         boolean issued = super.moveTo(entity, speed);
         if (this.callLog != null) {
             this.callLog.add(this.mob.tickCount + ":moveTo(" + entity.getType().getDescriptionId() + "@"
@@ -133,6 +290,13 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
     @Override
     public void stop() {
         super.stop();
+        if (this.mountedTrace.tracked()) {
+            this.mountedTrace = this.mountedTrace.interrupt().pathAssigned(Optional.empty());
+        }
+        logStop();
+    }
+
+    private void logStop() {
         if (this.callLog != null) {
             this.callLog.add(this.mob.tickCount + ":stop");
         }
@@ -145,7 +309,19 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
     @Override
     protected Path createPath(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int distance,
             float followRange) {
-        if (!TickStallProbe.isEnabled()) {
+        Path result = searchPath(targets, regionOffset, offsetUpward, distance, followRange);
+        // A non-null result either writes vanilla's target or explicitly re-adopts its early-return path.
+        // A null search writes no target. Afresh's temporary path field is deliberately not observed here.
+        if (result != null && result.getTarget() != null
+                && this.mountedTrace.tracked()) {
+            this.mountedTrace = this.mountedTrace.targetAdopted(Optional.ofNullable(this.requestContext));
+        }
+        return result;
+    }
+
+    private Path searchPath(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int distance,
+            float followRange) {
+        if (!TickStallProbe.isEnabled() || this.mob.level().isClientSide()) {
             return this.logSearch(targets, super.createPath(targets, regionOffset, offsetUpward, distance,
                     followRange));
         }
@@ -171,13 +347,41 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
 
     @Override
     public void tick() {
-        if (!TickStallProbe.isEnabled()) {
+        refreshMountedMovement();
+        if (!TickStallProbe.isEnabled() || this.mob.level().isClientSide()) {
             super.tick();
             return;
         }
         long start = TickStallProbe.followBegin();
         super.tick();
         TickStallProbe.followEnd(this.mob, start);
+    }
+
+    @Override
+    public void recomputePath() {
+        refreshMountedMovement();
+        if (this.mountedTrace.target() instanceof MountedMovementTrace.Cancelled) {
+            this.hasDelayedRecomputation = false;
+            return;
+        }
+        if (!this.mountedTrace.tracked()) {
+            super.recomputePath();
+            return;
+        }
+        MountedMovementToken previous = this.requestContext;
+        this.requestContext = this.mountedTrace.target() instanceof MountedMovementTrace.Live live ? live.token() : null;
+        this.contextDepth++;
+        boolean assigns = this.getTargetPos() != null && this.level.getGameTime() - this.timeLastRecompute > 20L;
+        try {
+            super.recomputePath();
+            if (assigns) {
+                this.mountedTrace = this.mountedTrace.pathAssigned(this.path == null
+                        ? Optional.empty() : Optional.ofNullable(this.requestContext));
+            }
+        } finally {
+            this.contextDepth--;
+            this.requestContext = previous;
+        }
     }
 
     private static String fmt(double value) {
@@ -223,8 +427,13 @@ public final class ShipPathNavigation extends AmphibiousPathNavigation {
         if (this.mob instanceof IShipNavigator ship && ship.canFly()) {
             return true;
         }
-        // Preserve the non-air predicate, including water, at waypoint feet height.
+        // Preserve the non-air predicate, including water, at waypoint feet height. An
+        // unloaded chunk is not a support check the ship may force-load for.
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         return HorizontalSupportScan.hasSupportBetween(this.mob.getX(), this.mob.getZ(), target.x, target.z,
-                (x, z) -> this.isStableDestination(new BlockPos(x, feetY, z)));
+                (x, z) -> {
+                    cursor.set(x, feetY, z);
+                    return this.level.hasChunkAt(cursor) && this.isStableDestination(cursor);
+                });
     }
 }

@@ -24,7 +24,7 @@ public final class TaRensouhouSummonGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = "isolated_ta_summon")
-    public static void taLightAttackSelectsRegisteredSummonTypeWithoutDirectDamage(GameTestHelper helper) {
+    public static void taLightAttackAlwaysSummonsAbyssalRensouhouWithoutDirectDamage(GameTestHelper helper) {
         Vec3 at = new Vec3(4D, 4D, 4D);
         GameTestEntities.whenPositionsTicking(helper, () -> {
             try (GameTestEntities entities = GameTestEntities.open(helper)) {
@@ -49,9 +49,8 @@ public final class TaRensouhouSummonGameTests {
                     summons.forEach(entities::add);
                     helper.assertTrue(attacked && summons.size() == 1, "Ta must summon exactly one turret");
                     EntityRensouhou summon = summons.get(0);
-                    helper.assertTrue(summon.getType() == (bit == 1
-                            ? ModEntities.RENSOUHOU.get() : ModEntities.RENSOUHOU_S.get()),
-                            "Ta appearance bit0 must select the registered summon type");
+                    helper.assertTrue(summon.getType() == ModEntities.RENSOUHOU_S.get(),
+                            "Ta must summon the abyssal rensouhou whatever bit0 holds");
                     helper.assertTrue(summon.getTarget() == target, "Summon target was lost");
                     helper.assertTrue(ship.getNumServant() == 0, "Summon stock must be consumed");
                     helper.assertTrue(ship.getStateMinor(ID.M.NumAmmoLight) == 1000 - 4 * ship.getAmmoConsumption(),
@@ -61,8 +60,8 @@ public final class TaRensouhouSummonGameTests {
                     helper.assertTrue(!ship.attackEntityWithAmmo(target), "Empty stock must reject the attack");
                     helper.assertTrue(helper.getLevel().getEntitiesOfClass(EntityRensouhou.class,
                             ship.getBoundingBox().inflate(2D)).isEmpty(), "Empty stock must not summon");
-                    helper.assertTrue(ship.getStateMinor(ID.M.NumAmmoLight) == 1000 - 8 * ship.getAmmoConsumption(),
-                            "Keep the ammunition-before-stock order");
+                    helper.assertTrue(ship.getStateMinor(ID.M.NumAmmoLight) == 1000 - 4 * ship.getAmmoConsumption(),
+                            "Zero summon stock must not consume ammunition");
                 }
                 ship.setNumServant(1);
                 ship.setStateMinor(ID.M.NumAmmoLight, 0);

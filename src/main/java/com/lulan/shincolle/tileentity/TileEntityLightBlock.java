@@ -1,10 +1,13 @@
 package com.lulan.shincolle.tileentity;
 
 import com.lulan.shincolle.init.ModBlockEntities;
+import com.lulan.shincolle.init.ModBlocks;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -32,7 +35,12 @@ public class TileEntityLightBlock extends BasicTileEntity {
             tile.setChanged();
         }
         if (level.getGameTime() >= tile.expiresAt) {
-            level.removeBlock(pos, false);
+            // The water variant replaced a water source; removing it outright would punch a
+            // hole in the sea. Put the block it displaced back instead.
+            BlockState restore = state.is(ModBlocks.LIGHT_LIQUID.get())
+                    ? Blocks.WATER.defaultBlockState()
+                    : Blocks.AIR.defaultBlockState();
+            level.setBlock(pos, restore, Block.UPDATE_ALL);
         }
     }
 

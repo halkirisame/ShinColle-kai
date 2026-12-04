@@ -238,78 +238,79 @@ public class ParticleTeam extends Particle {
             this.remove();
             return;
         }
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        float xmin = 0F;
-        float xmax = 1F;
-        float y1min = 0F; // arrow texture
-        float y1max = 0.5F;
-        float y2min = 0.5F; // circle texture
-        float y2max = 1F;
+            float xmin = 0F;
+            float xmax = 1F;
+            float y1min = 0F; // arrow texture
+            float y1max = 0.5F;
+            float y2min = 0.5F; // circle texture
+            float y2max = 1F;
 
-        Vec3 camPos = camera.getPosition();
-        double f11 = Mth.lerp(partialTick, this.xo, this.x) - camPos.x();
-        double f12 = Mth.lerp(partialTick, this.yo, this.y) - camPos.y() + this.height + 1.3D;
-        double f12b = Mth.lerp(partialTick, this.yo, this.y) - camPos.y() + 0.3D;
-        double f13 = Mth.lerp(partialTick, this.zo, this.z) - camPos.z();
+            Vec3 camPos = camera.getPosition();
+            double f11 = Mth.lerp(partialTick, this.xo, this.x) - camPos.x();
+            double f12 = Mth.lerp(partialTick, this.yo, this.y) - camPos.y() + this.height + 1.3D;
+            double f12b = Mth.lerp(partialTick, this.yo, this.y) - camPos.y() + 0.3D;
+            double f13 = Mth.lerp(partialTick, this.zo, this.z) - camPos.z();
 
-        // Billboard angles from camera
-        float yaw = camera.getYRot() * Mth.DEG_TO_RAD;
-        float cosYaw = Mth.cos(yaw);
-        float sinYaw = Mth.sin(yaw);
-        float pitch = camera.getXRot() * Mth.DEG_TO_RAD;
-        float cosPitch = Mth.cos(pitch);
+            // Billboard angles from camera
+            float yaw = camera.getYRot() * Mth.DEG_TO_RAD;
+            float cosYaw = Mth.cos(yaw);
+            float sinYaw = Mth.sin(yaw);
+            float pitch = camera.getXRot() * Mth.DEG_TO_RAD;
+            float cosPitch = Mth.cos(pitch);
 
-        // start
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            // start
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // draw arrow (billboard facing player)
-        builder.vertex(f11 - cosYaw * pScale, f12 - cosPitch * pScale * 2.0F, f13 - sinYaw * pScale).uv(xmax, y1max)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
-        builder.vertex(f11 - cosYaw * pScale, f12 + cosPitch * pScale * 2.0F, f13 - sinYaw * pScale).uv(xmax, y1min)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
-        builder.vertex(f11 + cosYaw * pScale, f12 + cosPitch * pScale * 2.0F, f13 + sinYaw * pScale).uv(xmin, y1min)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
-        builder.vertex(f11 + cosYaw * pScale, f12 - cosPitch * pScale * 2.0F, f13 + sinYaw * pScale).uv(xmin, y1max)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
+            // draw arrow (billboard facing player)
+            builder.vertex(f11 - cosYaw * pScale, f12 - cosPitch * pScale * 2.0F, f13 - sinYaw * pScale).uv(xmax, y1max)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
+            builder.vertex(f11 - cosYaw * pScale, f12 + cosPitch * pScale * 2.0F, f13 - sinYaw * pScale).uv(xmax, y1min)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
+            builder.vertex(f11 + cosYaw * pScale, f12 + cosPitch * pScale * 2.0F, f13 + sinYaw * pScale).uv(xmin, y1min)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
+            builder.vertex(f11 + cosYaw * pScale, f12 - cosPitch * pScale * 2.0F, f13 + sinYaw * pScale).uv(xmin, y1max)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaA).endVertex();
 
-        float halfScale = pScale * 3F;
+            float halfScale = pScale * 3F;
 
-        // draw circle (facing up)
-        builder.vertex(f11 + halfScale, f12b, f13 + halfScale).uv(xmax, y2max)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
-        builder.vertex(f11 + halfScale, f12b, f13 - halfScale).uv(xmax, y2min)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
-        builder.vertex(f11 - halfScale, f12b, f13 - halfScale).uv(xmin, y2min)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
-        builder.vertex(f11 - halfScale, f12b, f13 + halfScale).uv(xmin, y2max)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            // draw circle (facing up)
+            builder.vertex(f11 + halfScale, f12b, f13 + halfScale).uv(xmax, y2max)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            builder.vertex(f11 + halfScale, f12b, f13 - halfScale).uv(xmax, y2min)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            builder.vertex(f11 - halfScale, f12b, f13 - halfScale).uv(xmin, y2min)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            builder.vertex(f11 - halfScale, f12b, f13 + halfScale).uv(xmin, y2max)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
 
-        // draw circle (facing down)
-        builder.vertex(f11 + halfScale, f12b, f13 - halfScale).uv(xmax, y2max)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
-        builder.vertex(f11 + halfScale, f12b, f13 + halfScale).uv(xmax, y2min)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
-        builder.vertex(f11 - halfScale, f12b, f13 + halfScale).uv(xmin, y2min)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
-        builder.vertex(f11 - halfScale, f12b, f13 - halfScale).uv(xmin, y2max)
-                .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            // draw circle (facing down)
+            builder.vertex(f11 + halfScale, f12b, f13 - halfScale).uv(xmax, y2max)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            builder.vertex(f11 + halfScale, f12b, f13 + halfScale).uv(xmax, y2min)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            builder.vertex(f11 - halfScale, f12b, f13 + halfScale).uv(xmin, y2min)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
+            builder.vertex(f11 - halfScale, f12b, f13 - halfScale).uv(xmin, y2max)
+                    .color(this.rCol, this.gCol, this.bCol, this.particleAlphaC).endVertex();
 
-        // draw
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        // CUSTOM particles own their render state. Leaving depth writes disabled
-        // here darkens/corrupts entity models rendered after a pointer marker.
-        RenderSystem.depthMask(true);
+            // draw
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

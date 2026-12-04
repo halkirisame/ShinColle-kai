@@ -25,6 +25,7 @@ import com.lulan.shincolle.ai.domain.movement.MovementTarget;
 import com.lulan.shincolle.ai.path.ShipMoveControl;
 import com.lulan.shincolle.ai.path.ShipNavigation;
 import com.lulan.shincolle.api.equipment.ShipAttackEffect;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModItems;
 import com.lulan.shincolle.item.PointerItem;
@@ -33,7 +34,6 @@ import com.lulan.shincolle.network.S2CEntitySyncPacket;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.reference.Values;
 import com.lulan.shincolle.reference.unitclass.Attrs;
-import com.lulan.shincolle.reference.unitclass.AttrsAdv;
 import com.lulan.shincolle.reference.unitclass.MissileData;
 import com.lulan.shincolle.utility.CalcHelper;
 import com.lulan.shincolle.utility.EntityHelper;
@@ -57,6 +57,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -102,12 +104,11 @@ public abstract class BasicEntityMount extends TamableAnimal
      * mount-specific fields
      */
     protected double shipDepth;
-    protected AttrsAdv shipAttrs;
     protected int attackTime, attackTime2;
     protected int startEmotion, startEmotion2;
-    protected int revengeTime;
     protected float[] seatPos = new float[]{0F, 0F, 0F};
     protected float[] seatPos2 = new float[]{0F, 0F, 0F};
+
     protected BasicEntityMount(EntityType<? extends BasicEntityMount> type, Level level) {
         super(type, level);
         this.noCulling = true;
@@ -140,6 +141,11 @@ public abstract class BasicEntityMount extends TamableAnimal
         return this.host;
     }
 
+    /** Internal movement binding check; a cached reference alone is not a resolved saved host. */
+    public boolean isMovementHost(BasicEntityShip ship) {
+        return this.host == ship && ship.getUUID().equals(this.hostUuid);
+    }
+
     // Also matches saved mounts whose host has not yet been resolved.
     boolean hasHost(BasicEntityShip ship) {
         return this.host == ship || ship.getUUID().equals(this.hostUuid);
@@ -149,6 +155,7 @@ public abstract class BasicEntityMount extends TamableAnimal
         if (this.host == ship) {
             return;
         }
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         this.host = ship;
         if (host != null) {
             setupAttrs();
@@ -188,7 +195,6 @@ public abstract class BasicEntityMount extends TamableAnimal
     public void setupAttrs() {
         if (this.host == null)
             return;
-        this.shipAttrs = AttrsAdv.copyAttrsAdv((AttrsAdv) this.host.getAttrs());
 
         if (this.getAttribute(Attributes.MAX_HEALTH) != null) {
             Objects.requireNonNull(this.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(this.host.getMaxHealth() * 0.5D);
@@ -448,7 +454,9 @@ public abstract class BasicEntityMount extends TamableAnimal
     }
 
     public void setEntityRevengeTime() {
-        this.revengeTime = this.tickCount;
+        if (this.host != null) {
+            this.host.setEntityRevengeTime();
+        }
     }
 
     public int getDamageType() {
@@ -571,6 +579,11 @@ public abstract class BasicEntityMount extends TamableAnimal
             this.setStateEmotion(ID.S.Emotion, 1, false);
             this.sendSyncPacket(0);
             return InteractionResult.SUCCESS;
+        }
+
+        // Every remaining branch acts for the host ship; a mount still resolving its host has none.
+        if (this.host == null) {
+            return InteractionResult.PASS;
         }
 
         if (!player.isShiftKeyDown() && TeamHelper.checkSameOwner(player, this.host)) {
@@ -851,7 +864,7 @@ public abstract class BasicEntityMount extends TamableAnimal
             ShipMovementExecutor.continueDetour(this);
         }
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.tick(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.mountAmbientTick(this));
         }
 
 
@@ -1069,8 +1082,33 @@ public abstract class BasicEntityMount extends TamableAnimal
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         super.readAdditionalSaveData(tag);
         this.hostUuid = tag.hasUUID("HostUUID") ? tag.getUUID("HostUUID") : null;
+    }
+
+    @Override
+    protected void setLevel(Level level) {
+        if (this.level() != level) com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
+        super.setLevel(level);
+    }
+
+    @Override
+    public void die(net.minecraft.world.damagesource.DamageSource source) {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
+        super.die(source);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
+        super.remove(reason);
+    }
+
+    @Override
+    protected void removeAfterChangingDimensions() {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
+        super.removeAfterChangingDimensions();
     }
 
     private void resolveHost() {

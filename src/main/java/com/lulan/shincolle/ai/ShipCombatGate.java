@@ -72,7 +72,7 @@ public final class ShipCombatGate {
                 : host instanceof BasicEntityShipHostile hostile ? hostile.currentTargetLock() : Optional.empty();
         Entity target = null;
         if (lock.isPresent() && lockOwner.level() instanceof ServerLevel level) {
-            target = new MinecraftTargetResolver(level).resolve(lock.get().target()).orElse(null);
+            target = MinecraftTargetResolver.resolveEntity(level, lock.get().target());
         }
         if (target == null) lock = Optional.empty();
         Optional<ActionConstraints> constraints = ship == null ? Optional.empty()

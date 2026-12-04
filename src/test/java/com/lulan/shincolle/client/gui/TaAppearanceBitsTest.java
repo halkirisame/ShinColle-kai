@@ -26,10 +26,10 @@ class TaAppearanceBitsTest {
     }
 
     @Test
-    void taExposesAllThreeBitsWhileShimakazeStillHidesItsFirstBit() throws ReflectiveOperationException {
+    void taAndShimakazeBothHideTheirFirstBit() throws ReflectiveOperationException {
         var method = GuiShipInventory.class.getDeclaredMethod("appearanceBits", BasicEntityShip.class);
         method.setAccessible(true);
-        assertArrayEquals(new int[]{0, 1, 2}, (int[]) method.invoke(null, fixture(Ta.class)));
+        assertArrayEquals(new int[]{1, 2}, (int[]) method.invoke(null, fixture(Ta.class)));
         assertArrayEquals(new int[]{1, 2, 3, 4, 5}, (int[]) method.invoke(null, fixture(Shimakaze.class)));
     }
 

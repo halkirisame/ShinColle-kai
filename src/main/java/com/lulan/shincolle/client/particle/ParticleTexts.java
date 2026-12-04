@@ -63,32 +63,36 @@ public class ParticleTexts extends Particle {
         float pitch = camera.getXRot() * Mth.DEG_TO_RAD;
         float cosPitch = Mth.cos(pitch);
 
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // X and Z offsets use only cosYaw/sinYaw (no pitch component), Y offset uses
-        // cosPitch
-        builder.vertex(px - cosYaw * halfWidth, py - cosPitch * 0.2F, pz - sinYaw * halfWidth)
-                .uv(u1, v1).color(1F, 1F, 1F, 1F).endVertex();
-        builder.vertex(px - cosYaw * halfWidth, py + cosPitch * 0.2F, pz - sinYaw * halfWidth)
-                .uv(u1, v0).color(1F, 1F, 1F, 1F).endVertex();
-        builder.vertex(px + cosYaw * halfWidth, py + cosPitch * 0.2F, pz + sinYaw * halfWidth)
-                .uv(u0, v0).color(1F, 1F, 1F, 1F).endVertex();
-        builder.vertex(px + cosYaw * halfWidth, py - cosPitch * 0.2F, pz + sinYaw * halfWidth)
-                .uv(u0, v1).color(1F, 1F, 1F, 1F).endVertex();
+            // X and Z offsets use only cosYaw/sinYaw (no pitch component), Y offset uses
+            // cosPitch
+            builder.vertex(px - cosYaw * halfWidth, py - cosPitch * 0.2F, pz - sinYaw * halfWidth)
+                    .uv(u1, v1).color(1F, 1F, 1F, 1F).endVertex();
+            builder.vertex(px - cosYaw * halfWidth, py + cosPitch * 0.2F, pz - sinYaw * halfWidth)
+                    .uv(u1, v0).color(1F, 1F, 1F, 1F).endVertex();
+            builder.vertex(px + cosYaw * halfWidth, py + cosPitch * 0.2F, pz + sinYaw * halfWidth)
+                    .uv(u0, v0).color(1F, 1F, 1F, 1F).endVertex();
+            builder.vertex(px + cosYaw * halfWidth, py - cosPitch * 0.2F, pz + sinYaw * halfWidth)
+                    .uv(u0, v1).color(1F, 1F, 1F, 1F).endVertex();
 
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

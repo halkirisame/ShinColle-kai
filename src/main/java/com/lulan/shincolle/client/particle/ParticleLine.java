@@ -91,77 +91,80 @@ public class ParticleLine extends Particle {
                 new Vec3(xyzb[0] + xyzh[1], xyzb[1] - xyzh[0], xyzb[2])
         };
 
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // front plane1
-        builder.vertex(px + plane1[0].x(), py + plane1[0].y(), pz + plane1[0].z()).uv(1F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane1[1].x(), py + plane1[1].y(), pz + plane1[1].z()).uv(1F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane1[2].x(), py + plane1[2].y(), pz + plane1[2].z()).uv(0F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane1[3].x(), py + plane1[3].y(), pz + plane1[3].z()).uv(0F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // back plane1
-        builder.vertex(px + plane1[3].x(), py + plane1[3].y(), pz + plane1[3].z()).uv(0F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane1[2].x(), py + plane1[2].y(), pz + plane1[2].z()).uv(0F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane1[1].x(), py + plane1[1].y(), pz + plane1[1].z()).uv(1F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane1[0].x(), py + plane1[0].y(), pz + plane1[0].z()).uv(1F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // front plane2
-        builder.vertex(px + plane2[0].x(), py + plane2[0].y(), pz + plane2[0].z()).uv(1F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane2[1].x(), py + plane2[1].y(), pz + plane2[1].z()).uv(1F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane2[2].x(), py + plane2[2].y(), pz + plane2[2].z()).uv(0F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane2[3].x(), py + plane2[3].y(), pz + plane2[3].z()).uv(0F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // back plane2
-        builder.vertex(px + plane2[3].x(), py + plane2[3].y(), pz + plane2[3].z()).uv(0F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane2[2].x(), py + plane2[2].y(), pz + plane2[2].z()).uv(0F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane2[1].x(), py + plane2[1].y(), pz + plane2[1].z()).uv(1F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane2[0].x(), py + plane2[0].y(), pz + plane2[0].z()).uv(1F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // front plane3
-        builder.vertex(px + plane3[0].x(), py + plane3[0].y(), pz + plane3[0].z()).uv(1F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane3[1].x(), py + plane3[1].y(), pz + plane3[1].z()).uv(1F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane3[2].x(), py + plane3[2].y(), pz + plane3[2].z()).uv(0F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane3[3].x(), py + plane3[3].y(), pz + plane3[3].z()).uv(0F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // back plane3
-        builder.vertex(px + plane3[3].x(), py + plane3[3].y(), pz + plane3[3].z()).uv(0F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane3[2].x(), py + plane3[2].y(), pz + plane3[2].z()).uv(0F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane3[1].x(), py + plane3[1].y(), pz + plane3[1].z()).uv(1F, 0F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(px + plane3[0].x(), py + plane3[0].y(), pz + plane3[0].z()).uv(1F, 1F)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // front plane1
+            builder.vertex(px + plane1[0].x(), py + plane1[0].y(), pz + plane1[0].z()).uv(1F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane1[1].x(), py + plane1[1].y(), pz + plane1[1].z()).uv(1F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane1[2].x(), py + plane1[2].y(), pz + plane1[2].z()).uv(0F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane1[3].x(), py + plane1[3].y(), pz + plane1[3].z()).uv(0F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // back plane1
+            builder.vertex(px + plane1[3].x(), py + plane1[3].y(), pz + plane1[3].z()).uv(0F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane1[2].x(), py + plane1[2].y(), pz + plane1[2].z()).uv(0F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane1[1].x(), py + plane1[1].y(), pz + plane1[1].z()).uv(1F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane1[0].x(), py + plane1[0].y(), pz + plane1[0].z()).uv(1F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // front plane2
+            builder.vertex(px + plane2[0].x(), py + plane2[0].y(), pz + plane2[0].z()).uv(1F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane2[1].x(), py + plane2[1].y(), pz + plane2[1].z()).uv(1F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane2[2].x(), py + plane2[2].y(), pz + plane2[2].z()).uv(0F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane2[3].x(), py + plane2[3].y(), pz + plane2[3].z()).uv(0F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // back plane2
+            builder.vertex(px + plane2[3].x(), py + plane2[3].y(), pz + plane2[3].z()).uv(0F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane2[2].x(), py + plane2[2].y(), pz + plane2[2].z()).uv(0F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane2[1].x(), py + plane2[1].y(), pz + plane2[1].z()).uv(1F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane2[0].x(), py + plane2[0].y(), pz + plane2[0].z()).uv(1F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // front plane3
+            builder.vertex(px + plane3[0].x(), py + plane3[0].y(), pz + plane3[0].z()).uv(1F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane3[1].x(), py + plane3[1].y(), pz + plane3[1].z()).uv(1F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane3[2].x(), py + plane3[2].y(), pz + plane3[2].z()).uv(0F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane3[3].x(), py + plane3[3].y(), pz + plane3[3].z()).uv(0F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // back plane3
+            builder.vertex(px + plane3[3].x(), py + plane3[3].y(), pz + plane3[3].z()).uv(0F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane3[2].x(), py + plane3[2].y(), pz + plane3[2].z()).uv(0F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane3[1].x(), py + plane3[1].y(), pz + plane3[1].z()).uv(1F, 0F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(px + plane3[0].x(), py + plane3[0].y(), pz + plane3[0].z()).uv(1F, 1F)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
 
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableBlend();
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

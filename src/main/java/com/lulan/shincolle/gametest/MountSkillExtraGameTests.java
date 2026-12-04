@@ -1,7 +1,10 @@
 package com.lulan.shincolle.gametest;
 
 import com.lulan.shincolle.ai.domain.combat.MountSkillDecision.Skill;
+import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.BasicEntityShipCV;
+import com.lulan.shincolle.entity.destroyer.EntityDestroyerRo;
+import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.network.C2SMountSkillPacket;
 import com.lulan.shincolle.network.S2CMountSkillPacket;
 import com.lulan.shincolle.reference.ID;
@@ -13,6 +16,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -71,18 +78,90 @@ public final class MountSkillExtraGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft")
-    public static void mountAcceptedEmptyAmmoStillStartsCooldown(GameTestHelper helper) {
+    public static void mountEmptyAmmoRejectionStartsNoCooldown(GameTestHelper helper) {
         GameTestEntities.whenPositionsTicking(helper, () -> {
             try (var f = new MountSkillGameTests.Fixture(helper, false)) {
                 f.ship.setAmmoLight(0);
-                f.entities.allowOutOfFuel(f.ship).setStateMinor(ID.M.NumGrudge, 0);
-                f.ship.setStateFlag(ID.F.NoFuel, true);
                 f.ship.setStateFlag(ID.F.UseAmmoLight, false);
-                f.ship.setNoAi(true);
+                int grudge = f.ship.getStateMinor(ID.M.NumGrudge);
                 f.cast(Skill.LIGHT);
-                helper.assertTrue(f.ship.getAmmoLight() == 0 && f.ship.getStateTimer(ID.T.MountSkillCD1)
-                        == CombatHelper.getAttackDelay(f.ship.getAttrs().getAttackSpeed(), 1),
-                        "Accepted false-returning body must start CD without consuming unavailable resources");
+                helper.assertTrue(f.ship.getAmmoLight() == 0 && f.ship.getStateMinor(ID.M.NumGrudge) == grudge
+                                && f.ship.getStateTimer(ID.T.MountSkillCD1) == 0,
+                        "An attack that never fired must spend nothing and start no cooldown");
+                helper.succeed();
+            }
+        }, new Vec3(2, 4, 2), new Vec3(5, 4, 2));
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void mountSpentAttackRejectedByHurtStillStartsCooldown(GameTestHelper helper) {
+        GameTestEntities.whenPositionsTicking(helper, () -> {
+            try (var f = new MountSkillGameTests.Fixture(helper, false)) {
+                // A dodged or invulnerable target makes hurt() report failure after the shot has
+                // spent its ammo, so attackEntityWithAmmo() returns false with resources gone.
+                HurtRejectingTarget target = f.entities.allowOutOfFuel(
+                        new HurtRejectingTarget(ModEntities.DESTROYER_RO.get(), helper.getLevel()));
+                target.setPos(f.target.position().add(2D, 0D, 0D));
+                helper.getLevel().addFreshEntity(target);
+                GameTestEntities.assertRegistered(helper, target);
+                f.ship.getAttrs().setAttrsBuffed(ID.Attrs.MISS, 1F);
+                f.ship.getAttrs().setAttrsBuffed(ID.Attrs.ATK_L, 10F);
+                int ammo = f.ship.getAmmoLight();
+                f.cast(new C2SMountSkillPacket(Skill.LIGHT, new C2SMountSkillPacket.EntityTarget(target.getId())));
+                helper.assertTrue(f.ship.getAmmoLight() == ammo - f.ship.getAmmoConsumption(),
+                        "The shot must spend its ammo");
+                helper.assertTrue(target.hurtCalls > 0, "The shot must reach hurt()");
+                int delay = CombatHelper.getAttackDelay(f.ship.getAttrs().getAttackSpeed(), 1);
+                helper.assertTrue(f.ship.getStateTimer(ID.T.MountSkillCD1) == delay,
+                        "A spent attack rejected inside hurt() must start its cooldown");
+                helper.succeed();
+            }
+        }, new Vec3(2, 4, 2), new Vec3(5, 4, 2));
+    }
+
+    /** A target whose damage always rolls off, as a dodge or an immunity window would. */
+    private static final class HurtRejectingTarget extends EntityDestroyerRo {
+        private int hurtCalls;
+
+        private HurtRejectingTarget(EntityType<? extends EntityDestroyerRo> type, Level level) {
+            super(type, level);
+        }
+
+        @Override
+        public boolean hurt(DamageSource source, float amount) {
+            this.hurtCalls++;
+            return false;
+        }
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void mountYamatoChargeStartsCooldownAfterSpendingAmmo(GameTestHelper helper) {
+        GameTestEntities.whenPositionsTicking(helper, () -> {
+            try (var f = new MountSkillGameTests.Fixture(helper, false)) {
+                BasicEntityShip yamato = f.entities.add(ModEntities.BB_YAMATO.get().create(helper.getLevel()));
+                helper.assertTrue(yamato != null, "Fixture: Yamato");
+                f.ship.stopRiding();
+                yamato.setPlayerUID(224001);
+                yamato.setPos(f.ship.position());
+                yamato.setInvulnerable(true);
+                yamato.setStateMinor(ID.M.NumGrudge, 100000);
+                yamato.setStateFlag(ID.F.NoFuel, false);
+                yamato.setStateFlag(ID.F.AtkType_Heavy, true);
+                yamato.setAmmoHeavy(1000);
+                yamato.getAttrs().setAttrsBuffed(ID.Attrs.HIT, 32F);
+                helper.getLevel().addFreshEntity(yamato);
+                helper.assertTrue(yamato.startRiding(f.mount, true), "Yamato must take the mount");
+                f.mount.setHost(yamato);
+                helper.assertTrue(yamato.getVehicle() == f.mount && f.mount.getHostEntity() == yamato,
+                        "Fixture: Yamato is not the mounted host");
+
+                int ammo = yamato.getAmmoHeavy();
+                f.cast(Skill.HEAVY);
+                helper.assertTrue(yamato.getAmmoHeavy() == ammo - yamato.getAmmoConsumption(),
+                        "The charge must spend heavy ammo");
+                helper.assertTrue(yamato.getStateEmotion(ID.S.Phase) == 1, "The first cast must only charge");
+                helper.assertTrue(yamato.getStateTimer(ID.T.MountSkillCD2) > 0,
+                        "The spent charge must start the manual heavy cooldown");
                 helper.succeed();
             }
         }, new Vec3(2, 4, 2), new Vec3(5, 4, 2));
@@ -117,6 +196,52 @@ public final class MountSkillExtraGameTests {
                 f.cast(new C2SMountSkillPacket(Skill.HEAVY, new C2SMountSkillPacket.BlockTarget(pos)));
                 helper.assertTrue(f.ship.getAmmoHeavy() == 1000 - f.ship.getAmmoConsumption()
                         && f.ship.getStateTimer(ID.T.MountSkillCD2) > 0, "Negative Y is a block coordinate, not an entity sentinel");
+                helper.succeed();
+            }
+        }, new Vec3(2, 4, 2), new Vec3(5, 4, 2));
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void mountSkillRejectsAllyOccludedAndFuellessTargets(GameTestHelper helper) {
+        GameTestEntities.whenPositionsTicking(helper, () -> {
+            try (var f = new MountSkillGameTests.Fixture(helper, false)) {
+                BasicEntityShip ally = f.entities.allowOutOfFuel(
+                        ModEntities.BB_KONGOU.get().create(helper.getLevel()));
+                helper.assertTrue(ally != null, "Fixture: allied target");
+                ally.setPlayerUID(224001);
+                ally.setPos(f.target.position());
+                helper.getLevel().addFreshEntity(ally);
+                int ammo = f.ship.getAmmoLight();
+                f.cast(new C2SMountSkillPacket(Skill.LIGHT, new C2SMountSkillPacket.EntityTarget(ally.getId())));
+                helper.assertTrue(f.ship.getAmmoLight() == ammo && f.ship.getStateTimer(ID.T.MountSkillCD1) == 0,
+                        "An allied target was accepted");
+
+                for (int x = 3; x <= 4; x++) {
+                    for (int y = 5; y <= 7; y++) {
+                        for (int z = 1; z <= 3; z++) {
+                            helper.getLevel().setBlockAndUpdate(helper.absolutePos(new BlockPos(x, y, z)),
+                                    Blocks.STONE.defaultBlockState());
+                        }
+                    }
+                }
+                helper.assertTrue(!f.ship.hasLineOfSight(f.target) && !f.player.hasLineOfSight(f.target),
+                        "Fixture: the wall did not occlude the target");
+                f.cast(Skill.LIGHT);
+                helper.assertTrue(f.ship.getAmmoLight() == ammo && f.ship.getStateTimer(ID.T.MountSkillCD1) == 0,
+                        "An occluded target was accepted");
+                for (int x = 3; x <= 4; x++) {
+                    for (int y = 5; y <= 7; y++) {
+                        for (int z = 1; z <= 3; z++) {
+                            helper.getLevel().setBlockAndUpdate(helper.absolutePos(new BlockPos(x, y, z)),
+                                    Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+
+                f.entities.allowOutOfFuel(f.ship).setStateFlag(ID.F.NoFuel, true);
+                f.cast(Skill.LIGHT);
+                helper.assertTrue(f.ship.getAmmoLight() == ammo && f.ship.getStateTimer(ID.T.MountSkillCD1) == 0,
+                        "A fuelless ship was accepted");
                 helper.succeed();
             }
         }, new Vec3(2, 4, 2), new Vec3(5, 4, 2));

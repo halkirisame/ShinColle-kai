@@ -73,71 +73,74 @@ public class ParticleLightning extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTick) {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        try {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        Vec3 camPos = camera.getPosition();
-        float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - camPos.x());
-        float py = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
-        float pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
+            Vec3 camPos = camera.getPosition();
+            float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - camPos.x());
+            float py = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
+            float pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
 
-        // Billboard angles from camera
-        float yaw = camera.getYRot() * Mth.DEG_TO_RAD;
-        float cosYaw = Mth.cos(yaw);
-        float sinYaw = Mth.sin(yaw);
-        float pitch = camera.getXRot() * Mth.DEG_TO_RAD;
-        float cosPitch = Mth.cos(pitch);
+            // Billboard angles from camera
+            float yaw = camera.getYRot() * Mth.DEG_TO_RAD;
+            float cosYaw = Mth.cos(yaw);
+            float sinYaw = Mth.sin(yaw);
+            float pitch = camera.getXRot() * Mth.DEG_TO_RAD;
+            float cosPitch = Mth.cos(pitch);
 
-        // create lightning shape
-        float offx;
-        float offz;
-        float offy = 0F;
+            // create lightning shape
+            float offx;
+            float offz;
+            float offy = 0F;
 
-        for (int i = 0; i < numStem; i++) {
-            offx = (random.nextFloat() - 0.5F) * 0.1F * (i + 1);
-            offz = (random.nextFloat() - 0.5F) * 0.1F * (i + 1);
-            random.nextFloat();
+            for (int i = 0; i < numStem; i++) {
+                offx = (random.nextFloat() - 0.5F) * 0.1F * (i + 1);
+                offz = (random.nextFloat() - 0.5F) * 0.1F * (i + 1);
+                random.nextFloat();
 
-            if (i == 0) {
-                prevShape[i][1] = py + cosPitch * scaleY;
-            } else {
-                prevShape[i][1] = py + cosPitch * scaleY - i * scaleY;
+                if (i == 0) {
+                    prevShape[i][1] = py + cosPitch * scaleY;
+                } else {
+                    prevShape[i][1] = py + cosPitch * scaleY - i * scaleY;
+                }
+                prevShape[i][4] = prevShape[i][1];
+
+                prevShape[i][0] = px + offx + cosYaw * scaleXZ;
+                prevShape[i][2] = pz + offz + sinYaw * scaleXZ;
+                prevShape[i][3] = px + offx - cosYaw * scaleXZ;
+                prevShape[i][5] = pz + offz - sinYaw * scaleXZ;
             }
-            prevShape[i][4] = prevShape[i][1];
 
-            prevShape[i][0] = px + offx + cosYaw * scaleXZ;
-            prevShape[i][2] = pz + offz + sinYaw * scaleXZ;
-            prevShape[i][3] = px + offx - cosYaw * scaleXZ;
-            prevShape[i][5] = pz + offz - sinYaw * scaleXZ;
+            // Convert QUAD_STRIP to individual QUADS
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+
+            // Original strip went from numStem-1 down to 0, producing pairs: (v0L, v0R),
+            // (v1L, v1R), ...
+            // For QUADS: each consecutive pair of strip vertex pairs forms one quad
+            for (int i = numStem - 1; i >= 1; i--) {
+                // Strip vertices: i=(left,right), i-1=(left,right)
+                // Quad: iL, iR, (i-1)R, (i-1)L
+                builder.vertex(prevShape[i][0], prevShape[i][1], prevShape[i][2])
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex(prevShape[i][3], prevShape[i][4], prevShape[i][5])
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex(prevShape[i - 1][3], prevShape[i - 1][4], prevShape[i - 1][5])
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex(prevShape[i - 1][0], prevShape[i - 1][1], prevShape[i - 1][2])
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            }
+
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
         }
-
-        // Convert QUAD_STRIP to individual QUADS
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-        // Original strip went from numStem-1 down to 0, producing pairs: (v0L, v0R),
-        // (v1L, v1R), ...
-        // For QUADS: each consecutive pair of strip vertex pairs forms one quad
-        for (int i = numStem - 1; i >= 1; i--) {
-            // Strip vertices: i=(left,right), i-1=(left,right)
-            // Quad: iL, iR, (i-1)R, (i-1)L
-            builder.vertex(prevShape[i][0], prevShape[i][1], prevShape[i][2])
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex(prevShape[i][3], prevShape[i][4], prevShape[i][5])
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex(prevShape[i - 1][3], prevShape[i - 1][4], prevShape[i - 1][5])
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex(prevShape[i - 1][0], prevShape[i - 1][1], prevShape[i - 1][2])
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        }
-
-        tesselator.end();
-
-        RenderSystem.depthMask(false);
-        RenderSystem.disableBlend();
     }
 
     @Override

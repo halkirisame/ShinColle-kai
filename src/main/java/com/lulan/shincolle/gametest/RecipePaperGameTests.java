@@ -219,10 +219,10 @@ public final class RecipePaperGameTests {
                         chest.setItem(0, new ItemStack(Items.OAK_PLANKS));
                     }).thenIdle(24).thenExecute(() -> {
                         helper.assertTrue(craftTotal(helper, ship, Items.STICK) == 0 && craftTotal(helper, ship, Items.OAK_PLANKS) == 1
-                                        && ship.getCapaShipInventory().getStackInSlot(12).is(Items.OAK_PLANKS)
+                                        && ship.getCapaShipInventory().getStackInSlot(12).isEmpty()
                                         && ship.getStateMinor(ID.M.ExpCurrent) == reward[0],
-                                "Missing second material retains the first in working slot twelve and grants no reward");
-                        craftChest(helper).setItem(0, new ItemStack(Items.OAK_PLANKS));
+                                "Missing second material withdraws nothing and grants no reward");
+                        craftChest(helper).setItem(1, new ItemStack(Items.OAK_PLANKS));
                     }).thenIdle(24).thenExecute(() -> {
                         helper.assertTrue(craftTotal(helper, ship, Items.STICK) == 4 && craftTotal(helper, ship, Items.OAK_PLANKS) == 0
                                         && ship.getStateMinor(ID.M.ExpCurrent) == reward[0] * 2,

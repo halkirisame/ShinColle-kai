@@ -1,11 +1,64 @@
 # 変更履歴 / Changelog
 
+## v1.20.1-1.3.0 (2026-12-04)
+
+### 変更
+
+- Curios の追加装備欄は、Tinkers' Construct など入れられる装備の供給元があるときだけ表示するようにし、空の欄に用途の説明を追加しました。導入ガイドの本にも、2つがそろったときに欄が出ることを追記しました。
+- 味方艦・敵艦の探照灯が、決まった時間帯ではなく周囲の明るさに応じて点くようにしました。暗い場所では周囲に一時光源を置き、水中では水源のまま置いて寿命後に元の水へ戻ります。この光源は照準を遮らず、ブロックを置くと置き換わります。
+- 敵の暁が、夜の海上や洞窟などの暗い場所で探照灯を点けるようになりました。透明な相手の検知は従来どおり変わりません。
+- 敵艦の自動索敵は、透明化したプレイヤーを自分からは狙わなくなりました（攻撃すると反撃されます）。
+- 騎乗中の艦が低HPで退避・滞在している間、騎乗体の地点警備を保留するようにしました。退避中の指示も受理し、退避が終わったら最新の指示へ戻ります。
+
+### 修正
+
+- Oculus（Photon などのシェーダーパック）を使っていると、雪風の顔の肌と目・口が消えていた問題を修正しました。シェーダーパック使用中は顔を通常の描画で表示し、陰影はシェーダーパック側のライティングに従います。シェーダーパックを使わないときの見た目は変わりません。
+- 雪風などデータで定義された艦で、Curios の追加装備欄に装備を入れられなかった問題を修正しました。
+- クレーンの画面で待機モード名が言語設定にかかわらず英語で表示されていた問題を修正しました。日本語・中国語では原典と同じ訳（例「完全ニ積ミ込ム迄」「0.8 秒間待ツ」「50 分間待ツ」）になり、英語も `Wait 0.8 sec` のような表記になります。待ち時間の長さ・モードの並び・操作は変わりません。日本語のモード「指定数以上」「指定数以下」は、画面のボタンに収まるよう原典の訳より短くしています。
+- 艦・敵艦・深海火山コア・`/emotes` のエモートが、送られた高さを使わずに常に身長の位置（立っている艦では原典の約2.2倍高い位置）へ表示されていた問題を修正しました。原典どおり頭のあたりに表示されます。身長が2を少し超える艦でアイコンが拡大表示になっていた点も直り、原典どおり拡大されるのは身長がおよそ4.4を超える大きな艦だけになります。プレイヤーなど艦以外の実体が `/emotes` を実行したときは、原典どおり視界の前寄りに表示されます。
+- 他のプレイヤーが所有する Waypoint を、所有者でも OP でもないプレイヤーがツールで叩くと、ブロックは残るのに道具の耐久だけが減っていた(つるはし等は1、剣は2)問題を修正しました。叩いても掘り進まなくなり、道具の耐久は減りません。所有者・OP・所有者のいない Waypoint・爆発・クリエイティブの挙動は変わりません。
+- 艦のインベントリ画面で、3桁のレベル表示が背景の枠からはみ出していた問題を修正しました。枠を文字の幅に合わせて広げ、右上の士気アイコンも枠線に重ならない位置へ下げました。
+- アイテム版の提督机を手に持たなくなったら、画面を閉じるようにしました。ドラム缶で解放していない艦インベントリのページを開けてしまう問題も修正しました。
+- `/shipkill` を指定陣営だけの全高削除、`/shipcleardrop` を艦の特殊ドロップだけの削除に戻しました。`/shipattrs` は省略したボーナスを保持します。`/ship list` は未ロード・別次元・沈没した艦も表示します。
+- 別のワールドへ切り替えたときに、前のワールドの艦隊やデータパックの定義が残っていた問題を修正しました。
+- 専用サーバで動かしたときに、クライアント専用のクラスを読み込んで落ちる危険を取り除きました。サーバー側で動く通信処理と共通のエンティティ処理から、クライアント専用の参照を外しています。通信形式は変わりません。
+
+### 更新時の注意
+
+- 更新の前にワールドをバックアップしてください。サーバーとすべてのクライアントを同じ版にそろえてください。
+
+### English
+
+#### Changes
+
+- The Curios extra equipment column now appears only when a mod that supplies equipment for it, such as Tinkers' Construct, is installed, and empty slots explain what belongs there. The guide book now says the column appears when both mods are installed.
+- Friendly and hostile ship searchlights now turn on by ambient brightness instead of a fixed time of day. In dark places they place temporary light blocks, underwater as water sources that turn back into water when they expire. These lights do not block targeting and are replaced when you place a block.
+- Hostile Akatsuki now light their searchlight in dark places such as the night sea or caves. Detection of invisible targets is unchanged.
+- Hostile ships no longer target invisible players on their own; they still retaliate when attacked.
+- Mounted ships now hold position guarding while fleeing or staying beside their owner at low HP. New orders remain accepted and resume from the latest command when the flee ends.
+
+#### Fixes
+
+- Fixed Yukikaze's face skin, eyes and mouth disappearing while an Oculus shader pack (such as Photon) is in use. With a shader pack the face uses normal rendering and follows the shader pack's lighting. Without a shader pack it looks the same as before.
+- Fixed data-defined ships such as Yukikaze not accepting equipment in the Curios extra equipment column.
+- Fixed the crane screen showing wait mode names in English regardless of the selected language. Japanese and Chinese now use the original translations (for example `完全ニ積ミ込ム迄`, `0.8 秒間待ツ`, `50 分間待ツ`), and English reads `Wait 0.8 sec` and similar. Wait times, mode order and controls are unchanged. The Japanese labels for the two stack-count modes were shortened from the original translation to fit the button.
+- Fixed ship, hostile ship, VolCore and `/emotes` emotion icons ignoring the sent height and always appearing at the entity's full height (about 2.2x too high for a standing ship). They now appear around the head as in the original. Ships just over 2 blocks tall no longer show the enlarged icon; as in the original, only ships taller than about 4.4 blocks do. `/emotes` run by a player or another non-ship entity places the icon ahead in the player's view as in the original.
+- Fixed another player's owned Waypoint spending tool durability (1 for pickaxes and other tools, 2 for swords) while the break was refused. A player who is neither the owner nor an operator no longer starts the break, so no durability is lost. Owners, operators, unowned Waypoints, explosions and Creative are unchanged.
+- Fixed three-digit levels overflowing the level frame on the ship inventory screen. The frame now widens to fit the text, and the morale icon at the top right was moved down so it no longer touches the frame.
+- The portable admiral desk screen now closes when you stop holding the item. Fixed ship inventory pages that drums have not unlocked being openable.
+- Restored `/shipkill` to full-height removal for the selected faction only, `/shipcleardrop` to ship-specific drops only, and `/shipattrs` to preserving omitted bonus arguments. `/ship list` now also shows unloaded, cross-dimension and sunk ships.
+- Fixed fleets and datapack definitions from the previous world remaining after switching to another world.
+- Removed client-only class references from server-side packet handling and shared entity code, so a dedicated server never loads them. The wire format is unchanged.
+
+#### Updating
+
+- Back up your worlds before updating, and use the same version on the server and every client.
+
 ## v1.20.1-1.2.0 (2026-11-27)
 
 ### 原典 ShinColle 1.10.2 から復元
 
 - 第六駆逐隊の六駆合体・雷電合体を復元しました。同じ艦隊の艦が近づくと合体し、合体した艦を座らせると全員が座り、燃料が切れると解除します。
-- タ級の軽砲で連装砲ちゃんを召喚するよう戻しました。
 
 ### 艦隊羅針盤
 
@@ -33,7 +86,6 @@
 #### Restored from the original ShinColle 1.10.2
 
 - Restored DesDiv 6 combining (all four ships, or Ikazuchi and Inazuma). Ships in the same fleet combine when close; sitting the combined ship sits them all, and they separate when out of fuel.
-- Ta-class light guns summon Rensouhou-chan again.
 
 #### Fleet Compass
 

@@ -5,6 +5,7 @@ import com.lulan.shincolle.ai.domain.combat.ProjectileTrailDelay;
 import com.lulan.shincolle.ai.domain.combat.ClusterProjectileRules;
 import com.lulan.shincolle.ai.domain.combat.ClusterProjectileRules.LaunchCombatSnapshot;
 import com.lulan.shincolle.ai.domain.combat.ClusterProjectileRules.RawVelocity;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.entity.*;
 import com.lulan.shincolle.equip.ShipOnHitEffects;
@@ -24,6 +25,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -38,7 +42,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkHooks;
 
 import java.util.HashMap;
@@ -64,6 +70,9 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
         IShipFlyable, IShipProjectile, IEntityAdditionalSpawnData {
     private static final ResourceKey<DamageType> SHIP_SPLASH = ResourceKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "ship_splash"));
+    /** Synchronized torpedo water state, so the client stops predicting dry-surface motion once the server enters. */
+    private static final EntityDataAccessor<Boolean> DATA_IN_WATER = SynchedEntityData
+            .defineId(EntityAbyssMissile.class, EntityDataSerializers.BOOLEAN);
 
     public int moveType;
     public int life;
@@ -226,13 +235,7 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
                 double dxz = Math.sqrt(dxRaw * dxRaw + dzRaw * dzRaw);
 
                 if (addHeight <= 0 || dxz <= 4D) {
-                    // fallback to direct
-                    this.moveType = 0;
-                    this.velX = dx * this.vel0;
-                    this.velY = dy * this.vel0;
-                    this.velZ = dz * this.vel0;
-                    this.accY1 = 0;
-                    this.accY2 = 0;
+                    fallbackToDirect(dx, dy, dz);
                 } else {
                     double dxNorm = dxRaw / dxz;
                     double dzNorm = dzRaw / dxz;
@@ -261,14 +264,14 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
                         this.accY2 = -2D * (aHeight + dyAbs) / (t1 * t1);
                     }
 
-                    // if acceleration too high, fallback to direct
-                    if (Math.abs(this.accY1) > 0.15D || Math.abs(this.accY2) > 0.15D) {
-                        this.moveType = 0;
-                        this.velX = dx * this.vel0;
-                        this.velY = dy * this.vel0;
-                        this.velZ = dz * this.vel0;
-                        this.accY1 = 0;
-                        this.accY2 = 0;
+                    // A zero, infinite or NaN phase or acceleration must never reach setPos.
+                    if (this.t0 < 1D || this.t1 < 1D
+                            || !Double.isFinite(this.t0) || !Double.isFinite(this.t1)
+                            || !Double.isFinite(this.velX) || !Double.isFinite(this.velY)
+                            || !Double.isFinite(this.velZ)
+                            || !Double.isFinite(this.accY1) || !Double.isFinite(this.accY2)
+                            || Math.abs(this.accY1) > 0.15D || Math.abs(this.accY2) > 0.15D) {
+                        fallbackToDirect(dx, dy, dz);
                     }
                 }
             }
@@ -294,8 +297,21 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
         }
     }
 
+    /** Straight, gravity-free trajectory used whenever the parabola cannot produce finite phases. */
+    private void fallbackToDirect(double dx, double dy, double dz) {
+        this.moveType = 0;
+        this.t0 = 0D;
+        this.t1 = 0D;
+        this.velX = dx * this.vel0;
+        this.velY = dy * this.vel0;
+        this.velZ = dz * this.vel0;
+        this.accY1 = 0;
+        this.accY2 = 0;
+    }
+
     @Override
     protected void defineSynchedData() {
+        this.entityData.define(DATA_IN_WATER, false);
     }
 
     @Override
@@ -416,17 +432,24 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
 
         // ===== CLIENT SIDE: facing =====
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.tick(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.missileAmbientTick(this));
             float f1 = Mth.sqrt((float) (this.velX * this.velX + this.velZ * this.velZ));
-            this.setXRot((float) (Math.atan2(this.velY, f1)));
-            this.setYRot((float) (Math.atan2(this.velX, this.velZ)));
+            this.setXRot((float) (Math.atan2(this.velY, f1) * Mth.RAD_TO_DEG));
 
+            // Entity yaw/pitch are degrees; the model converts them back to radians.
+            float yawRad = (float) Math.atan2(this.velX, this.velZ);
             if (this.velX > 0) {
-                this.setYRot(this.getYRot() - (float) Math.PI);
+                yawRad -= (float) Math.PI;
             } else {
-                this.setYRot(this.getYRot() + (float) Math.PI);
+                yawRad += (float) Math.PI;
             }
+            this.setYRot(yawRad * Mth.RAD_TO_DEG);
         }
+    }
+
+    /** Water state for a torpedo: the server owns the transition, the client reads the synced value. */
+    private boolean isTorpedoInWater() {
+        return this.level().isClientSide() ? this.entityData.get(DATA_IN_WATER) : this.torpedoEnteredLiquid;
     }
 
     /**
@@ -449,18 +472,20 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
                 }
                 break;
             case 2: // torpedo
-                if (!this.level().isClientSide() && this.torpedoEnteredLiquid) {
-                    if (this.torpedoStartDelay >= 0) {
-                        if (--this.torpedoStartDelay < 0) {
-                            Vec3 velocity = this.launchAim.subtract(this.position()).normalize().scale(this.vel0 * 0.25D);
-                            this.velX = velocity.x;
-                            this.velY = Math.min(0.003D, velocity.y);
-                            this.velZ = velocity.z;
+                if (this.isTorpedoInWater()) {
+                    if (!this.level().isClientSide()) {
+                        if (this.torpedoStartDelay >= 0) {
+                            if (--this.torpedoStartDelay < 0) {
+                                Vec3 velocity = this.launchAim.subtract(this.position()).normalize().scale(this.vel0 * 0.25D);
+                                this.velX = velocity.x;
+                                this.velY = Math.min(0.003D, velocity.y);
+                                this.velZ = velocity.z;
+                            }
+                        } else if (this.velX * this.velX + this.velY * this.velY + this.velZ * this.velZ < 2D) {
+                            this.velX *= this.accY2;
+                            this.velY *= this.accY2;
+                            this.velZ *= this.accY2;
                         }
-                    } else if (this.velX * this.velX + this.velY * this.velY + this.velZ * this.velZ < 2D) {
-                        this.velX *= this.accY2;
-                        this.velY *= this.accY2;
-                        this.velZ *= this.accY2;
                     }
                 } else {
                     this.velX *= 0.85D;
@@ -469,6 +494,7 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
                     if (!this.level().isClientSide() && com.lulan.shincolle.utility.BlockHelper.checkBlockIsLiquid(
                             this.level().getBlockState(this.blockPosition()))) {
                         this.torpedoEnteredLiquid = true;
+                        this.entityData.set(DATA_IN_WATER, true);
                         this.torpedoStartDelay = 3;
                     }
                 }

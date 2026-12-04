@@ -33,8 +33,13 @@ public final class GenericShipState {
     }
 
     public ShipDefinition definition() {
+        return definitionIn(ShipDefinitionRegistry.server().snapshot());
+    }
+
+    /** Lookup within one captured generation, so a reload cannot split it from the generation read. */
+    private ShipDefinition definitionIn(ShipDefinitionSnapshot snapshot) {
         try {
-            return ShipDefinitionRegistry.server().get(ShipDefinitionId.parse(shipId));
+            return snapshot.get(ShipDefinitionId.parse(shipId));
         } catch (IllegalArgumentException exception) {
             return null;
         }
@@ -59,11 +64,13 @@ public final class GenericShipState {
 
     /** Refresh before any entity tick, so missing data cannot run an old combat/movement tick. */
     public boolean refresh(Supplier<CompoundTag> save, Consumer<CompoundTag> restore, Runnable apply) {
-        long current = ShipDefinitionRegistry.server().generation();
+        // One snapshot read: a reload between two reads used to pair a new generation with an old definition.
+        ShipDefinitionSnapshot snapshot = ShipDefinitionRegistry.server().snapshot();
+        long current = snapshot.generation();
         if (generation == current) {
             return false;
         }
-        ShipDefinition definition = definition();
+        ShipDefinition definition = definitionIn(snapshot);
         if (definition == null) {
             if (preserved == null) {
                 preserved = save.get().copy();

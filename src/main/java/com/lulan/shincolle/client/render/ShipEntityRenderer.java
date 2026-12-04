@@ -3,6 +3,7 @@ package com.lulan.shincolle.client.render;
 import com.lulan.shincolle.client.model.ModelMidwayHime;
 import com.lulan.shincolle.entity.BasicEntityMount;
 import com.lulan.shincolle.entity.BasicEntityShip;
+import com.lulan.shincolle.utility.LogHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -90,8 +91,12 @@ public class ShipEntityRenderer<T extends BasicEntityShip> extends MobRenderer<T
                 mount.yBodyRot = entity.yBodyRot;
                 mount.yBodyRotO = entity.yBodyRotO;
             }
-            ModelPoseProbe.trace(entity, poseStack, bufferSource, model,
-                    b -> super.render(entity, entityYaw, partialTick, poseStack, b, packedLight));
+            if (LogHelper.diagEnabled()) {
+                ModelPoseProbe.trace(entity, poseStack, bufferSource, model,
+                        b -> super.render(entity, entityYaw, partialTick, poseStack, b, packedLight));
+            } else {
+                super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+            }
         } finally {
             if (mount != null) {
                 // The mount and other passengers must keep their own render orientation.
