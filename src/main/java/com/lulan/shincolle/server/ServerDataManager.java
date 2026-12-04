@@ -10,12 +10,14 @@ import com.lulan.shincolle.network.S2CGUISyncPacket;
 import com.lulan.shincolle.team.TeamData;
 import com.lulan.shincolle.utility.LogHelper;
 import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.level.storage.LevelResource;
@@ -29,8 +31,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Server-side data manager for ShinColle.
@@ -79,7 +84,12 @@ public class ServerDataManager {
      * working while a player's admiral capability is unavailable: <player UUID, player UID>
      */
     private static HashMap<UUID, Integer> mapPlayerUUID = null;
-    private static final Map<UUID, CompletableFuture<Optional<CapaTeitoku>>> offlineFleetRosters = new HashMap<>();
+    private static final ConcurrentHashMap<UUID, CompletableFuture<Optional<CapaTeitoku>>> offlineFleetRosters =
+            new ConcurrentHashMap<>();
+    /** Roster reads still in flight; cancelled when the server session that started them ends. */
+    private static final Set<CompletableFuture<?>> ACTIVE_PREFETCHES = ConcurrentHashMap.newKeySet();
+    /** Incremented per server session; a read that finishes after its session ended must not be published. */
+    private static final AtomicLong SESSION_GENERATION = new AtomicLong();
     /**
      * Ship UID cache (saved): <ship UID, CacheDataShip>
      */
@@ -107,6 +117,7 @@ public class ServerDataManager {
      */
     public static void init(ServerLevel overworld) {
         LogHelper.info("init server data manager");
+        SESSION_GENERATION.incrementAndGet();
 
         // Init default maps
         customTargetClass = new HashMap<>();
@@ -114,6 +125,7 @@ public class ServerDataManager {
         mapPlayerID = new HashMap<>();
         mapPlayerUUID = new HashMap<>();
         offlineFleetRosters.clear();
+        ACTIVE_PREFETCHES.clear();
         mapShipID = new HashMap<>();
         mapTeamID = new HashMap<>();
         nextPlayerID = -1;
@@ -138,10 +150,16 @@ public class ServerDataManager {
     }
 
     /**
-     * Reset on server stop
+     * Reset on server stop. Roster reads started by the ending session are cancelled, and their
+     * generation is rotated first so one that is already running cannot publish anything afterwards.
      */
     public static void reset() {
         save();
+        SESSION_GENERATION.incrementAndGet();
+        for (CompletableFuture<?> prefetch : ACTIVE_PREFETCHES) {
+            prefetch.cancel(true);
+        }
+        ACTIVE_PREFETCHES.clear();
         customTargetClass = null;
         unattackableTargetClass = null;
         mapTeamID = null;
@@ -161,15 +179,64 @@ public class ServerDataManager {
      */
     public static void save() {
         if (worldData != null) {
-            worldData.nextPlayerID = nextPlayerID;
-            worldData.nextShipID = nextShipID;
-            worldData.teamMap = mapTeamID != null ? mapTeamID : new HashMap<>();
-            worldData.shipMap = mapShipID != null ? mapShipID : new HashMap<>();
-            worldData.customTargetClass = customTargetClass != null ? customTargetClass : new HashMap<>();
-            worldData.unattackableTargetClass = unattackableTargetClass != null ? unattackableTargetClass
-                    : new HashMap<>();
+            prepareForWorldDataSave(worldData);
             worldData.setDirty();
             LogHelper.debug("server data marked dirty for save");
+        }
+    }
+
+    /**
+     * Sync live server state into the given world data right before it is written to disk.
+     * Running here aligns autosaves, manual saves and shutdown saves with the entity storage
+     * write that follows immediately in the same level save.
+     */
+    static void prepareForWorldDataSave(ShinWorldData target) {
+        if (!initialized || worldData == null || target != worldData) {
+            return;
+        }
+        syncLoadedShipPositions();
+        target.nextPlayerID = nextPlayerID;
+        target.nextShipID = nextShipID;
+        target.teamMap = mapTeamID != null ? mapTeamID : new HashMap<>();
+        target.shipMap = mapShipID != null ? mapShipID : new HashMap<>();
+        target.customTargetClass = customTargetClass != null ? customTargetClass : new HashMap<>();
+        target.unattackableTargetClass = unattackableTargetClass != null ? unattackableTargetClass
+                : new HashMap<>();
+    }
+
+    /**
+     * Re-record the position of every visible loaded ship whose saved record disagrees with
+     * where the ship really is. The record is otherwise refreshed by the ship's own tick, so
+     * this closes the gap when the server saves without an unload boundary.
+     */
+    private static void syncLoadedShipPositions() {
+        MinecraftServer server = getServer();
+        if (server == null || mapShipID == null) {
+            return;
+        }
+        List<BasicEntityShip> loaded = new ArrayList<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getEntities().getAll()) {
+                if (entity instanceof BasicEntityShip ship && !ship.isRemoved() && ship.getShipUID() > 0) {
+                    loaded.add(ship);
+                }
+            }
+        }
+        for (BasicEntityShip ship : loaded) {
+            if (ship.isRemoved()) {
+                continue;
+            }
+            CacheDataShip record = mapShipID.get(ship.getShipUID());
+            if (record == null) {
+                continue;
+            }
+            ChunkPos recorded = new ChunkPos(new BlockPos(record.posX, record.posY, record.posZ));
+            ChunkPos current = ship.chunkPosition();
+            if (!record.dimension.equals(ship.level().dimension())
+                    || record.entityID != ship.getId()
+                    || recorded.x != current.x || recorded.z != current.z) {
+                updateShipID(ship, true);
+            }
         }
     }
 
@@ -517,19 +584,42 @@ public class ServerDataManager {
     public static void prefetchFleetRoster(UUID owner) {
         MinecraftServer server = getServer();
         if (server == null || owner == null || server.getPlayerList().getPlayer(owner) != null) return;
-        offlineFleetRosters.computeIfAbsent(owner, uuid -> {
-            Path file = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(uuid + ".dat");
-            return CompletableFuture.supplyAsync(() -> readOfflineFleet(file, uuid), Util.ioPool())
-                    .thenApplyAsync(saved -> saved.map(tag -> {
+        if (offlineFleetRosters.containsKey(owner)) return;
+        long generation = SESSION_GENERATION.get();
+        Path file = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(owner + ".dat");
+        CompletableFuture<Optional<CapaTeitoku>> prefetch = CompletableFuture
+                .supplyAsync(() -> readOfflineFleet(file, owner), Util.ioPool())
+                .thenApplyAsync(saved -> {
+                    if (!isSessionCurrent(generation)) {
+                        // The world that asked for this roster is gone; publishing it would leak across worlds.
+                        return Optional.<CapaTeitoku>empty();
+                    }
+                    return saved.map(tag -> {
                         CapaTeitoku roster = new CapaTeitoku();
                         roster.deserializeNBT(tag);
                         return roster;
-                    }), server)
-                    .exceptionally(error -> {
-                        LogHelper.warn("Could not prepare saved fleet for " + uuid + ": " + error.getMessage());
-                        return Optional.empty();
                     });
-        });
+                }, server)
+                .exceptionally(error -> {
+                    LogHelper.warn("Could not prepare saved fleet for " + owner + ": " + error.getMessage());
+                    return Optional.empty();
+                });
+        ACTIVE_PREFETCHES.add(prefetch);
+        prefetch.whenComplete((roster, error) -> ACTIVE_PREFETCHES.remove(prefetch));
+        if (offlineFleetRosters.putIfAbsent(owner, prefetch) != null) {
+            // Another thread published a read for this owner first; keep one read per offline player.
+            prefetch.cancel(true);
+        }
+    }
+
+    /** Whether the server session that started a roster read still owns the published data. */
+    static boolean isSessionCurrent(long generation) {
+        return generation == SESSION_GENERATION.get();
+    }
+
+    /** The current server session generation, exposed so the lifecycle test can age a read. */
+    static long sessionGeneration() {
+        return SESSION_GENERATION.get();
     }
 
     /** Experience awards consult live or completed data without waiting for file reads. */
@@ -539,10 +629,17 @@ public class ServerDataManager {
             return null;
         }
         ServerPlayer player = server.getPlayerList().getPlayer(owner);
-        var saved = offlineFleetRosters.get(owner);
         CapaTeitoku roster = player != null ? getTeitokuCapability(player)
-                : saved != null ? saved.getNow(Optional.empty()).orElse(null) : null;
+                : completedRoster(offlineFleetRosters.get(owner));
         return roster != null && roster.getPlayerUID() == uid ? roster : null;
+    }
+
+    /** A still-running or cancelled read has no roster; {@code getNow} would throw on the cancelled one. */
+    private static CapaTeitoku completedRoster(CompletableFuture<Optional<CapaTeitoku>> saved) {
+        if (saved == null || !saved.isDone() || saved.isCompletedExceptionally()) {
+            return null;
+        }
+        return saved.getNow(Optional.empty()).orElse(null);
     }
 
     private static Optional<CompoundTag> readOfflineFleet(Path file, UUID owner) {
@@ -589,9 +686,17 @@ public class ServerDataManager {
     }
 
     /**
-     * Update or assign ship UID
+     * Update or assign ship UID.
      */
     public static void updateShipID(BasicEntityShip ship) {
+        updateShipID(ship, false);
+    }
+
+    /**
+     * Update or assign ship UID, recording whether the position was taken at a boundary that
+     * proves it matches the entity's real saved position (a chunk unload or a server save).
+     */
+    public static void updateShipID(BasicEntityShip ship, boolean posVerified) {
         LogHelper.debug("update ship: " + ship);
 
         int uid = ship.getShipUID();
@@ -615,6 +720,7 @@ public class ServerDataManager {
                 sdata.setSunkLocation(previous.sunkDimension, previous.sunkX, previous.sunkY, previous.sunkZ);
             }
             sdata.gone = ship.isRemoved() && ship.getRemovalReason().shouldDestroy() && !sdata.sunk;
+            sdata.posVerified = posVerified;
 
             setShipWorldData(uid, sdata);
 
@@ -640,6 +746,7 @@ public class ServerDataManager {
                     createShipNBTBackup(ship));
 
             sdata.gone = ship.isRemoved() && ship.getRemovalReason().shouldDestroy() && !sdata.sunk;
+            sdata.posVerified = posVerified;
             setShipWorldData(uid, sdata);
             setNextShipID(uid + 1);
         }
@@ -749,7 +856,7 @@ public class ServerDataManager {
      * Toggle (add/remove) a target class for a player. Returns true if added.
      */
     public static boolean setPlayerTargetClass(int pid, String str) {
-        if (!isValidTargetClassName(str) || pid <= 0)
+        if (!isValidTargetClassName(str) || pid <= 0 || customTargetClass == null)
             return false;
 
         HashMap<Integer, String> tarList = getPlayerTargetClass(pid);

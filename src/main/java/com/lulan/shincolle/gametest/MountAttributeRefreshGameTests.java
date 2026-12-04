@@ -5,7 +5,6 @@ import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.reference.Reference;
-import com.lulan.shincolle.reference.unitclass.AttrsAdv;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -13,7 +12,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-import java.lang.reflect.Field;
 import java.util.Objects;
 
 /** Checks attribute changes after the host has already mounted, without ticking the host fixture. */
@@ -30,10 +28,10 @@ public final class MountAttributeRefreshGameTests {
                 fixture.mount.tickCount = 64 + phase;
                 fixture.change(0.3F, 120F, 17F);
                 fixture.advance(32);
-                fixture.assertCopied(0.3F, 120F, 17F);
+                fixture.assertTracks(0.3F, 120F, 17F);
                 fixture.change(0.08F, 40F, 4F);
                 fixture.advance(32);
-                fixture.assertCopied(0.08F, 40F, 4F);
+                fixture.assertTracks(0.08F, 40F, 4F);
             }
             // Changing the cap does not write current HP, even when HP is above the new cap.
             fixture.mount.setHealth(15F);
@@ -82,7 +80,7 @@ public final class MountAttributeRefreshGameTests {
             this.mount.setHealth(3F);
             GameTestEntities.assertRegistered(helper, this.ship);
             GameTestEntities.assertRegistered(helper, this.mount);
-            this.assertCopied(0.1F, 80F, 2F);
+            this.assertTracks(0.1F, 80F, 2F);
         }
 
         void change(float speed, float health, float defense) {
@@ -109,20 +107,15 @@ public final class MountAttributeRefreshGameTests {
             }
         }
 
-        void assertCopied(float speed, float hostHealth, float defense) {
+        void assertTracks(float speed, float hostHealth, float defense) {
             double actual = this.mount.getAttributeValue(Attributes.MOVEMENT_SPEED);
             helper.assertTrue(Math.abs(actual - speed) < 0.00001D,
                     "mount MOV must follow host within 32 ticks: expected=" + speed + " actual=" + actual);
             helper.assertTrue(this.mount.getMaxHealth() == hostHealth * 0.5F, "mount maximum HP must follow host");
-            try {
-                Field field = BasicEntityMount.class.getDeclaredField("shipAttrs");
-                field.setAccessible(true);
-                AttrsAdv copy = (AttrsAdv) field.get(this.mount);
-                helper.assertTrue(copy != this.ship.getAttrs() && copy.getAttrsBuffed(ID.Attrs.DEF) == defense,
-                        "mount must retain an updated independent attribute copy");
-            } catch (ReflectiveOperationException error) {
-                helper.assertTrue(false, "cannot inspect mount attribute snapshot: " + error);
-            }
+            helper.assertTrue(this.mount.getAttrs() == this.ship.getAttrs(),
+                    "mount must read the host's attributes directly");
+            helper.assertTrue(this.mount.getAttrs().getAttrsBuffed(ID.Attrs.DEF) == defense,
+                    "mount must see the host's current defense");
         }
     }
 }

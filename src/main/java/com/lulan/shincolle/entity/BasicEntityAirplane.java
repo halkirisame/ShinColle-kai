@@ -5,13 +5,13 @@ import com.lulan.shincolle.ai.ShipTargetAuthorityGoal;
 import com.lulan.shincolle.ai.ShipOwnerAssistGate;
 import com.lulan.shincolle.ai.domain.AircraftPriorityTarget;
 import com.lulan.shincolle.ai.domain.TargetEligibilityEvaluator;
-import com.lulan.shincolle.ai.domain.TargetObservationProfiler;
 import com.lulan.shincolle.ai.domain.TargetPredicateKind;
 import com.lulan.shincolle.ai.domain.TargetPredicatePolicy;
 import com.lulan.shincolle.ai.observation.MinecraftTargetClassificationAdapter;
 import com.lulan.shincolle.ai.observation.MinecraftTargetResolver;
 import com.lulan.shincolle.ai.path.ShipMoveControl;
 import com.lulan.shincolle.api.equipment.ShipAttackEffect;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.equip.ShipOnHitEffects;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModSounds;
@@ -34,6 +34,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import java.util.Comparator;
 import java.util.HashMap;
@@ -249,11 +251,23 @@ public abstract class BasicEntityAirplane extends BasicEntitySummon
                     }
                 }
 
+                // hostile aircraft drop an invisible lock on the same 64-tick cadence as hostile ships
+                if (this.host instanceof BasicEntityShipHostile hostile && (this.tickCount & 63) == 0) {
+                    Entity currentTarget = this.getEntityTarget();
+                    if (currentTarget != null && currentTarget.isInvisible()
+                            && hostile.getStateMinor(ID.M.LevelFlare) < 1
+                            && hostile.getStateMinor(ID.M.LevelSearchlight) < 1) {
+                        this.setEntityTarget(null);
+                    }
+                }
+
                 if (this.tickCount % 16 == 0 && this.canFindTarget() && !this.backHome) {
                     this.priorityTarget = ShipOwnerAssistGate.aircraft(this);
-                    if (this.level() instanceof ServerLevel level) {
-                        this.priorityTarget.flatMap(priority -> new MinecraftTargetResolver(level).resolve(priority.target()))
-                                .ifPresent(this::setEntityTarget);
+                    if (this.level() instanceof ServerLevel level && this.priorityTarget.isPresent()) {
+                        Entity resolved = MinecraftTargetResolver.resolveEntity(level, this.priorityTarget.get().target());
+                        if (resolved != null) {
+                            this.setEntityTarget(resolved);
+                        }
                     }
                     boolean findNewTarget = false;
 
@@ -311,7 +325,7 @@ public abstract class BasicEntityAirplane extends BasicEntitySummon
 
         super.tick();
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.tick(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.airplaneAmbientTick(this));
         }
     }
 
@@ -329,8 +343,7 @@ public abstract class BasicEntityAirplane extends BasicEntitySummon
                     ? TargetPredicateKind.HOSTILE_AUTOMATIC : TargetPredicateKind.FRIENDLY_AUTOMATIC;
             TargetPredicatePolicy policy = ShipTargetAuthorityGoal.targetPolicy(this.host);
             selector = candidate -> candidate != this && TargetEligibilityEvaluator.test(kind,
-                    MinecraftTargetClassificationAdapter.classify(source, candidate, kind, policy,
-                            this.tickCount, TargetObservationProfiler.NOOP).classification().value(), policy);
+                    MinecraftTargetClassificationAdapter.classifyDirect(source, candidate, kind, policy), policy);
         } else {
             selector = this.host instanceof BasicEntityShipHostile
                     ? new TargetHelper.SelectorForHostile(this)
@@ -381,7 +394,7 @@ public abstract class BasicEntityAirplane extends BasicEntitySummon
     protected void tickDeath() {
         ++this.deathTime;
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ProjectileParticleVisuals.airplaneDeath(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.airplaneDeath(this));
         } else {
             this.setDeltaMovement(this.getDeltaMovement().add(0D, -0.08D, 0D));
             if (this.deathTime == 90) {

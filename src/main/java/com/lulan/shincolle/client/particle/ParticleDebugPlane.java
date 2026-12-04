@@ -149,96 +149,99 @@ public class ParticleDebugPlane extends Particle {
         float y = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
         float z = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        // draw top plane, front and back
-        builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z - hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-        builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z - hostWidth)
-                .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-
-        // draw side planes if top != bottom
-        if (yTop != yBottom) {
-            // draw bottom plane, front and back
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
-            // draw side1
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // draw top plane, front and back
             builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
             builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            // draw side2
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+            builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
             builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+            builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+            builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+            builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
             builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            // draw side3
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            // draw side4
-            builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-            builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
-                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                    .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+
+            // draw side planes if top != bottom
+            if (yTop != yBottom) {
+                // draw bottom plane, front and back
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.red2, this.green2, this.blue2, this.alpha2).endVertex();
+                // draw side1
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                // draw side2
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                // draw side3
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z - hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                // draw side4
+                builder.vertex((double) x + hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x + hostWidth, (double) y + yTop, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yTop, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+                builder.vertex((double) x - hostWidth, (double) y + yBottom, (double) z + hostWidth)
+                        .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            }
+
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
-
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableBlend();
     }
 
     @Override

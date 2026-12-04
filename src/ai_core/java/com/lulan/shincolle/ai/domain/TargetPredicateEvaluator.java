@@ -82,7 +82,9 @@ public final class TargetPredicateEvaluator {
             ClassifiedTargetObservation target, TargetPredicatePolicy policy) {
         EntityClassification entity = target.entity();
         if (entity.player()) {
-            return !entity.playerInvulnerable() && policy.mobShipsAttackPlayer();
+            return !entity.playerInvulnerable()
+                    && !entity.invisible()
+                    && policy.mobShipsAttackPlayer();
         }
         if (entity.entityInvulnerable() || entity.invisible()) {
             return false;

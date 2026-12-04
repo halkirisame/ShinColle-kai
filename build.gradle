@@ -25,6 +25,14 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 jarJar.enable()
 
+// GameTest, datagen, and model sources never belong in a shipped JAR. The
+// exclusion and validateReleaseJarIsolation read the same rule list.
+def releaseJarIsolation = ReleaseJarIsolationRules.read(file('gradle/release_jar_isolation.txt'))
+tasks.matching { it.name == 'jar' || it.name == 'jarJar' }.configureEach {
+    includeEmptyDirs = false
+    exclude { element -> releaseJarIsolation.excludesPath(element.path) }
+}
+
 def includeKubeJSRuntime = providers.gradleProperty('shincolleKubeJSRuntime')
         .map { Boolean.parseBoolean(it) }
         .getOrElse(false)
@@ -265,6 +273,56 @@ tasks.named('check').configure {
     dependsOn tasks.named('validateAiCoreInJar')
 }
 
+tasks.register('validateReleaseJarIsolation') {
+    description = 'Rejects GameTest, datagen, and model-source entries in the distributable JARs and any remaining reference to them.'
+    dependsOn tasks.named('jar'), tasks.named('reobfJar'), tasks.named('jarJar'), tasks.named('reobfJarJar')
+    def rulesFile = file('gradle/release_jar_isolation.txt')
+    def rules = releaseJarIsolation
+    def releaseJars = [tasks.named('jar', Jar).flatMap { it.archiveFile },
+                       tasks.named('jarJar', Jar).flatMap { it.archiveFile }]
+    def compiledClasses = fileTree('build/classes/java/main') { include '**/*.class' }
+    def compiledClassNames = provider {
+        def root = file('build/classes/java/main').toPath()
+        compiledClasses.files.collect { file ->
+            root.relativize(file.toPath()).toString().replace('\\', '/').replaceAll(/\.class$/, '')
+        } as Set
+    }
+    inputs.file(rulesFile)
+    inputs.files(compiledClasses)
+    releaseJars.each { inputs.file(it) }
+    doLast {
+        rules.verifyCompiledClasses(compiledClassNames.get(), file('src/main/resources'))
+        releaseJars.each { jarProvider ->
+            def jarFile = jarProvider.get().asFile
+            def problems = []
+            new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                java.util.Collections.list(zip.entries()).each { entry ->
+                    if (rules.excludesPath(entry.name)) {
+                        problems << "removed entry remains: ${entry.name}"
+                    } else if (entry.name.endsWith('.class')) {
+                        def strings = ReleaseJarIsolationRules.constantPoolStrings(zip.getInputStream(entry).bytes)
+                        rules.referenceHits(strings).each { hit ->
+                            problems << "${entry.name} references ${hit}"
+                        }
+                    } else if (ReleaseJarIsolationRules.scannedResource(entry.name)) {
+                        def text = new String(zip.getInputStream(entry).bytes, java.nio.charset.StandardCharsets.UTF_8)
+                        rules.referenceHits([text]).each { hit ->
+                            problems << "${entry.name} names ${hit}"
+                        }
+                    }
+                }
+            }
+            if (!problems.isEmpty()) {
+                throw new GradleException("Release JAR isolation failed for ${jarFile.name}:\n  "
+                        + problems.join('\n  '))
+            }
+            logger.lifecycle("Release JAR isolation: PASS (${jarFile.name})")
+        }
+    }
+}
+
+tasks.named('check').configure { dependsOn tasks.named('validateReleaseJarIsolation') }
+
 tasks.register('prepareKubeJSSmokeResources', Sync) {
     from 'src/kubejsTest'
     from('gameteststructures') {
@@ -405,6 +463,7 @@ dependencies {
     }
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation 'net.jqwik:jqwik:1.9.2'
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     testImplementation 'com.networknt:json-schema-validator:1.5.9'
 
@@ -500,6 +559,15 @@ dependencies {
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+    if (System.getProperty('ai.bench') != null) {
+        systemProperty 'ai.bench', System.getProperty('ai.bench')
+    }
+    if (System.getProperty('model.golden.out') != null) {
+        systemProperty 'model.golden.out', System.getProperty('model.golden.out')
+    }
+    if (System.getProperty('model.golden.check') != null) {
+        systemProperty 'model.golden.check', System.getProperty('model.golden.check')
+    }
     inputs.dir('examples/ship_addon')
     inputs.files('docs/ship_addon_data.md', 'docs/ship_addon_data.en.md',
             'docs/schemas/shincolle_kai-ship_definition.schema.json', 'docs/schemas/shincolle_kai-ship_visual.schema.json')
@@ -690,5 +758,161 @@ class AiCoreBoundaryValidator {
             manager.close()
         }
         return references.findAll { !allowedReference(it) } as List<String>
+    }
+}
+
+class ReleaseJarIsolationRules {
+    private final List<String> classPackages = []
+    private final List<String> classNames = []
+    private final List<String> resourcePackages = []
+    private final List<Map<String, String>> plainNeedles = []
+    private final List<Map<String, java.util.regex.Pattern>> patternNeedles = []
+
+    static ReleaseJarIsolationRules read(File file) {
+        if (!file.isFile()) {
+            throw new GradleException("Release JAR isolation rules are missing: ${file}")
+        }
+        def rules = new ReleaseJarIsolationRules()
+        file.readLines('UTF-8').eachWithIndex { line, index ->
+            def text = line.trim()
+            if (text.isEmpty() || text.startsWith('#')) {
+                return
+            }
+            def parts = text.split(/\s+/, 2)
+            def value = parts.length > 1 ? parts[1].trim() : ''
+            if (value.isEmpty()) {
+                throw new GradleException("Release JAR isolation rule has no value on line ${index + 1}: ${line}")
+            }
+            switch (parts[0]) {
+                case 'class-package':
+                    rules.classPackages << value
+                    break
+                case 'class':
+                    rules.classNames << value
+                    break
+                case 'path-package':
+                    rules.resourcePackages << value
+                    break
+                default:
+                    throw new GradleException("Unknown release JAR isolation rule on line ${index + 1}: ${line}")
+            }
+        }
+        if (rules.classPackages.isEmpty() && rules.classNames.isEmpty() && rules.resourcePackages.isEmpty()) {
+            throw new GradleException("Release JAR isolation rules are empty: ${file}")
+        }
+        rules.buildNeedles()
+        return rules
+    }
+
+    private void buildNeedles() {
+        classPackages.each { String pkg ->
+            plainNeedles << [needle: pkg, label: "removed package ${pkg}"]
+            plainNeedles << [needle: pkg.replace('/', '.'), label: "removed package ${pkg}"]
+        }
+        classNames.each { String name ->
+            def label = "removed class ${name}"
+            patternNeedles << [pattern: java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(name) + '(?![A-Za-z0-9_])'), label: label]
+            def dotted = name.replace('/', '.')
+            patternNeedles << [pattern: java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(dotted) + '(?![A-Za-z0-9_])'), label: label]
+        }
+    }
+
+    boolean excludesPath(String path) {
+        if (path.endsWith('.class')) {
+            def binary = path.substring(0, path.length() - 6)
+            if (classPackages.any { binary.startsWith(it) }) {
+                return true
+            }
+            if (classNames.any { binary == it || binary.startsWith(it + '$') }) {
+                return true
+            }
+        }
+        // Archive tools name a directory entry with or without its trailing slash.
+        def directory = path.endsWith('/') ? path.substring(0, path.length() - 1) : path
+        if (classPackages.any { directory == it.substring(0, it.length() - 1) || directory.startsWith(it) }) {
+            return true
+        }
+        return resourcePackages.any { directory == it.substring(0, it.length() - 1) || directory.startsWith(it) }
+    }
+
+    List<String> referenceHits(Iterable<String> values) {
+        def hits = new LinkedHashSet<String>()
+        values.each { String value ->
+            plainNeedles.each { entry -> if (value.contains(entry.needle)) hits << entry.label }
+            patternNeedles.each { entry -> if (entry.pattern.matcher(value).find()) hits << entry.label }
+        }
+        return new ArrayList<String>(hits)
+    }
+
+    void verifyCompiledClasses(Iterable<String> compiled, File resourcesDir) {
+        def names = compiled as Set
+        def unmatched = []
+        classPackages.each { pkg ->
+            if (!names.any { it.startsWith(pkg) }) {
+                unmatched << "class-package ${pkg}"
+            }
+        }
+        classNames.each { name ->
+            if (!names.any { it == name || it.startsWith(name + '$') }) {
+                unmatched << "class ${name}"
+            }
+        }
+        resourcePackages.each { pkg ->
+            if (!new File(resourcesDir, pkg).isDirectory()) {
+                unmatched << "path-package ${pkg}"
+            }
+        }
+        if (!unmatched.isEmpty()) {
+            throw new GradleException('Release JAR isolation rules match nothing: ' + unmatched.join(', '))
+        }
+    }
+
+    static boolean scannedResource(String path) {
+        if (path.startsWith('META-INF/services/') || path == 'META-INF/MANIFEST.MF') {
+            return true
+        }
+        return path.endsWith('.json') || path.endsWith('.toml') || path.endsWith('.cfg')
+                || path.endsWith('.txt') || path.endsWith('.properties') || path.endsWith('.xml')
+                || path.endsWith('.yaml') || path.endsWith('.yml') || path.endsWith('.mcmeta')
+    }
+
+    static List<String> constantPoolStrings(byte[] bytes) {
+        def input = new DataInputStream(new ByteArrayInputStream(bytes))
+        if ((input.readInt() & 0xFFFFFFFFL) != 0xCAFEBABEL) {
+            throw new GradleException('Release JAR isolation found an invalid class file')
+        }
+        input.readUnsignedShort()
+        input.readUnsignedShort()
+        int count = input.readUnsignedShort()
+        def strings = []
+        int index = 1
+        while (index < count) {
+            int tag = input.readUnsignedByte()
+            switch (tag) {
+                case 1:
+                    strings << input.readUTF()
+                    break
+                case 3: case 4:
+                    input.skipBytes(4)
+                    break
+                case 5: case 6:
+                    input.skipBytes(8)
+                    index++
+                    break
+                case 7: case 8: case 16: case 19: case 20:
+                    input.skipBytes(2)
+                    break
+                case 9: case 10: case 11: case 12: case 17: case 18:
+                    input.skipBytes(4)
+                    break
+                case 15:
+                    input.skipBytes(3)
+                    break
+                default:
+                    throw new GradleException("Unsupported class constant-pool tag ${tag}")
+            }
+            index++
+        }
+        return strings
     }
 }

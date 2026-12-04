@@ -3,6 +3,7 @@ package com.lulan.shincolle.client.model;
 import com.lulan.shincolle.entity.IShipEmotion;
 import com.lulan.shincolle.reference.ID;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -12,11 +13,13 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
-import java.util.NoSuchElementException;
-import java.util.Collections;
+import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
-import java.util.Set;
+import java.util.NoSuchElementException;
 import java.util.function.Function;
 
 /**
@@ -57,7 +60,18 @@ public abstract class ShipModelBaseAdv<T extends Entity> extends EntityModel<T> 
     private float legacyPoseX;
     private float legacyPoseY;
     private float legacyPoseZ;
-    private final Set<ModelPart> legacyOffsetParts = Collections.newSetFromMap(new IdentityHashMap<>());
+    private ModelPart[] legacyOffsetParts = new ModelPart[8];
+    private int legacyOffsetPartCount;
+    private final Matrix4f renderScratchPose = new Matrix4f();
+    private final Matrix3f renderScratchNormal = new Matrix3f();
+    private ModelPart compiledPart0;
+    private CompiledPartTree compiledTree0;
+    private ModelPart compiledPart1;
+    private CompiledPartTree compiledTree1;
+    private ModelPart compiledPart2;
+    private CompiledPartTree compiledTree2;
+    private IdentityHashMap<ModelPart, CompiledPartTree> compiledTreeOverflow;
+    private IdentityHashMap<ModelPart, Boolean> referencedPartsCache;
 
     public ShipModelBaseAdv() {
         super();
@@ -66,6 +80,74 @@ public abstract class ShipModelBaseAdv<T extends Entity> extends EntityModel<T> 
     /** For models whose faces must be culled (the default render type draws both sides). */
     protected ShipModelBaseAdv(Function<ResourceLocation, RenderType> renderType) {
         super(renderType);
+    }
+
+    /**
+     * Helper: add a single textured box child part with offset only.
+     */
+    protected static PartDefinition addBox(PartDefinition parent, String name, int u, int v,
+                                           float ox, float oy, float oz,
+                                           float sx, float sy, float sz,
+                                           float px, float py, float pz) {
+        return parent.addOrReplaceChild(name,
+                CubeListBuilder.create().texOffs(u, v).addBox(ox, oy, oz, sx, sy, sz),
+                PartPose.offset(px, py, pz));
+    }
+
+    /**
+     * Helper: add a single textured box child part with offset and rotation.
+     */
+    protected static PartDefinition addBox(PartDefinition parent, String name, int u, int v,
+                                           float ox, float oy, float oz,
+                                           float sx, float sy, float sz,
+                                           float px, float py, float pz,
+                                           float rx, float ry, float rz) {
+        return parent.addOrReplaceChild(name,
+                CubeListBuilder.create().texOffs(u, v).addBox(ox, oy, oz, sx, sy, sz),
+                PartPose.offsetAndRotation(px, py, pz, rx, ry, rz));
+    }
+
+    /**
+     * Helper: add a mirrored textured box child part with offset only.
+     */
+    protected static PartDefinition addMirroredBox(PartDefinition parent, String name, int u, int v,
+                                                   float ox, float oy, float oz,
+                                                   float sx, float sy, float sz,
+                                                   float px, float py, float pz) {
+        return parent.addOrReplaceChild(name,
+                CubeListBuilder.create().mirror().texOffs(u, v).addBox(ox, oy, oz, sx, sy, sz),
+                PartPose.offset(px, py, pz));
+    }
+
+    /**
+     * Helper: add a mirrored textured box child part with offset and rotation.
+     */
+    protected static PartDefinition addMirroredBox(PartDefinition parent, String name, int u, int v,
+                                                   float ox, float oy, float oz,
+                                                   float sx, float sy, float sz,
+                                                   float px, float py, float pz,
+                                                   float rx, float ry, float rz) {
+        return parent.addOrReplaceChild(name,
+                CubeListBuilder.create().mirror().texOffs(u, v).addBox(ox, oy, oz, sx, sy, sz),
+                PartPose.offsetAndRotation(px, py, pz, rx, ry, rz));
+    }
+
+    /**
+     * Helper: add an empty pivot child part with offset only.
+     */
+    protected static PartDefinition addEmpty(PartDefinition parent, String name,
+                                             float px, float py, float pz) {
+        return parent.addOrReplaceChild(name, CubeListBuilder.create(), PartPose.offset(px, py, pz));
+    }
+
+    /**
+     * Helper: add an empty pivot child part with offset and rotation.
+     */
+    protected static PartDefinition addEmpty(PartDefinition parent, String name,
+                                             float px, float py, float pz,
+                                             float rx, float ry, float rz) {
+        return parent.addOrReplaceChild(name, CubeListBuilder.create(),
+                PartPose.offsetAndRotation(px, py, pz, rx, ry, rz));
     }
 
     /**
@@ -185,23 +267,235 @@ public abstract class ShipModelBaseAdv<T extends Entity> extends EntityModel<T> 
 
     /** Apply the recorded translation; zero for models that do not opt into it. */
     public final void applyLegacyPoseTranslation(PoseStack poseStack) {
-        poseStack.translate(this.legacyPoseX, this.legacyPoseY, this.legacyPoseZ);
+        if (this.legacyPoseX != 0F || this.legacyPoseY != 0F || this.legacyPoseZ != 0F) {
+            poseStack.translate(this.legacyPoseX, this.legacyPoseY, this.legacyPoseZ);
+        }
+    }
+
+    /**
+     * Render a single {@link ModelPart} subtree via its cached {@link CompiledPartTree}
+     * without per-frame pose/vector allocations.
+     */
+    protected final void renderCompiled(ModelPart part, PoseStack poseStack, VertexConsumer buffer,
+                                        int packedLight, int packedOverlay,
+                                        float red, float green, float blue, float alpha) {
+        if (part == null) {
+            return;
+        }
+        getOrCompileTree(part).render(poseStack.last(), buffer,
+                packedLight, packedOverlay, red, green, blue, alpha);
+    }
+
+    /**
+     * Standard ship render path: legacy pose translation + scale + offset + legacy pose translation,
+     * followed by compiled main body and full-bright glow body rendering with zero heap allocations.
+     */
+    protected final void renderShipModel(PoseStack poseStack, VertexConsumer buffer,
+                                         int packedLight, int packedOverlay,
+                                         float red, float green, float blue, float alpha,
+                                         ModelPart body, ModelPart glow) {
+        renderShipModel(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha,
+                body, glow, null);
+    }
+
+    /**
+     * Standard ship render path with a secondary full-bright glow root.
+     */
+    protected final void renderShipModel(PoseStack poseStack, VertexConsumer buffer,
+                                         int packedLight, int packedOverlay,
+                                         float red, float green, float blue, float alpha,
+                                         ModelPart body, ModelPart glow, ModelPart glow2) {
+        PoseStack.Pose entry = poseStack.last();
+        Matrix4f pose = this.renderScratchPose.set(entry.pose());
+        Matrix3f normal = this.renderScratchNormal.set(entry.normal());
+        boolean hasLegacy = this.legacyPoseX != 0F || this.legacyPoseY != 0F || this.legacyPoseZ != 0F;
+        if (hasLegacy) {
+            pose.translate(this.legacyPoseX, this.legacyPoseY, this.legacyPoseZ);
+        }
+        float s = this.scale;
+        if (s != 1F) {
+            pose.scale(s, s, s);
+            if (s < 0F) {
+                normal.scale(-1F);
+            }
+        }
+        if (this.offsetX != 0F || this.offsetY != 0F || this.offsetZ != 0F) {
+            pose.translate(this.offsetX, this.offsetY, this.offsetZ);
+        }
+        if (hasLegacy) {
+            pose.translate(this.legacyPoseX, this.legacyPoseY, this.legacyPoseZ);
+        }
+        if (body != null) {
+            getOrCompileTree(body).render(pose, normal, buffer,
+                    packedLight, packedOverlay, red, green, blue, alpha);
+        }
+        if (glow != null) {
+            getOrCompileTree(glow).render(pose, normal, buffer,
+                    0xF000F0, packedOverlay, red, green, blue, alpha);
+        }
+        if (glow2 != null) {
+            getOrCompileTree(glow2).render(pose, normal, buffer,
+                    0xF000F0, packedOverlay, red, green, blue, alpha);
+        }
+    }
+
+    /**
+     * Scaled render path without legacy pose translation (mounts, summons, airplanes).
+     */
+    protected final void renderScaledModel(PoseStack poseStack, VertexConsumer buffer,
+                                           int packedLight, int packedOverlay,
+                                           float red, float green, float blue, float alpha,
+                                           ModelPart body, ModelPart glow) {
+        renderScaledModel(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha,
+                body, glow, null);
+    }
+
+    /**
+     * Scaled render path without legacy pose translation, with a secondary glow root.
+     */
+    protected final void renderScaledModel(PoseStack poseStack, VertexConsumer buffer,
+                                           int packedLight, int packedOverlay,
+                                           float red, float green, float blue, float alpha,
+                                           ModelPart body, ModelPart glow, ModelPart glow2) {
+        PoseStack.Pose entry = poseStack.last();
+        Matrix4f pose = this.renderScratchPose.set(entry.pose());
+        Matrix3f normal = this.renderScratchNormal.set(entry.normal());
+        float s = this.scale;
+        if (s != 1F) {
+            pose.scale(s, s, s);
+            if (s < 0F) {
+                normal.scale(-1F);
+            }
+        }
+        if (this.offsetX != 0F || this.offsetY != 0F || this.offsetZ != 0F) {
+            pose.translate(this.offsetX, this.offsetY, this.offsetZ);
+        }
+        if (body != null) {
+            getOrCompileTree(body).render(pose, normal, buffer,
+                    packedLight, packedOverlay, red, green, blue, alpha);
+        }
+        if (glow != null) {
+            getOrCompileTree(glow).render(pose, normal, buffer,
+                    0xF000F0, packedOverlay, red, green, blue, alpha);
+        }
+        if (glow2 != null) {
+            getOrCompileTree(glow2).render(pose, normal, buffer,
+                    0xF000F0, packedOverlay, red, green, blue, alpha);
+        }
+    }
+
+    private CompiledPartTree getOrCompileTree(ModelPart part) {
+        if (part == this.compiledPart0) {
+            return this.compiledTree0;
+        }
+        if (part == this.compiledPart1) {
+            return this.compiledTree1;
+        }
+        if (part == this.compiledPart2) {
+            return this.compiledTree2;
+        }
+        IdentityHashMap<ModelPart, Boolean> dynamicParts = getReferencedParts();
+        if (this.compiledPart0 == null) {
+            CompiledPartTree tree = CompiledPartTree.compile(part, dynamicParts);
+            this.compiledPart0 = part;
+            this.compiledTree0 = tree;
+            return tree;
+        }
+        if (this.compiledPart1 == null) {
+            CompiledPartTree tree = CompiledPartTree.compile(part, dynamicParts);
+            this.compiledPart1 = part;
+            this.compiledTree1 = tree;
+            return tree;
+        }
+        if (this.compiledPart2 == null) {
+            CompiledPartTree tree = CompiledPartTree.compile(part, dynamicParts);
+            this.compiledPart2 = part;
+            this.compiledTree2 = tree;
+            return tree;
+        }
+        if (this.compiledTreeOverflow == null) {
+            this.compiledTreeOverflow = new IdentityHashMap<>(4);
+        }
+        CompiledPartTree existing = this.compiledTreeOverflow.get(part);
+        if (existing == null) {
+            existing = CompiledPartTree.compile(part, dynamicParts);
+            this.compiledTreeOverflow.put(part, existing);
+        }
+        return existing;
+    }
+
+    /**
+     * Collect all {@link ModelPart} instances directly held by fields of this model instance so
+     * {@link CompiledPartTree} can fold provably unreferenced static subtrees into their nearest
+     * dynamic ancestor without risking missed runtime animations or visibility toggles.
+     */
+    private IdentityHashMap<ModelPart, Boolean> getReferencedParts() {
+        IdentityHashMap<ModelPart, Boolean> cached = this.referencedPartsCache;
+        if (cached != null) {
+            return cached;
+        }
+        IdentityHashMap<ModelPart, Boolean> refs = new IdentityHashMap<>(48);
+        for (Class<?> cls = this.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+            for (Field field : cls.getDeclaredFields()) {
+                Class<?> type = field.getType();
+                if (type != ModelPart.class && type != ModelPart[].class) {
+                    continue;
+                }
+                if (cls == ShipModelBaseAdv.class && field.getName().startsWith("compiledPart")) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(this);
+                    if (value instanceof ModelPart mp) {
+                        refs.put(mp, Boolean.TRUE);
+                    } else if (value instanceof ModelPart[] arr) {
+                        for (ModelPart mp : arr) {
+                            if (mp != null) {
+                                refs.put(mp, Boolean.TRUE);
+                            }
+                        }
+                    }
+                } catch (RuntimeException | IllegalAccessException ignored) {
+                    // Fail safe: disable static folding if reflection is restricted.
+                    return null;
+                }
+            }
+        }
+        this.referencedPartsCache = refs;
+        return refs;
+    }
+
+    private void trackLegacyOffsetPart(ModelPart part) {
+        ModelPart[] arr = this.legacyOffsetParts;
+        int n = this.legacyOffsetPartCount;
+        for (int i = 0; i < n; i++) {
+            if (arr[i] == part) {
+                return;
+            }
+        }
+        if (n == arr.length) {
+            arr = Arrays.copyOf(arr, n * 2);
+            this.legacyOffsetParts = arr;
+        }
+        arr[n] = part;
+        this.legacyOffsetPartCount = n + 1;
     }
 
     // Old ModelRenderer offsets were parent-space block units, before pivot/rotation.
     // ModelPart's baked pivot is in pixels. Upstream ship poses do not animate pivots.
     protected final void setLegacyPartOffsetX(ModelPart part, float value) {
-        this.legacyOffsetParts.add(part);
+        trackLegacyOffsetPart(part);
         part.x = part.getInitialPose().x + value * 16F;
     }
 
     protected final void setLegacyPartOffsetY(ModelPart part, float value) {
-        this.legacyOffsetParts.add(part);
+        trackLegacyOffsetPart(part);
         part.y = part.getInitialPose().y + value * 16F;
     }
 
     protected final void setLegacyPartOffsetZ(ModelPart part, float value) {
-        this.legacyOffsetParts.add(part);
+        trackLegacyOffsetPart(part);
         part.z = part.getInitialPose().z + value * 16F;
     }
 
@@ -225,7 +519,9 @@ public abstract class ShipModelBaseAdv<T extends Entity> extends EntityModel<T> 
         // Shared model instances must not carry offsets into the next entity/frame.
         resetOffsetsToBase();
         this.legacyPoseX = this.legacyPoseY = this.legacyPoseZ = 0F;
-        for (ModelPart part : this.legacyOffsetParts) {
+        ModelPart[] parts = this.legacyOffsetParts;
+        for (int i = 0, n = this.legacyOffsetPartCount; i < n; i++) {
+            ModelPart part = parts[i];
             PartPose initial = part.getInitialPose();
             part.x = initial.x;
             part.y = initial.y;

@@ -1,12 +1,11 @@
 package com.lulan.shincolle.network;
 
+import com.lulan.shincolle.client.network.ClientPacketHandlers;
 import com.lulan.shincolle.entity.IShipEmotion;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.world.entity.Entity;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -62,31 +61,12 @@ public final class S2CAttackAnimationPacket {
 
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context context = ctxSupplier.get();
-        context.enqueueWork(() -> {
-            if (context.getDirection().getReceptionSide().isClient()) {
-                applyToClient();
-            }
-        });
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleAttackAnimation(this)));
         context.setPacketHandled(true);
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private boolean applyToClient() {
-        if (!valid) {
-            return false;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return false;
-        }
-        Entity entity = minecraft.level.getEntity(entityId);
-        if (!(entity instanceof IShipEmotion emotion)) {
-            return false;
-        }
-        return applyTo(emotion);
-    }
-
-    boolean applyTo(IShipEmotion emotion) {
+    public boolean applyTo(IShipEmotion emotion) {
         if (!valid || emotion == null) {
             return false;
         }

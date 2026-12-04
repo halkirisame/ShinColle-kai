@@ -14,6 +14,7 @@ import com.lulan.shincolle.reference.Enums;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.reference.Values;
 import com.lulan.shincolle.tileentity.TileEntityDesk;
+import com.lulan.shincolle.utility.BuffHelper;
 import com.lulan.shincolle.utility.GuiHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -617,20 +618,15 @@ public class GuiDesk extends AbstractContainerScreen<ContainerDesk> {
             RadarShip rs = shipList.get(i);
             if (rs != null && rs.ship instanceof BasicEntityShip ship) {
                 int morale = ship.getMorale();
-                int ix; // default
-                if (morale >= 85)
-                    ix = 0; // excited
-                else if (morale >= 50)
-                    ix = 11; // happy
-                else if (morale >= 20)
-                    ix = 22; // normal
-                else
-                    ix = 33; // tired
-
-                g.blit(TEX_ICON0, 237, texty - 1, ix, 240, 11, 11);
+                g.blit(TEX_ICON0, 237, texty - 1, moraleIconU(morale), 240, 11, 11);
             }
             texty += 32;
         }
+    }
+
+    /** Sprite column for the five morale levels; matches {@code ID.Morale} order 0..4. */
+    static int moraleIconU(int morale) {
+        return BuffHelper.getMoraleLevel(morale) * 11;
     }
 
     private void drawBookText(GuiGraphics g, int mouseX, int mouseY) {
@@ -1161,6 +1157,13 @@ public class GuiDesk extends AbstractContainerScreen<ContainerDesk> {
     }
 
     // ==================== Click Handlers ====================
+
+    /** Send the final desk state while the desk container is still open; the server drops it afterwards. */
+    @Override
+    public void onClose() {
+        syncTileEntityC2S();
+        super.onClose();
+    }
 
     @Override
     public void removed() {

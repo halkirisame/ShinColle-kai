@@ -631,7 +631,9 @@ public class ShipSpawnEgg extends BasicItem {
         Direction direction = context.getClickedFace();
 
         // check block editability
-        assert player != null;
+        if (player == null) {
+            return InteractionResult.FAIL;
+        }
         if (!level.mayInteract(player, blockPos)) {
             return InteractionResult.FAIL;
         }

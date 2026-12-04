@@ -7,27 +7,38 @@ import com.lulan.shincolle.entity.BasicEntityMount;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.BasicEntityShipHostile;
 import com.lulan.shincolle.entity.BasicEntitySummon;
+import com.lulan.shincolle.entity.IShipEmotion;
 import com.lulan.shincolle.entity.hime.EntityNorthernHime;
 import com.lulan.shincolle.entity.hime.EntitySSNH;
 import com.lulan.shincolle.entity.hime.HimeRiding;
 import com.lulan.shincolle.equip.curios.ShipCuriosIntegration;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.reference.Reference;
 import com.lulan.shincolle.reference.unitclass.Attrs;
 import com.lulan.shincolle.server.ServerDataManager;
 import com.lulan.shincolle.utility.LogHelper;
 import com.lulan.shincolle.utility.PacketHelper;
 import com.lulan.shincolle.utility.TargetHelper;
+import com.lulan.shincolle.utility.TeamHelper;
 import com.lulan.shincolle.utility.TileEntityHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.NetworkEvent;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -41,6 +52,14 @@ import java.util.function.Supplier;
 public class C2SInputPacket {
 
     private static final int MAX_VALUES = 9;
+    /** Request handlers answer only the requester, so they gate on this distance. */
+    private static final double REQUEST_RANGE_SQR = 128.0D * 128.0D;
+    /** Requests one player may make inside one window before the rest are dropped. */
+    private static final int REQUEST_BUDGET = 20;
+    private static final long REQUEST_WINDOW_TICKS = 20L;
+    private static final int MAX_ATTRS_BONUS = Byte.MAX_VALUE;
+    /** In-flight request budgets, keyed by player. Cleared on logout and server stop. */
+    private static final Map<UUID, RequestWindow> REQUEST_WINDOWS = new HashMap<>();
 
     // ========== Packet IDs ==========
 
@@ -197,8 +216,12 @@ public class C2SInputPacket {
         if (values.length < 1)
             return;
         int slot = values[0];
-        if (slot >= 0 && slot < 9) {
+        if (slot >= 0 && slot < 9 && player.getInventory().selected != slot) {
+            // Move the slot the same way a hotbar key press does: leaving an item in
+            // use or the attack cooldown running would let a client bypass both.
             player.getInventory().selected = slot;
+            player.stopUsingItem();
+            player.resetAttackStrengthTicker();
         }
     }
 
@@ -249,12 +272,12 @@ public class C2SInputPacket {
         if (entity instanceof BasicEntityShip ship) {
             if (values.length >= 9) {
                 Attrs shipAttrs = ship.getAttrs();
-                shipAttrs.setAttrsBonus(ID.AttrsBase.HP, values[3]);
-                shipAttrs.setAttrsBonus(ID.AttrsBase.ATK, values[4]);
-                shipAttrs.setAttrsBonus(ID.AttrsBase.DEF, values[5]);
-                shipAttrs.setAttrsBonus(ID.AttrsBase.SPD, values[6]);
-                shipAttrs.setAttrsBonus(ID.AttrsBase.MOV, values[7]);
-                shipAttrs.setAttrsBonus(ID.AttrsBase.HIT, values[8]);
+                shipAttrs.setAttrsBonus(ID.AttrsBase.HP, clampAttrsBonus(values[3]));
+                shipAttrs.setAttrsBonus(ID.AttrsBase.ATK, clampAttrsBonus(values[4]));
+                shipAttrs.setAttrsBonus(ID.AttrsBase.DEF, clampAttrsBonus(values[5]));
+                shipAttrs.setAttrsBonus(ID.AttrsBase.SPD, clampAttrsBonus(values[6]));
+                shipAttrs.setAttrsBonus(ID.AttrsBase.MOV, clampAttrsBonus(values[7]));
+                shipAttrs.setAttrsBonus(ID.AttrsBase.HIT, clampAttrsBonus(values[8]));
                 ship.setShipLevel(values[2], true);
             } else {
                 ship.setShipLevel(values[2], true);
@@ -263,22 +286,30 @@ public class C2SInputPacket {
     }
 
     /**
+     * Bonus attributes are stored as bytes; keep a raw packet value inside the
+     * range the field can hold instead of letting it wrap to a negative bonus.
+     */
+    private static int clampAttrsBonus(int value) {
+        return Mth.clamp(value, 0, MAX_ATTRS_BONUS);
+    }
+
+    /**
      * Request server to sync model/emotion display
      */
     private void handleRequestSyncModel(ServerPlayer player) {
         // values: 0:entity id, 1:(unused world id)
-        if (values.length < 1)
+        if (values.length < 1 || !consumeRequestBudget(player))
             return;
 
-        ServerLevel level = player.serverLevel();
-        Entity entity = level.getEntity(values[0]);
+        Entity entity = player.serverLevel().getEntity(values[0]);
+        if (!isRequestTargetVisible(player, entity))
+            return;
 
-        if (entity instanceof BasicEntityShip ship) {
-            ship.sendSyncPacketEmotion();
-        } else if (entity instanceof BasicEntityShipHostile hostile) {
-            hostile.sendSyncPacket(0);
-        } else if (entity instanceof BasicEntitySummon summon) {
-            summon.sendSyncPacket(0);
+        // syncEmotion casts to IShipEmotion; some summons (e.g. Rensouhou) do not
+        // implement it, so keep the same guard the entity's own sync method uses.
+        if ((entity instanceof BasicEntityShip || entity instanceof BasicEntityShipHostile
+                || entity instanceof BasicEntitySummon) && entity instanceof IShipEmotion) {
+            ModNetworking.sendToPlayer(S2CEntitySyncPacket.syncEmotion(entity), player);
         }
     }
 
@@ -306,15 +337,12 @@ public class C2SInputPacket {
      */
     private void handleRequestUnitName(ServerPlayer player) {
         // values: 0:entity id, 1:(unused world id)
-        if (values.length < 1)
+        if (values.length < 1 || !consumeRequestBudget(player))
             return;
 
-        ServerLevel level = player.serverLevel();
-        Entity entity = level.getEntity(values[0]);
-
-        if (entity instanceof BasicEntityShip ship) {
-            ModNetworking.sendToAllTracking(
-                    S2CEntitySyncPacket.syncUnitName(ship), ship);
+        Entity entity = player.serverLevel().getEntity(values[0]);
+        if (entity instanceof BasicEntityShip ship && isRequestTargetVisible(player, ship)) {
+            ModNetworking.sendToPlayer(S2CEntitySyncPacket.syncUnitName(ship), player);
         }
     }
 
@@ -323,15 +351,67 @@ public class C2SInputPacket {
      */
     private void handleRequestBuffmap(ServerPlayer player) {
         // values: 0:entity id, 1:(unused world id)
-        if (values.length < 1)
+        if (values.length < 1 || !consumeRequestBudget(player))
             return;
 
-        ServerLevel level = player.serverLevel();
-        Entity entity = level.getEntity(values[0]);
+        Entity entity = player.serverLevel().getEntity(values[0]);
+        if (!(entity instanceof BasicEntityShip ship) || !isRequestTargetVisible(player, ship))
+            return;
 
-        if (entity instanceof BasicEntityShip ship) {
-            ModNetworking.sendToAllTracking(
-                    S2CEntitySyncPacket.syncBuffMap(ship), ship);
+        // A buff map describes the ship's internals; only its owner or an ally sees it.
+        if (TeamHelper.checkSameOwner(player, ship) || TeamHelper.checkIsAlly(player, ship)) {
+            ModNetworking.sendToPlayer(S2CEntitySyncPacket.syncBuffMap(ship), player);
+        }
+    }
+
+    /**
+     * Whether the sender may read a request target: same dimension and inside the
+     * reply distance. The request handlers answer only the requester.
+     */
+    private static boolean isRequestTargetVisible(ServerPlayer sender, Entity target) {
+        return target != null && target.level() == sender.level()
+                && target.distanceToSqr(sender) <= REQUEST_RANGE_SQR;
+    }
+
+    /**
+     * Take one request from the player's window. A burst beyond the budget is
+     * dropped silently instead of reaching the handlers.
+     */
+    private static boolean consumeRequestBudget(ServerPlayer player) {
+        long now = player.serverLevel().getGameTime();
+        RequestWindow window = REQUEST_WINDOWS.computeIfAbsent(player.getUUID(), key -> new RequestWindow());
+        if (window.used == 0 || now < window.startTick || now - window.startTick >= REQUEST_WINDOW_TICKS) {
+            window.startTick = now;
+            window.used = 0;
+        }
+        if (window.used >= REQUEST_BUDGET) {
+            return false;
+        }
+        window.used++;
+        return true;
+    }
+
+    private static final class RequestWindow {
+        private long startTick;
+        private int used;
+    }
+
+    /** Keeps the request budget from outliving the player or the server. */
+    @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
+    private static final class RequestBudgetEvents {
+        private RequestBudgetEvents() {
+        }
+
+        @SubscribeEvent
+        public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+            if (event.getEntity() != null) {
+                REQUEST_WINDOWS.remove(event.getEntity().getUUID());
+            }
+        }
+
+        @SubscribeEvent
+        public static void onServerStopped(ServerStoppedEvent event) {
+            REQUEST_WINDOWS.clear();
         }
     }
 

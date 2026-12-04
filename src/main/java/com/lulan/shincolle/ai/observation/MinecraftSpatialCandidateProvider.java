@@ -31,12 +31,12 @@ public final class MinecraftSpatialCandidateProvider implements SpatialCandidate
     public MinecraftSpatialCandidateProvider(ServerLevel level, SpatialCandidateProfiler profiler) {
         this.level = Objects.requireNonNull(level, "level");
         ResourceLocation location = level.dimension().location();
-        this.dimension = new DimensionKey(location.getNamespace(), location.getPath());
+        this.dimension = MinecraftEntityObservationAdapter.dimensionKey(location);
         this.profiler = Objects.requireNonNull(profiler, "profiler");
     }
 
-    @Override
-    public List<RawEntityObservation> query(SpatialQuery query) {
+    /** Returns live candidate entities matching the spatial query without wrapping each into a raw observation. */
+    public List<Entity> queryEntities(SpatialQuery query) {
         Objects.requireNonNull(query, "query");
         if (!this.dimension.equals(query.source().dimension())) {
             throw new IllegalArgumentException("Spatial query source dimension does not match provider level");
@@ -56,9 +56,15 @@ public final class MinecraftSpatialCandidateProvider implements SpatialCandidate
             TickStallProbe.spatialQueryEnd(query.source().uuid(), probeStart, entities.size());
         }
         this.profiler.recordQuery(entities.size());
+        return entities;
+    }
+
+    @Override
+    public List<RawEntityObservation> query(SpatialQuery query) {
+        List<Entity> entities = queryEntities(query);
         List<RawEntityObservation> observations = new ArrayList<>(entities.size());
-        for (Entity entity : entities) {
-            observations.add(MinecraftEntityObservationAdapter.observe(entity));
+        for (int i = 0, n = entities.size(); i < n; i++) {
+            observations.add(MinecraftEntityObservationAdapter.observe(entities.get(i)));
         }
         return List.copyOf(observations);
     }

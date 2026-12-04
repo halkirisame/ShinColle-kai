@@ -2,11 +2,6 @@ package com.lulan.shincolle.ai.domain.movement;
 
 import com.lulan.shincolle.ai.domain.command.MovementOrder;
 
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.Map;
-import java.util.Set;
-
 /**
  * Decides the movement intent once, in the order the original goal priorities gave it:
  * sit, then flee, then the standing order. Each activity keeps the set of inhibitors its
@@ -17,22 +12,46 @@ public final class MovementIntentResolver {
     /** The original flee goal never ran for an owner this far away. */
     static final double FLEE_MAX_DISTANCE_SQ = 3600D;
 
+    private static final int BIT_SITTING = 1 << MovementInhibitReason.SITTING.ordinal();
+    private static final int BIT_RIDING = 1 << MovementInhibitReason.RIDING.ordinal();
+    private static final int BIT_RIDING_SHIP = 1 << MovementInhibitReason.RIDING_SHIP.ordinal();
+    private static final int BIT_LEASHED = 1 << MovementInhibitReason.LEASHED.ordinal();
+    private static final int BIT_CRANE = 1 << MovementInhibitReason.CRANE.ordinal();
+    private static final int BIT_FISHING = 1 << MovementInhibitReason.FISHING.ordinal();
+    private static final int BIT_NO_GRUDGE = 1 << MovementInhibitReason.NO_GRUDGE.ordinal();
+    private static final int BIT_PICK_ITEM_OFF = 1 << MovementInhibitReason.PICK_ITEM_OFF.ordinal();
+    private static final int BIT_FLEEING = 1 << MovementInhibitReason.FLEEING.ordinal();
+    private static final int BIT_ENGAGED = 1 << MovementInhibitReason.ENGAGED.ordinal();
+
     private MovementIntentResolver() { }
 
     public static MovementDecision resolve(MovementFacts facts) {
         MovementIntent intent = intent(facts);
-        Map<MovementActivity, MovementPermission> permissions = new EnumMap<>(MovementActivity.class);
-        permissions.put(MovementActivity.COMMANDED_MOVE, commandedMove(facts));
-        boolean fleeing = intent instanceof MovementIntent.Flee;
-        permissions.put(MovementActivity.WANDER, wander(facts, fleeing));
-        permissions.put(MovementActivity.PICK_ITEM, pickItem(facts, fleeing));
-        permissions.put(MovementActivity.IDLE_LOOK, idleLook(facts));
-        return new MovementDecision(intent, permissions);
+        boolean fleeing = intent == MovementIntent.Flee.INSTANCE || intent instanceof MovementIntent.Flee;
+        int commandedMask = (facts.sittingPose() ? BIT_SITTING : 0)
+                | (facts.riding() ? BIT_RIDING : 0)
+                | (facts.crane() ? BIT_CRANE : 0)
+                | (!facts.hasGrudge() ? BIT_NO_GRUDGE : 0)
+                | (facts.leashed() ? BIT_LEASHED : 0);
+        int sharedIdleMask = (fleeing ? BIT_FLEEING : 0)
+                | (facts.orderedToSit() ? BIT_SITTING : 0)
+                | (facts.riding() ? BIT_RIDING : 0)
+                | (facts.fishing() ? BIT_FISHING : 0)
+                | (facts.crane() ? BIT_CRANE : 0);
+        int pickItemMask = sharedIdleMask | (!facts.pickItemEnabled() ? BIT_PICK_ITEM_OFF : 0);
+        int idleLookMask = (facts.ridingShip() ? BIT_RIDING_SHIP : 0)
+                | (facts.engaged() ? BIT_ENGAGED : 0);
+        return MovementDecision.of(
+                intent,
+                MovementPermission.fromMask(commandedMask),
+                MovementPermission.fromMask(sharedIdleMask),
+                MovementPermission.fromMask(pickItemMask),
+                MovementPermission.fromMask(idleLookMask));
     }
 
-    static MovementIntent intent(MovementFacts facts) {
-        if (facts.orderedToSit()) return new MovementIntent.Sit();
-        if (flees(facts)) return new MovementIntent.Flee();
+    public static MovementIntent intent(MovementFacts facts) {
+        if (facts.orderedToSit()) return MovementIntent.Sit.INSTANCE;
+        if (flees(facts)) return MovementIntent.Flee.INSTANCE;
         MovementOrder order = facts.order();
         if (order instanceof MovementOrder.MoveTo move) {
             return new MovementIntent.MoveTo(move.dimension(), move.position());
@@ -45,50 +64,12 @@ public final class MovementIntentResolver {
         if (order instanceof MovementOrder.GuardEntity guard) {
             return new MovementIntent.GuardEntity(guard.target());
         }
-        return new MovementIntent.FollowOwner();
+        return MovementIntent.FollowOwner.INSTANCE;
     }
 
     private static boolean flees(MovementFacts facts) {
         return !facts.hostIsMount() && !facts.leashed() && facts.hasGrudge() && facts.ownerPresent()
                 && facts.hpRatio() <= facts.fleeThreshold()
                 && facts.ownerDistanceSq() < FLEE_MAX_DISTANCE_SQ;
-    }
-
-    private static MovementPermission commandedMove(MovementFacts facts) {
-        Set<MovementInhibitReason> reasons = EnumSet.noneOf(MovementInhibitReason.class);
-        if (facts.sittingPose()) reasons.add(MovementInhibitReason.SITTING);
-        if (facts.riding()) reasons.add(MovementInhibitReason.RIDING);
-        if (facts.crane()) reasons.add(MovementInhibitReason.CRANE);
-        if (!facts.hasGrudge()) reasons.add(MovementInhibitReason.NO_GRUDGE);
-        if (facts.leashed()) reasons.add(MovementInhibitReason.LEASHED);
-        return MovementPermission.inhibited(reasons);
-    }
-
-    private static MovementPermission wander(MovementFacts facts, boolean fleeing) {
-        Set<MovementInhibitReason> reasons = EnumSet.noneOf(MovementInhibitReason.class);
-        if (fleeing) reasons.add(MovementInhibitReason.FLEEING);
-        if (facts.orderedToSit()) reasons.add(MovementInhibitReason.SITTING);
-        if (facts.riding()) reasons.add(MovementInhibitReason.RIDING);
-        if (facts.fishing()) reasons.add(MovementInhibitReason.FISHING);
-        if (facts.crane()) reasons.add(MovementInhibitReason.CRANE);
-        return MovementPermission.inhibited(reasons);
-    }
-
-    private static MovementPermission pickItem(MovementFacts facts, boolean fleeing) {
-        Set<MovementInhibitReason> reasons = EnumSet.noneOf(MovementInhibitReason.class);
-        if (fleeing) reasons.add(MovementInhibitReason.FLEEING);
-        if (facts.orderedToSit()) reasons.add(MovementInhibitReason.SITTING);
-        if (facts.riding()) reasons.add(MovementInhibitReason.RIDING);
-        if (!facts.pickItemEnabled()) reasons.add(MovementInhibitReason.PICK_ITEM_OFF);
-        if (facts.crane()) reasons.add(MovementInhibitReason.CRANE);
-        if (facts.fishing()) reasons.add(MovementInhibitReason.FISHING);
-        return MovementPermission.inhibited(reasons);
-    }
-
-    private static MovementPermission idleLook(MovementFacts facts) {
-        Set<MovementInhibitReason> reasons = EnumSet.noneOf(MovementInhibitReason.class);
-        if (facts.ridingShip()) reasons.add(MovementInhibitReason.RIDING_SHIP);
-        if (facts.engaged()) reasons.add(MovementInhibitReason.ENGAGED);
-        return MovementPermission.inhibited(reasons);
     }
 }

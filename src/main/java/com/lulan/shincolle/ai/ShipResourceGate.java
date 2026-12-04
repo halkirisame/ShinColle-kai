@@ -30,21 +30,44 @@ public final class ShipResourceGate {
     }
 
     public static ShipResourceRules.Decision permission(BasicEntityShip ship) {
-        CapaShipInventory inventory = ship.getCapaShipInventory();
+        boolean transport = ship.getShipType() == ID.ShipType.TRANSPORT;
+        boolean married = ship.getStateFlag(ID.F.IsMarried);
         boolean drum = false;
-        for (int slot = 0; slot <= 6 && slot < inventory.getSlots(); slot++) {
-            ItemStack item = inventory.getStackInSlot(slot);
-            if (item.is(ModItems.EQUIP_DRUM.get()) && item.hasTag() && item.getTag().getInt("EquipMeta") == 1) {
-                drum = true;
-                break;
+        if (!(transport && married)) {
+            CapaShipInventory inventory = ship.getCapaShipInventory();
+            int limit = Math.min(6, inventory.getSlots() - 1);
+            for (int slot = 0; slot <= limit; slot++) {
+                ItemStack item = inventory.getStackInSlot(slot);
+                if (!item.isEmpty() && item.is(ModItems.EQUIP_DRUM.get())
+                        && item.hasTag() && item.getTag().getInt("EquipMeta") == 1) {
+                    drum = true;
+                    break;
+                }
             }
         }
         // With no player-control fact, these are precisely the existing shared death/fuel constraints.
         var actionReasons = ShipActionGate.constraints(ship, false).movement().reasons();
         return ShipResourceRules.decide(new ShipResourceRules.PumpFacts(
                 ship.getStateFlag(ID.F.AutoPump), ship.isOrderedToSit(), BasicEntityShip.stopAI,
-                actionReasons, ship.getShipType() == ID.ShipType.TRANSPORT, ship.getStateFlag(ID.F.IsMarried),
-                drum, ship.getLevel(), ship.tickCount));
+                actionReasons, transport, married, drum, ship.getLevel(), ship.tickCount));
+    }
+
+    /**
+     * Allocation-free per-tick pump entry for {@link BasicEntityShip#aiStep()} where the
+     * {@link TickResult} value is unused. Skips inventory scanning and decision allocation
+     * on ticks where neither liquid nor XP pumping can become due.
+     */
+    public static void tickPumpStep(BasicEntityShip ship) {
+        if (ship.level().isClientSide()
+                || BasicEntityShip.stopAI
+                || !ship.getStateFlag(ID.F.AutoPump)
+                || ship.isOrderedToSit()
+                || ship.getStateFlag(ID.F.NoFuel)
+                || ship.isDeadOrDying()
+                || (ship.tickCount & 3) != 0) {
+            return;
+        }
+        tickPump(ship);
     }
 
     public static TickResult tickPump(BasicEntityShip ship) {

@@ -247,7 +247,12 @@ public class Attrs {
     }
 
     public void setAttrsBonus(byte[] data) {
-        this.AttrsBonus = data;
+        // Keep the fixed six-slot storage: a saved array of any length, or none at all,
+        // must restore without ever changing the internal length.
+        Arrays.fill(this.AttrsBonus, (byte) 0);
+        if (data != null) {
+            System.arraycopy(data, 0, this.AttrsBonus, 0, Math.min(data.length, this.AttrsBonus.length));
+        }
     }
 
     public byte getAttrsBonus(int id) {

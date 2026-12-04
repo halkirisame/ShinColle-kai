@@ -6,8 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -37,87 +35,47 @@ public class ModelAirplane extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        PartDefinition bodyMain = partdefinition.addOrReplaceChild("BodyMain",
-                CubeListBuilder.create().texOffs(3, 18)
-                        .addBox(-3.0F, -3.0F, -1.0F, 6, 7, 7),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        PartDefinition bodyMain = addBox(partdefinition, "BodyMain", 3, 18,
+                -3.0F, -3.0F, -1.0F, 6, 7, 7, 0.0F, 0.0F, 0.0F);
 
         // Head (child of BodyMain)
-        bodyMain.addOrReplaceChild("Head",
-                CubeListBuilder.create().texOffs(8, 24)
-                        .addBox(-2.0F, -2.0F, -2.0F, 4, 4, 4),
-                PartPose.offsetAndRotation(0.0F, 0.0F, -6.2F, 0.0F, 0.7854F, 0.0F));
+        addBox(bodyMain, "Head", 8, 24, -2.0F, -2.0F, -2.0F, 4, 4, 4, 0.0F, 0.0F, -6.2F, 0.0F, 0.7854F, 0.0F);
 
         // AirfoilL (child of BodyMain)
-        bodyMain.addOrReplaceChild("AirfoilL",
-                CubeListBuilder.create().texOffs(0, 17)
-                        .addBox(-2.5F, -2.0F, -6.0F, 5, 4, 11),
-                PartPose.offsetAndRotation(3.5F, 0.0F, 0.0F, 0.0F, 0.5236F, 0.1222F));
+        addBox(bodyMain, "AirfoilL", 0, 17, -2.5F, -2.0F, -6.0F, 5, 4, 11, 3.5F, 0.0F, 0.0F, 0.0F, 0.5236F, 0.1222F);
 
         // AirfoilR (child of BodyMain)
-        bodyMain.addOrReplaceChild("AirfoilR",
-                CubeListBuilder.create().texOffs(0, 17)
-                        .addBox(-2.5F, -2.0F, -6.0F, 5, 4, 11),
-                PartPose.offsetAndRotation(-3.5F, 0.0F, 0.0F, 0.0F, -0.5236F, -0.1222F));
+        addBox(bodyMain, "AirfoilR", 0, 17, -2.5F, -2.0F, -6.0F, 5, 4, 11, -3.5F, 0.0F, 0.0F, 0.0F, -0.5236F, -0.1222F);
 
         // BombL (child of BodyMain)
-        bodyMain.addOrReplaceChild("BombL",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 2, 2, 6),
-                PartPose.offsetAndRotation(6.0F, 2.3F, -1.0F, 0.0F, 0.0F, 0.7854F));
+        addBox(bodyMain, "BombL", 0, 0, 0.0F, 0.0F, 0.0F, 2, 2, 6, 6.0F, 2.3F, -1.0F, 0.0F, 0.0F, 0.7854F);
 
         // BombR (child of BodyMain)
-        bodyMain.addOrReplaceChild("BombR",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 2, 2, 6),
-                PartPose.offsetAndRotation(-6.0F, 2.3F, -1.0F, 0.0F, 0.0F, 0.7854F));
+        addBox(bodyMain, "BombR", 0, 0, 0.0F, 0.0F, 0.0F, 2, 2, 6, -6.0F, 2.3F, -1.0F, 0.0F, 0.0F, 0.7854F);
 
         // BodyFront (child of BodyMain)
-        bodyMain.addOrReplaceChild("BodyFront",
-                CubeListBuilder.create().texOffs(12, 6)
-                        .addBox(-2.5F, -2.6F, -2.5F, 5, 6, 5),
-                PartPose.offsetAndRotation(0.0F, 0.0F, -3.2F, 0.0873F, 0.0F, 0.0F));
+        addBox(bodyMain, "BodyFront", 12, 6, -2.5F, -2.6F, -2.5F, 5, 6, 5, 0.0F, 0.0F, -3.2F, 0.0873F, 0.0F, 0.0F);
 
         // Tail (child of BodyMain)
-        bodyMain.addOrReplaceChild("Tail",
-                CubeListBuilder.create().texOffs(0, 19)
-                        .addBox(-4.0F, -2.5F, -4.0F, 8, 5, 8),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 4.3F, 0.0F, 0.7854F, 0.0F));
+        addBox(bodyMain, "Tail", 0, 19, -4.0F, -2.5F, -4.0F, 8, 5, 8, 0.0F, 0.0F, 4.3F, 0.0F, 0.7854F, 0.0F);
 
         // Tongue (child of BodyMain)
-        bodyMain.addOrReplaceChild("Tongue",
-                CubeListBuilder.create().texOffs(0, 13)
-                        .addBox(-1.5F, 0.0F, -3.0F, 3, 1, 3),
-                PartPose.offsetAndRotation(0.0F, 2.3F, -3.5F, 1.6581F, 0.0F, 0.0F));
+        addBox(bodyMain, "Tongue", 0, 13, -1.5F, 0.0F, -3.0F, 3, 1, 3, 0.0F, 2.3F, -3.5F, 1.6581F, 0.0F, 0.0F);
 
         // GunBase (child of BodyMain)
-        PartDefinition gunBase = bodyMain.addOrReplaceChild("GunBase",
-                CubeListBuilder.create().texOffs(10, 24)
-                        .addBox(-1.5F, 0.0F, 0.0F, 3, 4, 3),
-                PartPose.offset(0.0F, 4.0F, 2.5F));
+        PartDefinition gunBase = addBox(bodyMain, "GunBase", 10, 24, -1.5F, 0.0F, 0.0F, 3, 4, 3, 0.0F, 4.0F, 2.5F);
 
         // Gun (child of GunBase)
-        gunBase.addOrReplaceChild("Gun",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-0.5F, 0.0F, -8.0F, 1, 1, 8),
-                PartPose.offsetAndRotation(0.0F, 2.5F, 0.0F, 0.0524F, 0.0F, 0.0F));
+        addBox(gunBase, "Gun", 0, 0, -0.5F, 0.0F, -8.0F, 1, 1, 8, 0.0F, 2.5F, 0.0F, 0.0524F, 0.0F, 0.0F);
 
         // GlowBodyMain (scaffold for glow parts)
-        PartDefinition glowBodyMain = partdefinition.addOrReplaceChild("GlowBodyMain",
-                CubeListBuilder.create(), PartPose.offset(0.0F, 0.0F, 0.0F));
+        PartDefinition glowBodyMain = addEmpty(partdefinition, "GlowBodyMain", 0.0F, 0.0F, 0.0F);
 
         // EyeL (child of GlowBodyMain - glow)
-        glowBodyMain.addOrReplaceChild("EyeL",
-                CubeListBuilder.create().texOffs(16, 0)
-                        .addBox(-2.0F, 0.0F, -2.0F, 4, 2, 4),
-                PartPose.offsetAndRotation(3.7F, -3.2F, 2.0F, 0.0F, 0.7854F, 0.1745F));
+        addBox(glowBodyMain, "EyeL", 16, 0, -2.0F, 0.0F, -2.0F, 4, 2, 4, 3.7F, -3.2F, 2.0F, 0.0F, 0.7854F, 0.1745F);
 
         // EyeR (child of GlowBodyMain - glow)
-        glowBodyMain.addOrReplaceChild("EyeR",
-                CubeListBuilder.create().texOffs(16, 0)
-                        .addBox(-2.0F, 0.0F, -2.0F, 4, 2, 4),
-                PartPose.offsetAndRotation(-3.7F, -3.2F, 2.0F, 0.0F, -2.3562F, -0.1745F));
+        addBox(glowBodyMain, "EyeR", 16, 0, -2.0F, 0.0F, -2.0F, 4, 2, 4, -3.7F, -3.2F, 2.0F, 0.0F, -2.3562F, -0.1745F);
 
         return LayerDefinition.create(meshdefinition, 32, 32);
     }
@@ -135,17 +93,8 @@ public class ModelAirplane extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-
-        // Main body
-        this.BodyMain.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-
-        // Glow parts (full brightness)
-        this.GlowBodyMain.render(poseStack, buffer, 0xF000F0, packedOverlay, red, green, blue, alpha);
-
-        poseStack.popPose();
+        this.renderScaledModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.BodyMain, this.GlowBodyMain);
     }
 
     // No face system - override all as no-ops

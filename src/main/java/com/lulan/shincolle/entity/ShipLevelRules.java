@@ -24,7 +24,7 @@ public final class ShipLevelRules {
     public static boolean canGainExperience(int currentLevel, boolean married,
                                             int unmarriedCap, int absoluteCap) {
         int naturalCap = naturalLevelCap(married, unmarriedCap, absoluteCap);
-        return currentLevel != naturalCap && currentLevel < absoluteCap;
+        return currentLevel < naturalCap;
     }
 
     public static boolean canUseTrainingBook(int currentLevel, boolean married,

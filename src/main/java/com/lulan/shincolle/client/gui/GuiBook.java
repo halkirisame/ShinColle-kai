@@ -41,8 +41,6 @@ public class GuiBook {
     public static int PageTLX = 13;
     public static int PageTRX = 162;
     public static int PageTY = 58;
-    private static GuiGraphics currentGraphics;
-    private static Font font;
     private static int numChap;
     private static int numPage;
     /**
@@ -70,8 +68,6 @@ public class GuiBook {
         int index = getIndexID(chap, page);
         List cont = Values.BookList.get(index);
 
-        currentGraphics = graphics;
-        font = fontRenderer;
         numChap = chap;
         numPage = page;
         tickCounter++;
@@ -81,7 +77,7 @@ public class GuiBook {
                     new int[]{0, 1, 0, 0});
         }
 
-        drawBookContent(cont, mouseX, mouseY, rightOffset);
+        drawBookContent(graphics, fontRenderer, cont, mouseX, mouseY, rightOffset);
     }
 
     /**
@@ -94,13 +90,12 @@ public class GuiBook {
      * @param y            y position
      */
     public static void drawBookString(GuiGraphics graphics, Font fontRenderer, String str, int x, int y) {
-        currentGraphics = graphics;
-        font = fontRenderer;
-        drawStringWithSpecialSymbol(str, x, y);
+        drawStringWithSpecialSymbol(graphics, fontRenderer, str, x, y);
     }
 
     @SuppressWarnings("rawtypes")
-    private static void drawBookContent(List cont, int mouseX, int mouseY, int rightOffset) {
+    private static void drawBookContent(GuiGraphics graphics, Font font, List cont, int mouseX, int mouseY,
+                                        int rightOffset) {
         if (cont == null)
             return;
 
@@ -119,7 +114,7 @@ public class GuiBook {
             if (getc != null) {
                 switch (getc[0]) {
                     case 0: // text
-                        drawBookText(getc[1], getc[2], getc[3], rightOffset);
+                        drawBookText(graphics, font, getc[1], getc[2], getc[3], rightOffset);
                         break;
                     case 1: // picture
                         if (PageLeftCurrent > leftRand)
@@ -128,7 +123,7 @@ public class GuiBook {
                             PageRightCurrent = 1;
 
                         if (getc[1] == PageLeftCurrent || getc[1] == PageRightCurrent)
-                            drawBookPic(getc, rightOffset);
+                            drawBookPic(graphics, getc, rightOffset);
                         break;
                     case 2: // icon
                         if (PageLeftCurrent > leftRand)
@@ -137,14 +132,14 @@ public class GuiBook {
                             PageRightCurrent = 1;
 
                         if (getc[1] == PageLeftCurrent || getc[1] == PageRightCurrent)
-                            drawBookIcon(getc[1], getc[2], getc[3] + ((getc[1] & 1) == 1 ? rightOffset : 0), getc[4]);
+                            drawBookIcon(graphics, getc[1], getc[2], getc[3] + ((getc[1] & 1) == 1 ? rightOffset : 0), getc[4]);
                         break;
                     case 3: // page setting
                         leftRand = getc[1];
                         rightRand = getc[2];
                         break;
                     case 4: // page link
-                        drawLink(currentGraphics, font, bookLink(numChap, numPage, getc, rightOffset), mouseX, mouseY);
+                        drawLink(graphics, font, bookLink(numChap, numPage, getc, rightOffset), mouseX, mouseY);
                         break;
                 }
             }
@@ -158,12 +153,13 @@ public class GuiBook {
      * @param offX     x offset
      * @param offY     y offset
      */
-    private static void drawBookText(int pageSide, int offX, int offY, int rightOffset) {
-        drawTitleText();
-        currentGraphics.pose().pushPose();
-        currentGraphics.pose().translate(0, pageSide > 0 ? rightOffset : 0, 0);
-        drawPageText(pageSide, offX, offY);
-        currentGraphics.pose().popPose();
+    private static void drawBookText(GuiGraphics graphics, Font font, int pageSide, int offX, int offY,
+                                     int rightOffset) {
+        drawTitleText(graphics, font);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, pageSide > 0 ? rightOffset : 0, 0);
+        drawPageText(graphics, font, pageSide, offX, offY);
+        graphics.pose().popPose();
     }
 
     /**
@@ -184,7 +180,7 @@ public class GuiBook {
     /**
      * Draw title text centered at top of page.
      */
-    private static void drawTitleText() {
+    private static void drawTitleText(GuiGraphics graphics, Font font) {
         String str = Component.translatable(titleKey(numChap, numPage)).getString();
 
         int strlen = (int) (font.width(str) * 0.5F);
@@ -192,10 +188,10 @@ public class GuiBook {
         // Draw title with underline formatting, scaled to 0.8
         String formattedStr = ChatFormatting.UNDERLINE + str;
 
-        var pose = currentGraphics.pose();
+        var pose = graphics.pose();
         pose.pushPose();
         pose.scale(0.8F, 0.8F, 0.8F);
-        currentGraphics.drawString(font, formattedStr, 82 - strlen, 40,
+        graphics.drawString(font, formattedStr, 82 - strlen, 40,
                 Enums.EnumColors.RED_DARK.getValue(), false);
         pose.popPose();
     }
@@ -203,7 +199,7 @@ public class GuiBook {
     /**
      * Draw page text body.
      */
-    private static void drawPageText(int pageSide, int offX, int offY) {
+    private static void drawPageText(GuiGraphics graphics, Font font, int pageSide, int offX, int offY) {
         int picY = PageTY + offY - 4;
         int picX = PageTLX;
         if (pageSide > 0)
@@ -217,7 +213,7 @@ public class GuiBook {
         if (str.equals(key))
             return;
 
-        drawStringWithSpecialSymbol(str, picX, picY);
+        drawStringWithSpecialSymbol(graphics, font, str, picX, picY);
     }
 
     /**
@@ -225,19 +221,19 @@ public class GuiBook {
      * Splits on &lt;br&gt; / &lt;BR&gt; / &lt;br/&gt; / &lt;BR/&gt; tags
      * and draws each line using word-wrap within PageWidth.
      */
-    private static void drawStringWithSpecialSymbol(String str, int x, int y) {
+    private static void drawStringWithSpecialSymbol(GuiGraphics graphics, Font font, String str, int x, int y) {
         // Split on <br>, <BR>, <br/>, <BR/> tags (matching original
         // CalcHelper.stringConvNewlineToArray)
         String[] strArray = str.split("<[Bb][Rr]\\s*/?>");
 
-        var pose = currentGraphics.pose();
+        var pose = graphics.pose();
         pose.pushPose();
         pose.scale(0.8F, 0.8F, 0.8F);
 
         int newY = y;
         for (String s : strArray) {
             // drawWordWrap handles text wrapping within the given width
-            currentGraphics.drawWordWrap(font, Component.literal(s), x, newY, PageWidth,
+            graphics.drawWordWrap(font, Component.literal(s), x, newY, PageWidth,
                     0x000000);
             // Estimate line height based on wrapped text
             int lineCount = Math.max(1, font.split(Component.literal(s), PageWidth).size());
@@ -253,7 +249,7 @@ public class GuiBook {
      * @param parms 0:type, 1:pageSide, 2:posX, 3:posY, 4:picID, 5:picU, 6:picV,
      *              7:sizeX, 8:sizeY
      */
-    private static void drawBookPic(int[] parms, int rightOffset) {
+    private static void drawBookPic(GuiGraphics graphics, int[] parms, int rightOffset) {
         if (parms == null || parms.length != 9)
             return;
 
@@ -277,7 +273,7 @@ public class GuiBook {
         tex = BOOK_PIC_01;
 
         // Draw picture using GuiGraphics blit
-        currentGraphics.blit(tex, picX, picY, picU, picV, sizeX, sizeY);
+        graphics.blit(tex, picX, picY, picU, picV, sizeX, sizeY);
     }
 
     /**
@@ -288,22 +284,22 @@ public class GuiBook {
      * @param offY     y offset
      * @param iconID   icon ID from ID.Icon
      */
-    private static void drawBookIcon(int pageSide, int offX, int offY, int iconID) {
+    private static void drawBookIcon(GuiGraphics graphics, int pageSide, int offX, int offY, int iconID) {
         int picY = Page0Y + offY;
         int picX = Page0LX;
         if ((pageSide & 1) == 1)
             picX = Page0RX;
         picX += offX;
 
-        drawItemIcon(getItemStackForIcon(iconID), picX, picY);
+        drawItemIcon(graphics, getItemStackForIcon(iconID), picX, picY);
     }
 
     /**
      * Draw an item icon at the specified position.
      */
-    private static void drawItemIcon(ItemStack item, int x, int y) {
+    private static void drawItemIcon(GuiGraphics graphics, ItemStack item, int x, int y) {
         if (item != null && !item.isEmpty()) {
-            currentGraphics.renderItem(item, x, y);
+            graphics.renderItem(item, x, y);
         }
     }
 

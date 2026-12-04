@@ -6,7 +6,9 @@ import com.lulan.shincolle.ai.domain.combat.WeaponChannel;
 import com.lulan.shincolle.entity.IShipAttackBase;
 import com.lulan.shincolle.init.ModShipBehaviors;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.utility.LogHelper;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -22,11 +24,23 @@ public final class GenericShipBehaviors {
         var behavior = definition.behavior();
         ShipAiType ai = behavior.ai().map(id -> ModShipBehaviors.AI_REGISTRY.get().getValue(id))
                 .orElseGet(ModShipBehaviors.STANDARD);
-        List<ShipAttackType> attacks = behavior.attacks().isEmpty()
-                ? hostile ? List.of(ModShipBehaviors.LIGHT_CANNON.get(), ModShipBehaviors.HEAVY_CANNON.get())
-                        : List.of(ModShipBehaviors.LIGHT_CANNON.get(), ModShipBehaviors.HEAVY_CANNON.get(),
-                                ModShipBehaviors.MELEE.get())
-                : behavior.attacks().stream().map(id -> ModShipBehaviors.ATTACK_REGISTRY.get().getValue(id)).toList();
+        List<ShipAttackType> attacks;
+        if (behavior.attacks().isEmpty()) {
+            attacks = hostile ? List.of(ModShipBehaviors.LIGHT_CANNON.get(), ModShipBehaviors.HEAVY_CANNON.get())
+                    : List.of(ModShipBehaviors.LIGHT_CANNON.get(), ModShipBehaviors.HEAVY_CANNON.get(),
+                            ModShipBehaviors.MELEE.get());
+        } else {
+            attacks = new ArrayList<>();
+            for (var id : behavior.attacks()) {
+                ShipAttackType attack = ModShipBehaviors.ATTACK_REGISTRY.get().getValue(id);
+                if (attack == null) {
+                    // An unknown datapack attack ID must not reach install() as a null.
+                    LogHelper.warn("Unknown ship attack type " + id + " ignored for " + host);
+                    continue;
+                }
+                attacks.add(attack);
+            }
+        }
         ai.install(host);
         EnumSet<WeaponChannel> weapons = EnumSet.noneOf(WeaponChannel.class);
         for (ShipAttackType attack : attacks) {

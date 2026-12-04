@@ -31,13 +31,15 @@ public final class StuckDetector {
     public static StuckState observe(StuckState state, boolean travelling, MovementPoint at, int now) {
         if (!travelling) return StuckState.NONE;
         if (!state.tracking()) return new StuckState(true, at, now, 0, false);
-        if (now - state.checkAt() < WINDOW) {
+        if ((long) now - (long) state.checkAt() < WINDOW) {
             return state.fresh() ? new StuckState(true, state.checkPos(), state.checkAt(), state.stuckWindows(), false)
                     : state;
         }
         boolean progressed = at.distanceSq(state.checkPos()) >= PROGRESS_SQ;
+        int nextStuckWindows = state.stuckWindows() == Integer.MAX_VALUE
+                ? Integer.MAX_VALUE : state.stuckWindows() + 1;
         return progressed ? new StuckState(true, at, now, 0, false)
-                : new StuckState(true, at, now, state.stuckWindows() + 1, true);
+                : new StuckState(true, at, now, nextStuckWindows, true);
     }
 
     /**

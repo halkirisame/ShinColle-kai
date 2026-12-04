@@ -7,8 +7,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -31,11 +29,8 @@ public class ModelBasicEntityItem extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        partdefinition.addOrReplaceChild("shape1",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-8.0F, -8.0F, -8.0F, 16.0F, 16.0F, 16.0F),
-                PartPose.offsetAndRotation(0.0F, 10.1F, 0.0F, 1.275F, 0.592F, 0.774F));
+        addBox(partdefinition, "shape1", 0, 0,
+                -8.0F, -8.0F, -8.0F, 16.0F, 16.0F, 16.0F, 0.0F, 10.1F, 0.0F, 1.275F, 0.592F, 0.774F);
 
         return LayerDefinition.create(meshdefinition, 64, 32);
     }
@@ -51,11 +46,8 @@ public class ModelBasicEntityItem extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-        this.shape1.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        poseStack.popPose();
+        this.renderScaledModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.shape1, null);
     }
 
     @Override

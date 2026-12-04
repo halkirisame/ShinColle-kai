@@ -16,8 +16,21 @@ public final class TeleportSafety {
     public static final int COOLDOWN = 100;
     /** How far, horizontally, the landing may move from the destination to find room. */
     static final int SEARCH_RADIUS = 2;
+    private static final int[][] SORTED_OFFSETS = buildSortedOffsets();
 
     private TeleportSafety() { }
+
+    private static int[][] buildSortedOffsets() {
+        List<int[]> offsets = new ArrayList<>((2 * SEARCH_RADIUS + 1) * (2 * SEARCH_RADIUS + 1));
+        for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {
+            for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {
+                offsets.add(new int[] {dx, dz});
+            }
+        }
+        offsets.sort(Comparator.<int[]>comparingInt(o -> o[0] * o[0] + o[1] * o[1])
+                .thenComparingInt(o -> o[0]).thenComparingInt(o -> o[1]));
+        return offsets.toArray(new int[0][]);
+    }
 
     /**
      * @param sameDimension the destination is in the body's dimension
@@ -54,18 +67,15 @@ public final class TeleportSafety {
      * away horizontally, nearest first and then by x and z; each at its own height and one block up.
      */
     public static List<MovementPoint> landings(MovementPoint destination) {
-        List<int[]> offsets = new ArrayList<>();
-        for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {
-            for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) offsets.add(new int[]{dx, dz});
-        }
-        offsets.sort(Comparator.<int[]>comparingInt(o -> o[0] * o[0] + o[1] * o[1])
-                .thenComparingInt(o -> o[0]).thenComparingInt(o -> o[1]));
-        List<MovementPoint> out = new ArrayList<>();
-        for (int[] offset : offsets) {
-            for (int dy = 0; dy <= 1; dy++) {
-                out.add(new MovementPoint(destination.x() + offset[0], destination.y() + dy,
-                        destination.z() + offset[1]));
-            }
+        double x = destination.x();
+        double y = destination.y();
+        double z = destination.z();
+        List<MovementPoint> out = new ArrayList<>(SORTED_OFFSETS.length * 2);
+        for (int[] offset : SORTED_OFFSETS) {
+            double ox = x + offset[0];
+            double oz = z + offset[1];
+            out.add(new MovementPoint(ox, y, oz));
+            out.add(new MovementPoint(ox, y + 1D, oz));
         }
         return out;
     }

@@ -485,58 +485,61 @@ public class ParticleEmotion extends Particle {
         float f12 = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
         float f13 = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
 
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // front face
-        builder.vertex(f11 - cosYaw * particleScale - sinYawsinPitch * particleScale,
-                        f12 - cosPitch * particleScale * frameSize,
-                        f13 - sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f7, f9).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        builder.vertex(f11 - cosYaw * particleScale + sinYawsinPitch * particleScale,
-                        f12 + cosPitch * particleScale * frameSize,
-                        f13 - sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f7, f8).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        builder.vertex(f11 + cosYaw * particleScale + sinYawsinPitch * particleScale,
-                        f12 + cosPitch * particleScale * frameSize,
-                        f13 + sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f6, f8).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        builder.vertex(f11 + cosYaw * particleScale - sinYawsinPitch * particleScale,
-                        f12 - cosPitch * particleScale * frameSize,
-                        f13 + sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f6, f9).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        // back face
-        builder.vertex(f11 + cosYaw * particleScale - sinYawsinPitch * particleScale,
-                        f12 - cosPitch * particleScale * frameSize,
-                        f13 + sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f6, f9).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        builder.vertex(f11 + cosYaw * particleScale + sinYawsinPitch * particleScale,
-                        f12 + cosPitch * particleScale * frameSize,
-                        f13 + sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f6, f8).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        builder.vertex(f11 - cosYaw * particleScale + sinYawsinPitch * particleScale,
-                        f12 + cosPitch * particleScale * frameSize,
-                        f13 - sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f7, f8).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
-        builder.vertex(f11 - cosYaw * particleScale - sinYawsinPitch * particleScale,
-                        f12 - cosPitch * particleScale * frameSize,
-                        f13 - sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f7, f9).color(1F, 1F, 1F, this.alpha)
-                .endVertex();
+            // front face
+            builder.vertex(f11 - cosYaw * particleScale - sinYawsinPitch * particleScale,
+                            f12 - cosPitch * particleScale * frameSize,
+                            f13 - sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f7, f9).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            builder.vertex(f11 - cosYaw * particleScale + sinYawsinPitch * particleScale,
+                            f12 + cosPitch * particleScale * frameSize,
+                            f13 - sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f7, f8).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            builder.vertex(f11 + cosYaw * particleScale + sinYawsinPitch * particleScale,
+                            f12 + cosPitch * particleScale * frameSize,
+                            f13 + sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f6, f8).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            builder.vertex(f11 + cosYaw * particleScale - sinYawsinPitch * particleScale,
+                            f12 - cosPitch * particleScale * frameSize,
+                            f13 + sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f6, f9).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            // back face
+            builder.vertex(f11 + cosYaw * particleScale - sinYawsinPitch * particleScale,
+                            f12 - cosPitch * particleScale * frameSize,
+                            f13 + sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f6, f9).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            builder.vertex(f11 + cosYaw * particleScale + sinYawsinPitch * particleScale,
+                            f12 + cosPitch * particleScale * frameSize,
+                            f13 + sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f6, f8).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            builder.vertex(f11 - cosYaw * particleScale + sinYawsinPitch * particleScale,
+                            f12 + cosPitch * particleScale * frameSize,
+                            f13 - sinYaw * particleScale + cosYawsinPitch * particleScale).uv(f7, f8).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
+            builder.vertex(f11 - cosYaw * particleScale - sinYawsinPitch * particleScale,
+                            f12 - cosPitch * particleScale * frameSize,
+                            f13 - sinYaw * particleScale - cosYawsinPitch * particleScale).uv(f7, f9).color(1F, 1F, 1F, this.alpha)
+                    .endVertex();
 
-        // draw
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableBlend();
+            // draw
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

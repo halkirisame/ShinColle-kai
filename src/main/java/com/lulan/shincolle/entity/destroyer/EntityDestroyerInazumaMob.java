@@ -92,7 +92,13 @@ public class EntityDestroyerInazumaMob extends BasicEntityShipHostile implements
     }
 
     public boolean isRaiden() {
-        return this.getPassengers().stream().anyMatch(EntityDestroyerIkazuchiMob.class::isInstance);
+        var passengers = this.getPassengers();
+        for (int i = 0, n = passengers.size(); i < n; i++) {
+            if (passengers.get(i) instanceof EntityDestroyerIkazuchiMob) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

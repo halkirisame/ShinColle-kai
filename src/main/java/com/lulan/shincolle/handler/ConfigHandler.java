@@ -204,6 +204,8 @@ public class ConfigHandler {
     public static volatile int despawnEgg = 12000;
     public static volatile boolean friendlyFire = true;
     public static volatile boolean canSearchlight = true;
+    public static volatile int cdSearchLight = 4;
+    public static volatile boolean canTeleport = true;
     public static volatile List<String> voidRescueDimensions = List.of("minecraft:the_end");
     public static volatile double dropRateGrudge = 1.0D;
     public static volatile boolean lootingAffectsGrudge = false;
@@ -286,6 +288,8 @@ public class ConfigHandler {
         despawnEgg = COMMON.despawnEgg.get();
         friendlyFire = COMMON.friendlyFire.get();
         canSearchlight = COMMON.canSearchlight.get();
+        cdSearchLight = COMMON.cdSearchLight.get();
+        canTeleport = COMMON.canTeleport.get();
         voidRescueDimensions = List.copyOf(COMMON.voidRescueDimensions.get());
         dropRateGrudge = COMMON.dropRateGrudge.get();
         lootingAffectsGrudge = COMMON.lootingAffectsGrudge.get();
@@ -406,7 +410,7 @@ public class ConfigHandler {
     }
 
     public static boolean canTeleport() {
-        return COMMON.canTeleport.get();
+        return canTeleport;
     }
 
     public static boolean checkRing() {
@@ -507,7 +511,7 @@ public class ConfigHandler {
     }
 
     public static int cdSearchLight() {
-        return COMMON.cdSearchLight.get();
+        return cdSearchLight;
     }
 
     public static int cdAirplaneRecovery() {

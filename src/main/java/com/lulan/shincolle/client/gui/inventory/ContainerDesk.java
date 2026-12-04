@@ -1,5 +1,6 @@
 package com.lulan.shincolle.client.gui.inventory;
 
+import com.lulan.shincolle.init.ModItems;
 import com.lulan.shincolle.init.ModMenuTypes;
 import com.lulan.shincolle.tileentity.TileEntityDesk;
 
@@ -9,7 +10,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
@@ -61,13 +64,25 @@ public class ContainerDesk extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        // Block-based: distance check
-        if (guiType == 0 && tile != null) {
+        if (guiType == 0) {
+            if (tile == null)
+                return false;
+            Level tileLevel = tile.getLevel();
+            if (tile.isRemoved() || tileLevel == null || tileLevel != player.level())
+                return false;
             BlockPos pos = tile.getBlockPos();
             return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
         }
-        // Item-based: always valid while open
-        return true;
+        // Item-based (radar/book): the menu stays open only while its item is in hand.
+        if (guiType == 1)
+            return player.isAlive() && isHolding(player, ModItems.DESK_ITEM_RADAR.get());
+        if (guiType == 2)
+            return player.isAlive() && isHolding(player, ModItems.DESK_ITEM_BOOK.get());
+        return false;
+    }
+
+    private static boolean isHolding(Player player, Item item) {
+        return player.getMainHandItem().is(item) || player.getOffhandItem().is(item);
     }
 
     @Override

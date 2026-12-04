@@ -1,28 +1,37 @@
 package com.lulan.shincolle.command;
 
-import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.entity.BasicEntityShip;
+import com.lulan.shincolle.handler.ShipSummonHandler;
 import com.lulan.shincolle.item.FleetCompassItem;
+import com.lulan.shincolle.item.ShipSpawnEgg;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.server.CacheDataShip;
 import com.lulan.shincolle.server.ServerDataManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Command: /ship <list|get|del> [page/uid]
  * <p>
  * Subcommands:
- * /ship list [page] - Lists ships owned by the player (level 0)
+ * /ship list [page] - Lists saved ships (own ships at level 0, all ships at OP level 2)
  * /ship get <uid> - Teleports a ship by its UID to the player (OP level 2)
  * /ship del <uid> - Deletes a ship cache entry by UID (OP level 2)
  */
@@ -73,15 +82,17 @@ public class ShipCmdGetShip {
             return 0;
         }
 
-        CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
-
-        int uid = capa.getPlayerUID();
-
-        ServerLevel level = source.getLevel();
-        List<BasicEntityShip> ships = level.getEntitiesOfClass(
-                BasicEntityShip.class,
-                new AABB(player.blockPosition()).inflate(512),
-                ship -> ship.getStateMinor(ID.M.PlayerUID) == uid);
+        boolean op = source.hasPermission(2);
+        Map<Integer, CacheDataShip> allShipData = ServerDataManager.getAllShipWorldData();
+        if (allShipData == null) {
+            source.sendFailure(Component.literal("[ShinColle] Ship data is not available."));
+            return 0;
+        }
+        List<Map.Entry<Integer, CacheDataShip>> ships = allShipData.entrySet().stream()
+                .filter(entry -> entry.getValue() != null && !entry.getValue().gone
+                        && (op || ShipSummonHandler.ownedBy(player, entry.getValue(),
+                        listShip(source, entry.getKey()))))
+                .sorted(Map.Entry.comparingByKey()).toList();
 
         int totalShips = ships.size();
         int totalPages = Math.max(1, (totalShips + SHIPS_PER_PAGE - 1) / SHIPS_PER_PAGE);
@@ -97,17 +108,30 @@ public class ShipCmdGetShip {
         int endIndex = Math.min(startIndex + SHIPS_PER_PAGE, totalShips);
 
         for (int i = startIndex; i < endIndex; i++) {
-            BasicEntityShip ship = ships.get(i);
-            int shipClassID = ship.getShipClass();
-            int shipLevel = ship.getLevel();
-            int shipUID = ship.getShipUID();
-            double distance = player.distanceTo(ship);
-            final int displayIndex = i + 1;
-
-            source.sendSuccess(() -> Component.literal(
-                            String.format("  #%d  Class:%d  Lv:%d  UID:%d  Dist:%.1f",
-                                    displayIndex, shipClassID, shipLevel, shipUID, distance)),
-                    false);
+            var entry = ships.get(i);
+            CacheDataShip record = entry.getValue();
+            BasicEntityShip ship = listShip(source, entry.getKey());
+            boolean active = ship != null && ship.isAlive();
+            String level = "?";
+            if (ship != null) {
+                level = Integer.toString(ship.getLevel());
+            } else if (record.entityNBT != null && record.entityNBT.contains("StateMinor", Tag.TAG_INT_ARRAY)) {
+                int[] minor = record.entityNBT.getIntArray("StateMinor");
+                if (minor.length > ID.M.ShipLevel) level = Integer.toString(minor[ID.M.ShipLevel]);
+            }
+            boolean sunk = record.sunk;
+            String dimension = (active ? ship.level().dimension()
+                    : sunk ? record.sunkDimension : record.dimension).location().toString();
+            BlockPos position = active ? ship.blockPosition() : sunk
+                    ? new BlockPos(record.sunkX, record.sunkY, record.sunkZ)
+                    : new BlockPos(record.posX, record.posY, record.posZ);
+            MutableComponent row = Component.literal(String.format(
+                    "  UID:%d / Class:%d / Lv:%s / %s / %d, %d, %d / ",
+                    entry.getKey(), record.classID, level, dimension, position.getX(), position.getY(), position.getZ()))
+                    .append(Component.translatable("chat.shincolle_kai.roster."
+                            + (active ? "active" : sunk ? "sunk" : "unloaded")));
+            if (op) row.append(" / Owner:" + (record.entityNBT == null ? "" : record.entityNBT.getString("OwnerName")));
+            source.sendSuccess(() -> row, false);
         }
 
         final int finalPage = page;
@@ -117,6 +141,12 @@ public class ShipCmdGetShip {
                 false);
 
         return 1;
+    }
+
+    private static BasicEntityShip listShip(CommandSourceStack source, int uid) {
+        BasicEntityShip ship = ServerDataManager.getShipByUID(uid);
+        if (ship == null) ship = findLoadedShip(source.getServer().getAllLevels(), uid);
+        return ship;
     }
 
     private static int executeGet(CommandSourceStack source, int uid) {
@@ -146,11 +176,88 @@ public class ShipCmdGetShip {
                             "[ShinColle] Teleported ship UID " + uid + " (class " + shipClass + ") to your position."),
                     false);
             return 1;
-        } else {
+        }
+
+        CacheDataShip record = ServerDataManager.getShipWorldData(uid);
+        if (record == null) {
             source.sendFailure(Component.literal(
-                    "[ShinColle] Ship with UID " + uid + " not found in any loaded level."));
+                    "[ShinColle] No saved ship with UID " + uid + "."));
             return 0;
         }
+        if (!record.dimension.equals(player.level().dimension())) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship is in another dimension."));
+            return 0;
+        }
+        if (player.distanceToSqr(record.posX, record.posY, record.posZ) >= 4096D) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship is too far away (must be under 64 blocks)."));
+            return 0;
+        }
+        if (record.sunk || record.gone) {
+            source.sendFailure(Component.literal(record.sunk
+                    ? "[ShinColle] Saved ship is sunk." : "[ShinColle] Saved ship is gone."));
+            return 0;
+        }
+        if (!record.posVerified) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship's position is not verified yet."));
+            return 0;
+        }
+        if (record.entityNBT == null || !record.entityNBT.hasUUID("UUID")) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship has no usable backup."));
+            return 0;
+        }
+        ListTag pos = record.entityNBT.getList("Pos", Tag.TAG_DOUBLE);
+        if (pos.size() != 3 || !Double.isFinite(pos.getDouble(0))
+                || !Double.isFinite(pos.getDouble(1)) || !Double.isFinite(pos.getDouble(2))) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship has no usable position."));
+            return 0;
+        }
+        ChunkPos chunk = new ChunkPos(BlockPos.containing(pos.getDouble(0), pos.getDouble(1), pos.getDouble(2)));
+        ChunkPos recordedChunk = new ChunkPos(new BlockPos(record.posX, record.posY, record.posZ));
+        if (!chunk.equals(recordedChunk)) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship position does not match its backup."));
+            return 0;
+        }
+        if (!player.serverLevel().areEntitiesLoaded(chunk.toLong())) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship's entities are not loaded yet."));
+            return 0;
+        }
+        UUID backupUUID = record.entityNBT.getUUID("UUID");
+        for (ServerLevel level : source.getServer().getAllLevels()) {
+            for (Entity entity : level.getEntities().getAll()) {
+                if (entity.getUUID().equals(backupUUID)) {
+                    source.sendFailure(Component.literal("[ShinColle] Saved ship is already loaded."));
+                    return 0;
+                }
+            }
+        }
+        EntityType<?> type = ShipSpawnEgg.getEntityTypeForClass(record.classID);
+        Entity restored = type == null ? null : type.create(player.serverLevel());
+        if (!(restored instanceof BasicEntityShip recovered)) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship has an unknown class."));
+            return 0;
+        }
+        try {
+            recovered.load(record.entityNBT.copy());
+        } catch (RuntimeException failure) {
+            source.sendFailure(Component.literal("[ShinColle] Could not read saved ship backup."));
+            return 0;
+        }
+        if (recovered.getShipUID() != uid) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship backup has a different UID."));
+            return 0;
+        }
+        if (!recovered.getUUID().equals(backupUUID)) {
+            source.sendFailure(Component.literal("[ShinColle] Saved ship backup has a different UUID."));
+            return 0;
+        }
+        recovered.moveTo(player.getX(), player.getY() + 0.5D, player.getZ());
+        if (!player.serverLevel().addFreshEntity(recovered)) {
+            source.sendFailure(Component.literal("[ShinColle] Could not restore saved ship (duplicate UUID)."));
+            return 0;
+        }
+        ServerDataManager.updateShipID(recovered);
+        source.sendSuccess(() -> Component.literal("[ShinColle] Restored ship UID " + uid + " to your position."), false);
+        return 1;
     }
 
     private static BasicEntityShip findLoadedShip(Iterable<ServerLevel> levels, int uid) {

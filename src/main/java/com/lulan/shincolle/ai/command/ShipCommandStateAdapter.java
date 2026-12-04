@@ -79,6 +79,9 @@ public final class ShipCommandStateAdapter {
 
     /** Reconcile task/config/load changes before the goals can execute an old station's plan. */
     public void reconcileFishing() {
+        // This may be the first server access after a load; decode the state before reading it.
+        initialize();
+        if (state == null) return;
         if (!FishingStationPolicy.shouldEnd(state.movement(),
                 ship.getStateMinor(ID.M.Task) == 2 && ConfigHandler.enableTask[1])) return;
         apply(new CommandIssuer.Ship(ShipTransitionReason.FISHING_DISABLED), new CommandStateOp.EndMovement());
@@ -250,7 +253,7 @@ public final class ShipCommandStateAdapter {
         if (ship.getStateFlag(ID.F.NoFuel)) return;
         ship.applyEmotesReaction(5);
         MovementBody body = ship.getVehicle() instanceof BasicEntityMount ? MovementBody.VEHICLE : MovementBody.SELF;
-        ShipMovementExecutor.run(ship, MovementPlan.of(new MovementStep.PathTo(body,
+        ShipMovementExecutor.runGuardCommand(ship, MovementPlan.of(new MovementStep.PathTo(body,
                 new MovementTarget.Entity(handle(target)), 1D, MovementReason.COMMAND_APPLIED)));
     }
 
@@ -261,14 +264,14 @@ public final class ShipCommandStateAdapter {
         MovementBody body = ship.getVehicle() instanceof BasicEntityMount ? MovementBody.VEHICLE : MovementBody.SELF;
         if (waypoint) {
             // A route ends at the middle of the block, as the arrival check measures it.
-            ShipMovementExecutor.run(ship, MovementPlan.of(new MovementStep.PathTo(body,
+            ShipMovementExecutor.runGuardCommand(ship, MovementPlan.of(new MovementStep.PathTo(body,
                     new MovementTarget.Point(new MovementPoint(x + 0.5D, y, z + 0.5D)), 1D,
                     MovementReason.WAYPOINT_ADVANCED)));
             return;
         }
         ship.applyEmotesReaction(5);
         MovementPoint point = new MovementPoint(x, y, z);
-        ShipMovementExecutor.run(ship, MovementPlan.of(new MovementStep.PathTo(body, new MovementTarget.Point(point),
+        ShipMovementExecutor.runGuardCommand(ship, MovementPlan.of(new MovementStep.PathTo(body, new MovementTarget.Point(point),
                 1D, MovementReason.COMMAND_APPLIED)));
         ShipMovementExecutor.look(ship, body, new LookRequest(new MovementTarget.Point(point), 30F, 40F,
                 LookReason.COMMAND_APPLIED));
@@ -307,12 +310,12 @@ public final class ShipCommandStateAdapter {
     }
 
     private Entity resolve(TargetHandle target) {
-        return ship.level() instanceof ServerLevel server ? new MinecraftTargetResolver(server).resolve(target).orElse(null)
+        return ship.level() instanceof ServerLevel server ? MinecraftTargetResolver.resolveEntity(server, target)
                 : null;
     }
 
     public static TargetHandle handle(Entity target) {
-        return new TargetHandle(target.getUUID(), dimension(target.level().dimension()));
+        return com.lulan.shincolle.ai.observation.MinecraftEntityObservationAdapter.handleOf(target);
     }
 
     private static DimensionKey dimension(ResourceKey<Level> key) {
@@ -320,7 +323,7 @@ public final class ShipCommandStateAdapter {
     }
 
     private static DimensionKey dimension(ResourceLocation id) {
-        return new DimensionKey(id.getNamespace(), id.getPath());
+        return com.lulan.shincolle.ai.observation.MinecraftEntityObservationAdapter.dimensionKey(id);
     }
 
     private static ResourceKey<Level> levelKey(DimensionKey key) {

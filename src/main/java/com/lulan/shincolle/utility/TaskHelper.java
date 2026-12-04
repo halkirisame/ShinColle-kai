@@ -194,6 +194,10 @@ public class TaskHelper {
             if (maxtimes < 0)
                 break;
 
+            // Withdraw only when this craft can actually finish. Pulling what is available
+            // first left a half-filled grid behind whenever one ingredient was missing.
+            if (!canCraftOnce(chest, invShip, recipe, checkMetadata, checkNbt, checkOreTag))
+                break;
 
             // move materials from chest to ship's inventory slot 12~20
             for (int i = 0; i < 9; i++) {
@@ -844,7 +848,7 @@ public class TaskHelper {
 
     /** Compatibility entry; the resource gate owns permission, schedules and success notification. */
     public static void onUpdatePumping(BasicEntityShip ship) {
-        com.lulan.shincolle.ai.ShipResourceGate.tickPump(ship);
+        com.lulan.shincolle.ai.ShipResourceGate.tickPumpStep(ship);
     }
 
     public enum PumpXpResult { NO_OP, COMMITTED, EXTERNAL_CONTRACT_VIOLATION }
@@ -968,6 +972,60 @@ public class TaskHelper {
     }
 
     /**
+     * Whether one craft has every ingredient it needs in the available cargo grid.
+     * <p>
+     * This is a simulation only: it counts the chest stock that matches each still-empty grid
+     * position (aggregated across positions, so three of the same ingredient require three
+     * items) without moving anything. A missing ingredient, a locked grid slot, a grid position
+     * holding a stack the recipe does not want, or a candidate stack the chest refuses to
+     * extract rejects the craft. A full output chest is not a reason to stop: the result keeps
+     * its existing ground-drop fallback.
+     */
+    private static boolean canCraftOnce(IItemHandler chest, CapaShipInventory inv, InventoryCraftingFake recipe,
+                                        boolean checkMetadata, boolean checkNbt, boolean checkOreTag) {
+        int[] available = new int[chest.getSlots()];
+        for (int slot = 0; slot < available.length; slot++) {
+            ItemStack visible = chest.getStackInSlot(slot);
+            if (visible.isEmpty() || chest.extractItem(slot, 1, true).isEmpty())
+                continue;
+            available[slot] = visible.getCount();
+        }
+
+        for (int i = 0; i < 9; i++) {
+            int gridSlot = i + 12;
+            if (!inv.isSlotAvailable(gridSlot))
+                return false;
+
+            ItemStack needed = recipe.getItem(i);
+            ItemStack present = inv.getStackInSlot(gridSlot);
+            if (!present.isEmpty()) {
+                if (needed.isEmpty()
+                        || !InventoryHelper.matchTargetItem(present, needed, checkMetadata, checkNbt, checkOreTag))
+                    return false;
+                continue;
+            }
+            if (needed.isEmpty())
+                continue;
+
+            boolean supplied = false;
+            for (int slot = 0; slot < available.length; slot++) {
+                if (available[slot] <= 0)
+                    continue;
+                if (!InventoryHelper.matchTargetItem(chest.getStackInSlot(slot), needed,
+                        checkMetadata, checkNbt, checkOreTag))
+                    continue;
+                available[slot]--;
+                supplied = true;
+                break;
+            }
+            if (!supplied)
+                return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Find slot in ship inventory matching target item, excluding specific slots.
      */
     private static int findMatchingSlot(CapaShipInventory inv, ItemStack target, int... excludeSlots) {
@@ -979,7 +1037,12 @@ public class TaskHelper {
      */
     private static int findMatchingSlot(CapaShipInventory inv, ItemStack target,
                                         boolean checkMetadata, boolean checkNbt, boolean checkOreTag, int... excludeSlots) {
-        for (int i = 0; i < inv.getSlots(); i++) {
+        // Equipment slots and locked inventory pages are never a task station's source:
+        // taking from them moved worn cannons or drums into a furnace or crafting chest.
+        for (int i = Math.min(CapaShipInventory.EquipSlots, inv.getSlots()); i < inv.getSlots(); i++) {
+            if (!inv.isSlotAvailable(i))
+                continue;
+
             boolean excluded = false;
             for (int ex : excludeSlots) {
                 if (i == ex) {

@@ -47,6 +47,11 @@ public class EntityDestroyerAkatsukiMob extends BasicEntityShipHostile implement
     }
 
     @Override
+    protected boolean hasSearchlight() {
+        return true;
+    }
+
+    @Override
     public void setSizeWithScaleLevel() {
         switch (this.getScaleLevel()) {
             case 3:

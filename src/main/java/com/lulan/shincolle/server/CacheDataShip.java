@@ -22,6 +22,8 @@ public class CacheDataShip {
     public int classID;
     public boolean isDead;
     public boolean gone;
+    /** True when the recorded position was taken at a chunk-unload or server-save boundary. */
+    public boolean posVerified;
     public int posX;
     public int posY;
     public int posZ;

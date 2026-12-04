@@ -6,8 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -40,81 +38,47 @@ public class ModelTakoyaki extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        PartDefinition bodyMain = partdefinition.addOrReplaceChild("BodyMain",
-                CubeListBuilder.create().texOffs(76, 42)
-                        .addBox(-6.5F, -6.4F, -6.5F, 13, 9, 13),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, -0.3491F, 0.0F, 0.0F));
+        PartDefinition bodyMain = addBox(partdefinition, "BodyMain", 76, 42,
+                -6.5F, -6.4F, -6.5F, 13, 9, 13, 0.0F, 0.0F, 0.0F, -0.3491F, 0.0F, 0.0F);
 
         // Body1 (child of BodyMain)
-        bodyMain.addOrReplaceChild("Body1",
-                CubeListBuilder.create().texOffs(76, 19)
-                        .addBox(-5.0F, -4.3F, -8.0F, 10, 7, 16),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        addBox(bodyMain, "Body1", 76, 19, -5.0F, -4.3F, -8.0F, 10, 7, 16, 0.0F, 0.0F, 0.0F);
 
         // JawMain (child of BodyMain)
-        PartDefinition jawMain = bodyMain.addOrReplaceChild("JawMain",
-                CubeListBuilder.create().texOffs(0, 38)
-                        .addBox(-6.5F, -1.1F, -8.0F, 13, 6, 13),
-                PartPose.offsetAndRotation(0.0F, 3.5F, 3.0F, 1.3F, 0.0F, 0.0F));
+        PartDefinition jawMain = addBox(bodyMain, "JawMain", 0, 38,
+                -6.5F, -1.1F, -8.0F, 13, 6, 13, 0.0F, 3.5F, 3.0F, 1.3F, 0.0F, 0.0F);
 
         // Jaw1 (child of JawMain)
-        jawMain.addOrReplaceChild("Jaw1",
-                CubeListBuilder.create().texOffs(0, 17)
-                        .addBox(-5.0F, 0.0F, 0.0F, 10, 5, 16),
-                PartPose.offset(0.0F, -1.2F, -9.5F));
+        addBox(jawMain, "Jaw1", 0, 17, -5.0F, 0.0F, 0.0F, 10, 5, 16, 0.0F, -1.2F, -9.5F);
 
         // Jaw2 (child of JawMain)
-        jawMain.addOrReplaceChild("Jaw2",
-                CubeListBuilder.create().texOffs(0, 2)
-                        .addBox(-8.0F, 0.0F, 0.0F, 16, 5, 10),
-                PartPose.offset(0.0F, -1.0F, -6.5F));
+        addBox(jawMain, "Jaw2", 0, 2, -8.0F, 0.0F, 0.0F, 16, 5, 10, 0.0F, -1.0F, -6.5F);
 
         // Jaw3 (child of JawMain)
-        jawMain.addOrReplaceChild("Jaw3",
-                CubeListBuilder.create().texOffs(42, 0)
-                        .addBox(-5.0F, 5.0F, -5.5F, 10, 2, 9),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        addBox(jawMain, "Jaw3", 42, 0, -5.0F, 5.0F, -5.5F, 10, 2, 9, 0.0F, 0.0F, 0.0F);
 
         // Tongue (child of JawMain)
-        jawMain.addOrReplaceChild("Tongue",
-                CubeListBuilder.create().texOffs(50, 39)
-                        .addBox(-4.5F, 0.0F, -7.0F, 9, 3, 7),
-                PartPose.offsetAndRotation(0.0F, -2.0F, 0.5F, -0.0873F, 0.0F, 0.0F));
+        addBox(jawMain, "Tongue", 50, 39, -4.5F, 0.0F, -7.0F, 9, 3, 7, 0.0F, -2.0F, 0.5F, -0.0873F, 0.0F, 0.0F);
 
         // Body3 (child of BodyMain)
-        bodyMain.addOrReplaceChild("Body3",
-                CubeListBuilder.create().texOffs(76, 1)
-                        .addBox(-8.0F, -5.0F, -5.0F, 16, 8, 10),
-                PartPose.offset(0.0F, -0.5F, 0.0F));
+        addBox(bodyMain, "Body3", 76, 1, -8.0F, -5.0F, -5.0F, 16, 8, 10, 0.0F, -0.5F, 0.0F);
 
         // Body2 (child of BodyMain)
-        bodyMain.addOrReplaceChild("Body2",
-                CubeListBuilder.create().texOffs(54, 19)
-                        .addBox(-5.0F, -8.5F, -4.5F, 10, 2, 9),
-                PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -0.0136F));
+        addBox(bodyMain, "Body2", 54, 19, -5.0F, -8.5F, -4.5F, 10, 2, 9, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -0.0136F);
 
         // EarL (child of BodyMain, mirrored)
-        bodyMain.addOrReplaceChild("EarL",
-                CubeListBuilder.create().texOffs(114, 20).mirror()
-                        .addBox(-2.0F, -8.0F, -1.5F, 4, 8, 3),
-                PartPose.offsetAndRotation(5.5F, -4.5F, 3.0F, -0.5236F, -0.5236F, 0.7854F));
+        addMirroredBox(bodyMain, "EarL", 114, 20,
+                -2.0F, -8.0F, -1.5F, 4, 8, 3, 5.5F, -4.5F, 3.0F, -0.5236F, -0.5236F, 0.7854F);
 
         // EarR (child of BodyMain)
-        bodyMain.addOrReplaceChild("EarR",
-                CubeListBuilder.create().texOffs(114, 20)
-                        .addBox(-2.0F, -8.0F, -1.5F, 4, 8, 3),
-                PartPose.offsetAndRotation(-5.5F, -4.5F, 3.0F, -0.5236F, 0.5236F, -0.7854F));
+        addBox(bodyMain, "EarR", 114, 20,
+                -2.0F, -8.0F, -1.5F, 4, 8, 3, -5.5F, -4.5F, 3.0F, -0.5236F, 0.5236F, -0.7854F);
 
         // GlowBodyMain (scaffold for glow)
-        PartDefinition glowBodyMain = partdefinition.addOrReplaceChild("GlowBodyMain",
-                CubeListBuilder.create(), PartPose.offset(0.0F, 0.0F, 0.0F));
+        PartDefinition glowBodyMain = addEmpty(partdefinition, "GlowBodyMain", 0.0F, 0.0F, 0.0F);
 
         // EyeL (child of GlowBodyMain - glow)
-        glowBodyMain.addOrReplaceChild("EyeL",
-                CubeListBuilder.create().texOffs(65, 50)
-                        .addBox(0.0F, -3.0F, -3.0F, 0, 5, 5),
-                PartPose.offsetAndRotation(8.1F, -3.3F, 0.5F, -0.1745F, 0.0F, 0.0F));
+        addBox(glowBodyMain, "EyeL", 65, 50, 0.0F, -3.0F, -3.0F, 0, 5, 5, 8.1F, -3.3F, 0.5F, -0.1745F, 0.0F, 0.0F);
 
         return LayerDefinition.create(meshdefinition, 128, 64);
     }
@@ -136,17 +100,8 @@ public class ModelTakoyaki extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-
-        // Main body
-        this.BodyMain.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-
-        // Glow parts (full brightness)
-        this.GlowBodyMain.render(poseStack, buffer, 0xF000F0, packedOverlay, red, green, blue, alpha);
-
-        poseStack.popPose();
+        this.renderScaledModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.BodyMain, this.GlowBodyMain);
     }
 
     // No face system - override all as no-ops

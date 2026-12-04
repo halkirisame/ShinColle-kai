@@ -34,6 +34,7 @@ import com.lulan.shincolle.capability.CapaShipSavedValues;
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.entity.hime.EntityNorthernHime;
 import com.lulan.shincolle.entity.hime.EntitySSNH;
 import com.lulan.shincolle.entity.hime.HimeRiding;
@@ -102,6 +103,8 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.world.ForgeChunkManager;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -263,6 +266,8 @@ public abstract class BasicEntityShip extends TamableAnimal
     private final ShipMovementExecutor shipMovementExecutor = new ShipMovementExecutor();
     private boolean isUpdated;
     private int updateTime = 16;
+    /** Non-persistent count of combat actions that reached resource spending; see {@link #setCombatTick}. */
+    private int combatActionSeq;
     protected BasicEntityShip(EntityType<? extends BasicEntityShip> type, Level level) {
         super(type, level);
         this.noCulling = true;
@@ -609,6 +614,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     public void readAdditionalSaveData(CompoundTag nbt) {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         if (this.targetAuthorityGoal != null) this.targetAuthorityGoal.clearOwnerAssist();
         this.hasPreviousTravelSample = false;
         this.grudgeCarry = 0F;
@@ -650,6 +656,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     protected void setLevel(Level level) {
+        if (this.level() != level) com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         if (this.level() != null && !this.level().dimension().equals(level.dimension())) {
             this.hasPreviousTravelSample = false;
             com.lulan.shincolle.ai.ShipCraneStateAdapter.reset(this);
@@ -695,7 +702,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
         // client side
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.tick(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.shipAmbientTick(this));
             // Pointer visualization (legacy behavior): owner holding pointer mode 0-2
             // periodically shows team circles on this ship and guard target.
             updateClientPointerIndicator();
@@ -874,7 +881,7 @@ public abstract class BasicEntityShip extends TamableAnimal
             updateServerTimer();
             updateBothSideTimer();
 
-            com.lulan.shincolle.ai.ShipResourceGate.tickPump(this);
+            com.lulan.shincolle.ai.ShipResourceGate.tickPumpStep(this);
 
             // register/update ship ID and owner ID in ServerDataManager
             updateShipCacheData(false);
@@ -1452,6 +1459,23 @@ public abstract class BasicEntityShip extends TamableAnimal
     public boolean attackEntityWithHeavyAmmo(Entity target) {
         if (RuBurstAttackGate.supported(this)) return RuBurstAttackGate.start(this, target);
         if (ShipSkillAttackGate.running(this)) return false;
+        if (ShipSkillAttackGate.supported(this)) {
+            // The skill gate decides before the shot is charged: a refused gate (for example
+            // the manual heavy skill used from a mount) must spend no ammo, grudge or morale.
+            if (!ShipSkillAttackGate.heavy(this, target)) return false;
+            if (!decrAmmoNum(1, this.getAmmoConsumption())) {
+                // Lost the race for ammo after the sequence started; leave no running skill.
+                ShipSkillAttackGate.cancel(this);
+                return false;
+            }
+            addShipExp(ConfigHandler.expGain[2]);
+            decrGrudgeNum(ConfigHandler.consumeGrudgeAction[1]);
+            decrMorale(2);
+            setCombatTick(this.tickCount);
+            applyEmotesReaction(3);
+            flareTarget(target);
+            return true;
+        }
         if (!decrAmmoNum(1, this.getAmmoConsumption()))
             return false;
 
@@ -1461,15 +1485,6 @@ public abstract class BasicEntityShip extends TamableAnimal
         setCombatTick(this.tickCount);
 
         float atk = getAttackBaseDamage(2, target);
-
-        if (ShipSkillAttackGate.supported(this)) {
-            boolean attacked = ShipSkillAttackGate.heavy(this, target);
-            if (attacked) {
-                applyEmotesReaction(3);
-                flareTarget(target);
-            }
-            return attacked;
-        }
 
         // play attack sound
         applySoundAtAttacker(2, target);
@@ -2589,12 +2604,14 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     /** Partial goal registration may still lack the melee executor. */
     private void addMeleeGoalIfMissing() {
-        if (this.goalSelector.getAvailableGoals().isEmpty()) return;
-        boolean present = this.goalSelector.getAvailableGoals().stream()
-                .anyMatch(wrapped -> wrapped.getGoal() instanceof ShipAttackOnCollideGoal);
-        if (!present) {
-            this.goalSelector.addGoal(15, new ShipAttackOnCollideGoal(this, 1.0D));
+        var goals = this.goalSelector.getAvailableGoals();
+        if (goals.isEmpty()) return;
+        for (var wrapped : goals) {
+            if (wrapped.getGoal() instanceof ShipAttackOnCollideGoal) {
+                return;
+            }
         }
+        this.goalSelector.addGoal(15, new ShipAttackOnCollideGoal(this, 1.0D));
     }
 
     @Override
@@ -3352,6 +3369,15 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     public void setCombatTick(int par1) {
         this.StateTimer[ID.T.LastCombat] = par1;
+        this.combatActionSeq++;
+    }
+
+    /**
+     * Counts the combat actions that reached resource spending. A caller that receives a failed
+     * attack can compare this before and after to tell a pre-spend refusal from a spent action.
+     */
+    public int getCombatActionSeq() {
+        return this.combatActionSeq;
     }
 
     public int getHitHeight() {
@@ -3443,6 +3469,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     public void removeVehicle() {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         Entity vehicle = this.getVehicle();
         this.recentlyDismountedVanillaVehicle = null;
         super.removeVehicle();
@@ -3943,6 +3970,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     public void die(DamageSource source) {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         this.clearChunkLoader();
         com.lulan.shincolle.ai.ShipCraneStateAdapter.reset(this);
         RuBurstAttackGate.ended(this, com.lulan.shincolle.ai.domain.combat.RuBurstDecision.Reason.NOT_ALIVE);
@@ -3990,7 +4018,7 @@ public abstract class BasicEntityShip extends TamableAnimal
         ++this.deathTime;
 
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.death(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.shipAmbientDeath(this));
         }
 
         if (this.deathTime >= ConfigHandler.deathTime()) {
@@ -4242,6 +4270,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     protected void removeAfterChangingDimensions() {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         this.clearChunkLoader();
         if (this.targetAuthorityGoal != null) this.targetAuthorityGoal.clearOwnerAssist();
         com.lulan.shincolle.handler.ShipFollowRecallHandler.cancelShip(this,
@@ -4252,6 +4281,7 @@ public abstract class BasicEntityShip extends TamableAnimal
 
     @Override
     public void remove(RemovalReason reason) {
+        com.lulan.shincolle.ai.MountedMovementHandle.invalidate(this);
         if (this.targetAuthorityGoal != null) this.targetAuthorityGoal.clearOwnerAssist();
         com.lulan.shincolle.ai.ShipCraneStateAdapter.reset(this);
         if (reason.shouldDestroy()) {
@@ -4508,6 +4538,13 @@ public abstract class BasicEntityShip extends TamableAnimal
     @Override
     public void onRemovedFromWorld() {
         clearChunkLoader();
+        // Chunk unload and its earlier HIDDEN transition are the last points where the saved
+        // position is the entity's real one; death, discard and dimension transfer keep their
+        // own cache updates and are excluded.
+        if (!this.level().isClientSide() && ServerDataManager.isInitialized() && this.getShipUID() > 0
+                && (this.getRemovalReason() == null || this.getRemovalReason() == RemovalReason.UNLOADED_TO_CHUNK)) {
+            ServerDataManager.updateShipID(this, true);
+        }
         super.onRemovedFromWorld();
     }
 
@@ -4689,14 +4726,11 @@ public abstract class BasicEntityShip extends TamableAnimal
         if (this.getStateFlag(ID.F.NoFuel) || !this.isAlive())
             return;
 
-        // check if it's night time (using raw day time ticks)
-        int time = (int) (this.level().getDayTime() % 24000L);
-        if (time < 12500 || time > 23500)
-            return;
-
-        // place light block at ship position
-        BlockPos pos = this.blockPosition().above(2);
-        BlockHelper.placeSearchlight(this.level(), pos);
+        BlockPos pos = this.blockPosition();
+        if (this.level().getMaxLocalRawBrightness(pos) < 11)
+            BlockHelper.placeLightBlock(this.level(), pos);
+        else
+            BlockHelper.updateNearbyLightBlock(this.level(), pos);
     }
 
     /**
@@ -4828,7 +4862,7 @@ public abstract class BasicEntityShip extends TamableAnimal
                                     0, (byte) type}),
                     this);
         } else {
-            ParticleHelper.spawnEmotionParticle(this, type);
+            ParticleHelper.spawnEmotionParticle(this, h, 0, type);
         }
     }
 

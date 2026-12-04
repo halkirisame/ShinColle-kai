@@ -6,6 +6,8 @@ import com.lulan.shincolle.ai.command.ShipCommandStateAdapter;
 import com.lulan.shincolle.ai.domain.movement.FleeMovePlanner;
 import com.lulan.shincolle.ai.domain.movement.FleeStay;
 import com.lulan.shincolle.ai.domain.movement.MovementBody;
+import com.lulan.shincolle.ai.domain.movement.MountedMovementToken;
+import com.lulan.shincolle.ai.domain.movement.MovementReason;
 import com.lulan.shincolle.ai.domain.movement.MovementPoint;
 import com.lulan.shincolle.ai.domain.movement.MovementState;
 import com.lulan.shincolle.ai.domain.movement.PlannedMove;
@@ -35,6 +37,8 @@ public class ShipFleeGoal extends Goal {
     private MovementState.Flee move = FleeMovePlanner.start();
     /** NEW: whether the ship is getting anywhere on its way back. */
     private StuckState stuck = StuckState.NONE;
+    private MountedMovementHandle mounted;
+    private boolean mountedPeriod;
 
     public ShipFleeGoal(BasicEntityShip ship) {
         this.ship = ship;
@@ -43,18 +47,26 @@ public class ShipFleeGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (this.ship.getVehicle() instanceof BasicEntityMount body && !MountedMovementHandle.matches(this.ship, body)) {
+            return false;
+        }
         if (ShipActionGate.blocked(this.ship, ActionKind.MOVEMENT)) return false;
         return newShouldWalk(false);
     }
 
     @Override
     public boolean canContinueToUse() {
+        if (this.mountedPeriod != (this.ship.getVehicle() instanceof BasicEntityMount)
+                || this.mountedPeriod && (this.mounted == null || !this.mounted.binding().valid())) return false;
         if (ShipActionGate.blocked(this.ship, ActionKind.MOVEMENT)) return false;
         return newShouldWalk(true);
     }
 
     @Override
     public void start() {
+        this.mountedPeriod = this.ship.getVehicle() instanceof BasicEntityMount;
+        this.mounted = this.mountedPeriod
+                ? MountedMovementHandle.begin(this.ship, MountedMovementToken.Origin.FLEE) : null;
         this.owner = resolveOwner();
         this.move = FleeMovePlanner.start();
         this.stuck = StuckState.NONE;
@@ -63,7 +75,12 @@ public class ShipFleeGoal extends Goal {
     @Override
     public void stop() {
         this.owner = null;
-        ShipMovementExecutor.run(this.ship, ShipMovementExecutor.GOAL_STOPPED);
+        if (this.mountedPeriod) {
+            ShipMovementExecutor.stopMounted(this.ship, this.mounted, MovementReason.GOAL_STOPPED);
+            this.mounted = null;
+        } else {
+            ShipMovementExecutor.run(this.ship, ShipMovementExecutor.GOAL_STOPPED);
+        }
     }
 
     @Override
@@ -94,7 +111,8 @@ public class ShipFleeGoal extends Goal {
                         this.stuck);
         PlannedMove<MovementState.Flee> planned = FleeMovePlanner.tick(this.move, facts);
         this.move = planned.state();
-        ShipMovementExecutor.run(this.ship, planned.plan());
+        if (body == MovementBody.VEHICLE) ShipMovementExecutor.runMounted(this.ship, planned.plan(), this.mounted);
+        else ShipMovementExecutor.run(this.ship, planned.plan());
     }
 
     /** NEW: while fleeing, walk back only when the ship has drifted away from its owner. */

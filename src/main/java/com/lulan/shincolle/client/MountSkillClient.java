@@ -49,6 +49,14 @@ public final class MountSkillClient {
 
     private MountSkillClient() { }
 
+    /** Clears held-key and throttle state so a new connection starts clean. */
+    public static void reset() {
+        Arrays.fill(SCAN_DOWN, false);
+        Arrays.fill(CLICKED, false);
+        sampleCooldown = 0;
+        sampledHost = null;
+    }
+
     private static BasicEntityShip activeHost(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.screen != null || mc.getOverlay() != null || !mc.isWindowActive()) return null;
         return ShipSkillHandler.controlledHost(mc.player);

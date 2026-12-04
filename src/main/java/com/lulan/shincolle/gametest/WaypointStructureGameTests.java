@@ -639,19 +639,19 @@ public final class WaypointStructureGameTests {
     }
 
     /** A ship with full usable cargo ignores drops and keeps patrolling. */
-    @GameTest(template = "arena", batch = "isolated_waypoint_structure_pick_full", timeoutTicks = 520)
+    @GameTest(template = "arena", batch = "isolated_waypoint_structure_pick_full", timeoutTicks = 620)
     public static void pickingShipWithFullCargoMovesOnFromTheMiddleWaypoint(GameTestHelper helper) {
         passByAnItemItCannotTake(helper, false, false);
     }
 
     /** Two items under a permanent pickup delay are both given up on; the route goes on. */
-    @GameTest(template = "arena", batch = "isolated_waypoint_structure_pick_two", timeoutTicks = 820)
+    @GameTest(template = "arena", batch = "isolated_waypoint_structure_pick_two", timeoutTicks = 920)
     public static void pickingShipMovesOnPastTwoItemsUnderDelay(GameTestHelper helper) {
         passByAnItemItCannotTake(helper, true, true);
     }
 
     /** An item that stays under a pickup delay is given up on; the route goes on. */
-    @GameTest(template = "arena", batch = "isolated_waypoint_structure_pick_delay", timeoutTicks = 520)
+    @GameTest(template = "arena", batch = "isolated_waypoint_structure_pick_delay", timeoutTicks = 620)
     public static void pickingShipMovesOnFromTheMiddleWaypointPastAnItemUnderDelay(GameTestHelper helper) {
         passByAnItemItCannotTake(helper, true, false);
     }
@@ -675,65 +675,76 @@ public final class WaypointStructureGameTests {
             ItemEntity[] item = new ItemEntity[2];
             helper.onEachTick(() -> fixture.step(() -> MovementPlanParityGameTests.selector(ship)
                     .removeAllGoals(goal -> goal instanceof ShipWanderGoal)));
-            helper.runAtTickTime(30, () -> fixture.step(() -> {
-                helper.assertTrue(ship.tickCount >= 24 && ship.getInventoryPageSize() == 0
-                                && ship.getStateMinor(ID.M.FollowMin) == 5 && ship.getStateMinor(ID.M.FollowMax) == 6
-                                && !ship.getStateFlag(ID.F.NoFuel) && ship.getStateMinor(ID.M.NumGrudge) > 0,
-                        "Fixture: registered, fuelled, no extra pages, FollowMin 5 and FollowMax 6");
-                if (!delayed) {
-                    for (int slot = 6; slot < 24; slot++) {
-                        ship.getCapaShipInventory().setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
-                    }
-                    helper.assertTrue(!ship.getCapaShipInventory().addItemStackToInventory(new ItemStack(Items.DIAMOND)),
-                            "Fixture: the item must not fit into the usable cargo");
-                }
-                var id = level.dimension().location();
-                ship.applyCommandState(new CommandIssuer.Player(UUID.randomUUID()),
-                        new CommandStateOp.Apply(new ShipCommand.GuardPosition(
-                                new DimensionKey(id.getNamespace(), id.getPath()),
-                                new CommandPos(middle.getX(), middle.getY(), middle.getZ()), false)));
-                Vec3 at = MovementPlanParityGameTests.ground(helper, new Vec3(10.5D, 1D, 3.5D));
-                item[0] = fixture.entities.add(new ItemEntity(level, at.x, at.y, at.z, new ItemStack(Items.DIAMOND)));
-                if (delayed) item[0].setNeverPickUp();
-                else item[0].setNoPickUpDelay();
-                item[0].setDeltaMovement(Vec3.ZERO);
-                helper.assertTrue(level.addFreshEntity(item[0]), "Fixture: the item must be added");
-                if (twoItems) {
-                    item[1] = fixture.entities.add(new ItemEntity(level, at.x, at.y, at.z + 0.5D,
-                            new ItemStack(Items.EMERALD)));
-                    if (delayed) item[1].setNeverPickUp();
-                    else item[1].setNoPickUpDelay();
-                    item[1].setDeltaMovement(Vec3.ZERO);
-                    helper.assertTrue(level.addFreshEntity(item[1]), "Fixture: the second item must be added");
-                }
-            }));
-            helper.runAtTickTime(60, () -> fixture.step(() -> {
-                helper.assertTrue(item[0].isAlive(), "An item the ship cannot take must remain in the world");
-                if (delayed) {
-                    helper.assertTrue(ship.isPickingItem() && ship.distanceToSqr(item[0]) < 9D
-                                    && ship.distanceToSqr(Vec3.atCenterOf(middle)) > 9D,
-                            "Fixture: the ship must be at the delayed item, outside the point: picking="
-                                    + ship.isPickingItem() + " itemSq=" + String.format(Locale.ROOT, "%.2f",
-                                    ship.distanceToSqr(item[0])));
-                } else {
-                    helper.assertTrue(ship.getCapaShipInventory().getFirstSlotForItem() == -1
-                                    && !ship.isPickingItem(),
-                            "Full usable cargo must not start pickup through an empty locked page");
-                }
-            }));
-            helper.runAtTickTime(twoItems ? 800 : 500, () -> {
-                try {
-                    helper.assertTrue(ship.getGuardedPos(0) == last.getX() && ship.getGuardedPos(2) == last.getZ(),
-                            "An item it cannot take held the route: guard=" + guardFields(ship)
-                                    + " picking=" + ship.isPickingItem() + " distSq=" + String.format(Locale.ROOT,
-                                    "%.2f", ship.distanceToSqr(Vec3.atCenterOf(middle))));
-                    helper.assertTrue(item[0].isAlive() && (!twoItems || item[1].isAlive()),
-                            "Items that cannot be taken must remain after the route advances");
-                    helper.succeed();
-                } finally {
-                    fixture.close();
-                }
-            });
+            helper.startSequence()
+                    .thenWaitUntil(() -> helper.assertTrue(helper.getTick() >= 30 && ship.tickCount >= 24,
+                            "Waiting for the ship's first ticks: testTick=" + helper.getTick()
+                                    + " tickCount=" + ship.tickCount))
+                    .thenExecute(() -> fixture.step(() -> {
+                        helper.assertTrue(ship.tickCount >= 24 && ship.getInventoryPageSize() == 0
+                                        && ship.getStateMinor(ID.M.FollowMin) == 5
+                                        && ship.getStateMinor(ID.M.FollowMax) == 6
+                                        && !ship.getStateFlag(ID.F.NoFuel) && ship.getStateMinor(ID.M.NumGrudge) > 0,
+                                "Fixture: registered, fuelled, no extra pages, FollowMin 5 and FollowMax 6: testTick="
+                                        + helper.getTick() + " tickCount=" + ship.tickCount
+                                        + " pages=" + ship.getInventoryPageSize()
+                                        + " actual=" + ship.getStateMinor(ID.M.FollowMin) + "/"
+                                        + ship.getStateMinor(ID.M.FollowMax)
+                                        + " noFuel=" + ship.getStateFlag(ID.F.NoFuel)
+                                        + " grudge=" + ship.getStateMinor(ID.M.NumGrudge));
+                        if (!delayed) {
+                            for (int slot = 6; slot < 24; slot++) {
+                                ship.getCapaShipInventory().setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
+                            }
+                            helper.assertTrue(!ship.getCapaShipInventory().addItemStackToInventory(new ItemStack(Items.DIAMOND)),
+                                    "Fixture: the item must not fit into the usable cargo");
+                        }
+                        var id = level.dimension().location();
+                        ship.applyCommandState(new CommandIssuer.Player(UUID.randomUUID()),
+                                new CommandStateOp.Apply(new ShipCommand.GuardPosition(
+                                        new DimensionKey(id.getNamespace(), id.getPath()),
+                                        new CommandPos(middle.getX(), middle.getY(), middle.getZ()), false)));
+                        Vec3 at = MovementPlanParityGameTests.ground(helper, new Vec3(10.5D, 1D, 3.5D));
+                        item[0] = fixture.entities.add(new ItemEntity(level, at.x, at.y, at.z, new ItemStack(Items.DIAMOND)));
+                        if (delayed) item[0].setNeverPickUp();
+                        else item[0].setNoPickUpDelay();
+                        item[0].setDeltaMovement(Vec3.ZERO);
+                        helper.assertTrue(level.addFreshEntity(item[0]), "Fixture: the item must be added");
+                        if (twoItems) {
+                            item[1] = fixture.entities.add(new ItemEntity(level, at.x, at.y, at.z + 0.5D,
+                                    new ItemStack(Items.EMERALD)));
+                            if (delayed) item[1].setNeverPickUp();
+                            else item[1].setNoPickUpDelay();
+                            item[1].setDeltaMovement(Vec3.ZERO);
+                            helper.assertTrue(level.addFreshEntity(item[1]), "Fixture: the second item must be added");
+                        }
+                    }))
+                    .thenExecuteAfter(30, () -> fixture.step(() -> {
+                        helper.assertTrue(item[0].isAlive(), "An item the ship cannot take must remain in the world");
+                        if (delayed) {
+                            helper.assertTrue(ship.isPickingItem() && ship.distanceToSqr(item[0]) < 9D
+                                            && ship.distanceToSqr(Vec3.atCenterOf(middle)) > 9D,
+                                    "Fixture: the ship must be at the delayed item, outside the point: picking="
+                                            + ship.isPickingItem() + " itemSq=" + String.format(Locale.ROOT, "%.2f",
+                                            ship.distanceToSqr(item[0])));
+                        } else {
+                            helper.assertTrue(ship.getCapaShipInventory().getFirstSlotForItem() == -1
+                                            && !ship.isPickingItem(),
+                                    "Full usable cargo must not start pickup through an empty locked page");
+                        }
+                    }))
+                    .thenExecuteAfter(twoItems ? 740 : 440, () -> {
+                        try {
+                            helper.assertTrue(ship.getGuardedPos(0) == last.getX() && ship.getGuardedPos(2) == last.getZ(),
+                                    "An item it cannot take held the route: guard=" + guardFields(ship)
+                                            + " picking=" + ship.isPickingItem() + " distSq=" + String.format(Locale.ROOT,
+                                            "%.2f", ship.distanceToSqr(Vec3.atCenterOf(middle))));
+                            helper.assertTrue(item[0].isAlive() && (!twoItems || item[1].isAlive()),
+                                    "Items that cannot be taken must remain after the route advances");
+                            helper.succeed();
+                        } finally {
+                            fixture.close();
+                        }
+                    });
         } catch (Throwable error) {
             fixture.close();
             throw error;

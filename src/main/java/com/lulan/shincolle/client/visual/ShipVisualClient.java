@@ -41,4 +41,9 @@ public final class ShipVisualClient {
     public static Attack attacks(Entity entity) {
         return ATTACKS.get(entity);
     }
+
+    public static void reset() {
+        ATTACKS.clear();
+        sequence = 0;
+    }
 }

@@ -5,7 +5,6 @@ import com.lulan.shincolle.reference.Values;
 import com.lulan.shincolle.utility.CalcHelper;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -18,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Quaternionf;
 
 /**
  * SPHERE LIGHT PARTICLE
@@ -36,13 +36,14 @@ public class ParticleSphereLight extends Particle {
 
     private static final ResourceLocation TEXTURE1 = new ResourceLocation(Reference.MOD_ID,
             "textures/particles/particlegradientline.png");
-    private static int NumBeam = 30;
+    private int numBeam = 30;
     private final int particleType;
     private final Entity host;
     private float particleScale;
     private int beamCurrent;
     private float[][] beamPos; // beam position: 0~1: xy, 2~5:RGBA
     private float beamRad, beamSpd, beamThick, beamHeight;
+    private final Quaternionf rotTmp = new Quaternionf();
 
     public ParticleSphereLight(Entity entity, int type, float... parms) {
         super((ClientLevel) entity.level(), 0F, 0F, 0F);
@@ -57,7 +58,7 @@ public class ParticleSphereLight extends Particle {
 
         // particleSetting: 0:all, 1:decr, 2:min -> 3:all, 2:decr, 1:min
         int particleSetting = Minecraft.getInstance().options.particles().get().getId();
-        NumBeam = (3 - particleSetting) * 25;
+        numBeam = (3 - particleSetting) * 25;
 
         switch (type) {
 
@@ -76,7 +77,7 @@ public class ParticleSphereLight extends Particle {
                 this.alpha = parms[7];
                 this.beamHeight = parms[8];
                 this.lifetime = 40;
-                this.beamPos = new float[NumBeam][6];
+                this.beamPos = new float[numBeam][6];
                 this.setPos(entity.getX(), entity.getY() + this.beamHeight, entity.getZ());
                 break;
             case 5:
@@ -90,7 +91,7 @@ public class ParticleSphereLight extends Particle {
                 this.bCol = 0F;
                 this.alpha = 0.8F;
                 this.beamHeight = entity.getBbHeight() * 0.5F;
-                this.beamPos = new float[NumBeam][6];
+                this.beamPos = new float[numBeam][6];
                 this.setPos(entity.getX(), entity.getY() + this.beamHeight, entity.getZ());
                 break;
         }
@@ -108,49 +109,51 @@ public class ParticleSphereLight extends Particle {
         float cy = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
         float cz = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
 
-        RenderSystem.setShaderTexture(0, TEXTURE1);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
-
         // Use model view stack to apply billboard transform
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
-        modelView.translate(cx, cy, cz);
-        modelView.mulPose(Axis.YP.rotationDegrees(-camera.getYRot()));
-        modelView.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
-        modelView.scale(-0.25F, -0.25F, 0.25F);
-        RenderSystem.applyModelViewMatrix();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE1);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            modelView.translate(cx, cy, cz);
+            modelView.mulPose(this.rotTmp.rotationY(-camera.getYRot() * Mth.DEG_TO_RAD));
+            modelView.mulPose(this.rotTmp.rotationX(camera.getXRot() * Mth.DEG_TO_RAD));
+            modelView.scale(-0.25F, -0.25F, 0.25F);
+            RenderSystem.applyModelViewMatrix();
 
-        for (float[] beam : this.beamPos) {
-            if (beam[0] == 0F && beam[1] == 0F)
-                continue;
-            float depth = this.random.nextFloat() * 0.1F;
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-            builder.vertex(this.particleScale * beam[0] - beam[1] * this.beamThick,
-                            this.particleScale * beam[1] + beam[0] * this.beamThick, depth).uv(1F, 1F)
-                    .color(beam[2], beam[3], beam[4], beam[5]).endVertex();
-            builder.vertex(this.particleScale * beam[0], this.particleScale * beam[1], depth).uv(1F, 0F)
-                    .color(beam[2], beam[3], beam[4], beam[5]).endVertex();
-            builder.vertex(beam[0], beam[1], depth).uv(0F, 0F).color(beam[2], beam[3], beam[4], beam[5]).endVertex();
-            builder.vertex(beam[0] - beam[1] * this.beamThick, beam[1] + beam[0] * this.beamThick, depth).uv(0F, 1F)
-                    .color(beam[2], beam[3], beam[4], beam[5]).endVertex();
+            for (float[] beam : this.beamPos) {
+                if (beam[0] == 0F && beam[1] == 0F)
+                    continue;
+                float depth = this.random.nextFloat() * 0.1F;
+
+                builder.vertex(this.particleScale * beam[0] - beam[1] * this.beamThick,
+                                this.particleScale * beam[1] + beam[0] * this.beamThick, depth).uv(1F, 1F)
+                        .color(beam[2], beam[3], beam[4], beam[5]).endVertex();
+                builder.vertex(this.particleScale * beam[0], this.particleScale * beam[1], depth).uv(1F, 0F)
+                        .color(beam[2], beam[3], beam[4], beam[5]).endVertex();
+                builder.vertex(beam[0], beam[1], depth).uv(0F, 0F).color(beam[2], beam[3], beam[4], beam[5]).endVertex();
+                builder.vertex(beam[0] - beam[1] * this.beamThick, beam[1] + beam[0] * this.beamThick, depth).uv(0F, 1F)
+                        .color(beam[2], beam[3], beam[4], beam[5]).endVertex();
+            }
+
+            tesselator.end();
+        } finally {
+            modelView.popPose();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
-
-        tesselator.end();
-
-        modelView.popPose();
-        RenderSystem.applyModelViewMatrix();
-
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableBlend();
     }
 
     @Override
@@ -192,8 +195,13 @@ public class ParticleSphereLight extends Particle {
                                 this.beamRad * (this.random.nextFloat() + 1F),
                                 this.beamRad * (this.random.nextFloat() + 1F),
                                 this.random.nextFloat() * 360F * Values.N.DIV_PI_180, 1F);
-                        this.beamPos[this.beamCurrent] = new float[]{newpos[0], newpos[1], this.rCol, this.gCol,
-                                this.bCol, this.alpha};
+                        float[] slot = this.beamPos[this.beamCurrent];
+                        slot[0] = newpos[0];
+                        slot[1] = newpos[1];
+                        slot[2] = this.rCol;
+                        slot[3] = this.gCol;
+                        slot[4] = this.bCol;
+                        slot[5] = this.alpha;
                         this.beamCurrent++;
                         if (this.beamCurrent >= this.beamPos.length)
                             this.beamCurrent = 0;
@@ -227,8 +235,13 @@ public class ParticleSphereLight extends Particle {
                                 this.beamRad * (this.random.nextFloat() + 1F),
                                 this.beamRad * (this.random.nextFloat() + 1F),
                                 this.random.nextFloat() * 540F * Values.N.DIV_PI_180, 1F);
-                        this.beamPos[this.beamCurrent] = new float[]{newpos[0], newpos[1], this.rCol, this.gCol,
-                                this.bCol, this.alpha};
+                        float[] slot = this.beamPos[this.beamCurrent];
+                        slot[0] = newpos[0];
+                        slot[1] = newpos[1];
+                        slot[2] = this.rCol;
+                        slot[3] = this.gCol;
+                        slot[4] = this.bCol;
+                        slot[5] = this.alpha;
                         this.beamCurrent++;
                         if (this.beamCurrent >= this.beamPos.length)
                             this.beamCurrent = 0;
@@ -262,9 +275,13 @@ public class ParticleSphereLight extends Particle {
                                 this.beamRad * (this.random.nextFloat() + 1F),
                                 this.beamRad * (this.random.nextFloat() + 1F),
                                 this.random.nextFloat() * 360F * Values.N.DIV_PI_180, 1F);
-                        this.beamPos[this.beamCurrent] = new float[]{newpos[0], newpos[1],
-                                this.rCol + this.random.nextFloat() * 0.1F, this.gCol,
-                                this.bCol + this.random.nextFloat() * 0.2F, this.alpha};
+                        float[] slot = this.beamPos[this.beamCurrent];
+                        slot[0] = newpos[0];
+                        slot[1] = newpos[1];
+                        slot[2] = this.rCol + this.random.nextFloat() * 0.1F;
+                        slot[3] = this.gCol;
+                        slot[4] = this.bCol + this.random.nextFloat() * 0.2F;
+                        slot[5] = this.alpha;
                         this.beamCurrent++;
                         if (this.beamCurrent >= this.beamPos.length)
                             this.beamCurrent = 0;

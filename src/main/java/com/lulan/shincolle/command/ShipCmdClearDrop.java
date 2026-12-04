@@ -1,12 +1,12 @@
 package com.lulan.shincolle.command;
 
+import com.lulan.shincolle.entity.other.BasicEntityItem;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Command: /shipcleardrop [range]
  * <p>
- * Clears dropped items (ItemEntity) within the specified range.
+ * Clears special ship drops within horizontal range at all heights.
  * Requires OP level 2.
  */
 public class ShipCmdClearDrop {
@@ -35,13 +35,13 @@ public class ShipCmdClearDrop {
         Vec3 pos = source.getPosition();
 
         AABB searchArea = new AABB(
-                pos.x - range, pos.y - range, pos.z - range,
-                pos.x + range, pos.y + range, pos.z + range);
+                pos.x - range, level.getMinBuildHeight(), pos.z - range,
+                pos.x + range, level.getMaxBuildHeight(), pos.z + range);
 
-        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, searchArea);
+        List<BasicEntityItem> items = level.getEntitiesOfClass(BasicEntityItem.class, searchArea);
 
         int count = items.size();
-        for (ItemEntity item : items) {
+        for (BasicEntityItem item : items) {
             item.discard();
         }
 

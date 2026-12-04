@@ -94,181 +94,90 @@ public class ParticleGradient extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTick) {
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.depthMask(false);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableCull();
 
-        Vec3 camPos = camera.getPosition();
-        float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - camPos.x());
-        float py = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
-        float pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
+            Vec3 camPos = camera.getPosition();
+            float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - camPos.x());
+            float py = (float) (Mth.lerp(partialTick, this.yo, this.y) - camPos.y());
+            float pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            boolean began = false;
 
-        for (float[] grad : this.gradPos) {
-            // too far away or too transparent, skip
-            if (grad[5] < 0.05F)
-                continue;
+            for (float[] grad : this.gradPos) {
+                // too far away or too transparent, skip
+                if (grad[5] < 0.05F)
+                    continue;
 
-            float rad = grad[1] + (grad[0] - grad[1]) * partialTick;
-            float h = (this.gradHFad - grad[6]) / this.gradHFad;
-            if (h < 0.1F)
-                h = 0.1F;
+                if (!began) {
+                    builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                    began = true;
+                }
 
-            // Convert QUAD_STRIP to individual QUADS
-            // Original strip has 10 vertices (5 pairs), forming 4 quads per face (front +
-            // back)
-            // Strip pairs: (bottom, top) for each of 5 corner positions around the ring
+                float rad = grad[1] + (grad[0] - grad[1]) * partialTick;
+                float h = (this.gradHFad - grad[6]) / this.gradHFad;
+                if (h < 0.1F)
+                    h = 0.1F;
 
-            // Pre-calculate the 5 strip vertex pairs (bottom, top) for the front face
-            double[][] stripBottom = new double[5][3];
-            double[][] stripTop = new double[5][3];
-            float[][] stripUV_B = new float[5][2]; // UV for bottom vertices
-            float[][] stripUV_T = new float[5][2]; // UV for top vertices
+                float r = grad[2];
+                float g = grad[3];
+                float b = grad[4];
+                float a = grad[5];
 
-            // pair 0: +x, +z corner
-            stripBottom[0][0] = px + rad;
-            stripBottom[0][1] = py;
-            stripBottom[0][2] = pz + rad;
-            stripTop[0][0] = px + rad * this.gradSlope;
-            stripTop[0][1] = py + this.pScale * h;
-            stripTop[0][2] = pz + rad * this.gradSlope;
-            stripUV_B[0][0] = 0F;
-            stripUV_B[0][1] = 1F;
-            stripUV_T[0][0] = 0F;
-            stripUV_T[0][1] = 0F;
+                float topRad = rad * this.gradSlope;
+                double bXp = px + rad;
+                double bXn = px - rad;
+                double bZp = pz + rad;
+                double bZn = pz - rad;
+                double bY = py;
+                double tXp = px + topRad;
+                double tXn = px - topRad;
+                double tZp = pz + topRad;
+                double tZn = pz - topRad;
+                double tY = py + this.pScale * h;
 
-            // pair 1: -x, +z corner
-            stripBottom[1][0] = px - rad;
-            stripBottom[1][1] = py;
-            stripBottom[1][2] = pz + rad;
-            stripTop[1][0] = px - rad * this.gradSlope;
-            stripTop[1][1] = py + this.pScale * h;
-            stripTop[1][2] = pz + rad * this.gradSlope;
-            stripUV_B[1][0] = 1F;
-            stripUV_B[1][1] = 1F;
-            stripUV_T[1][0] = 1F;
-            stripUV_T[1][1] = 0F;
+                // Front face: 4 quads around the ring (+x,+z) -> (-x,+z) -> (-x,-z) -> (+x,-z) -> (+x,+z)
+                emitRingQuad(builder, bXp, bY, bZp, tXp, tY, tZp, 0F, bXn, bZp, tXn, tZp, 1F, r, g, b, a);
+                emitRingQuad(builder, bXn, bY, bZp, tXn, tY, tZp, 1F, bXn, bZn, tXn, tZn, 0F, r, g, b, a);
+                emitRingQuad(builder, bXn, bY, bZn, tXn, tY, tZn, 0F, bXp, bZn, tXp, tZn, 1F, r, g, b, a);
+                emitRingQuad(builder, bXp, bY, bZn, tXp, tY, tZn, 1F, bXp, bZp, tXp, tZp, 0F, r, g, b, a);
 
-            // pair 2: -x, -z corner
-            stripBottom[2][0] = px - rad;
-            stripBottom[2][1] = py;
-            stripBottom[2][2] = pz - rad;
-            stripTop[2][0] = px - rad * this.gradSlope;
-            stripTop[2][1] = py + this.pScale * h;
-            stripTop[2][2] = pz - rad * this.gradSlope;
-            stripUV_B[2][0] = 0F;
-            stripUV_B[2][1] = 1F;
-            stripUV_T[2][0] = 0F;
-            stripUV_T[2][1] = 0F;
-
-            // pair 3: +x, -z corner
-            stripBottom[3][0] = px + rad;
-            stripBottom[3][1] = py;
-            stripBottom[3][2] = pz - rad;
-            stripTop[3][0] = px + rad * this.gradSlope;
-            stripTop[3][1] = py + this.pScale * h;
-            stripTop[3][2] = pz - rad * this.gradSlope;
-            stripUV_B[3][0] = 1F;
-            stripUV_B[3][1] = 1F;
-            stripUV_T[3][0] = 1F;
-            stripUV_T[3][1] = 0F;
-
-            // pair 4: same as pair 0 (closing the ring)
-            stripBottom[4][0] = stripBottom[0][0];
-            stripBottom[4][1] = stripBottom[0][1];
-            stripBottom[4][2] = stripBottom[0][2];
-            stripTop[4][0] = stripTop[0][0];
-            stripTop[4][1] = stripTop[0][1];
-            stripTop[4][2] = stripTop[0][2];
-            stripUV_B[4][0] = 0F;
-            stripUV_B[4][1] = 1F;
-            stripUV_T[4][0] = 0F;
-            stripUV_T[4][1] = 0F;
-
-            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-
-            // Front face: 4 quads from strip pairs 0-1, 1-2, 2-3, 3-4
-            for (int q = 0; q < 4; q++) {
-                // QUAD_STRIP -> QUADS: (bottom_i, top_i, top_i+1, bottom_i+1)
-                builder.vertex(stripBottom[q][0], stripBottom[q][1], stripBottom[q][2])
-                        .uv(stripUV_B[q][0], stripUV_B[q][1]).color(grad[2], grad[3], grad[4], grad[5]).endVertex();
-                builder.vertex(stripTop[q][0], stripTop[q][1], stripTop[q][2]).uv(stripUV_T[q][0], stripUV_T[q][1])
-                        .color(grad[2], grad[3], grad[4], grad[5]).endVertex();
-                builder.vertex(stripTop[q + 1][0], stripTop[q + 1][1], stripTop[q + 1][2])
-                        .uv(stripUV_T[q + 1][0], stripUV_T[q + 1][1]).color(grad[2], grad[3], grad[4], grad[5])
-                        .endVertex();
-                builder.vertex(stripBottom[q + 1][0], stripBottom[q + 1][1], stripBottom[q + 1][2])
-                        .uv(stripUV_B[q + 1][0], stripUV_B[q + 1][1]).color(grad[2], grad[3], grad[4], grad[5])
-                        .endVertex();
+                // Back face (reversed winding): (+x,+z) -> (+x,-z) -> (-x,-z) -> (-x,+z) -> (+x,+z)
+                emitRingQuad(builder, bXp, bY, bZp, tXp, tY, tZp, 0F, bXp, bZn, tXp, tZn, 1F, r, g, b, a);
+                emitRingQuad(builder, bXp, bY, bZn, tXp, tY, tZn, 1F, bXn, bZn, tXn, tZn, 0F, r, g, b, a);
+                emitRingQuad(builder, bXn, bY, bZn, tXn, tY, tZn, 0F, bXn, bZp, tXn, tZp, 1F, r, g, b, a);
+                emitRingQuad(builder, bXn, bY, bZp, tXn, tY, tZp, 1F, bXp, bZp, tXp, tZp, 0F, r, g, b, a);
             }
 
-            // Back face (reversed winding): pairs go in reverse order around the ring
-            // Original back strip: (+x,+z), (+x,-z), (-x,-z), (-x,+z), (+x,+z)
-            double[][] bStripBottom = new double[5][3];
-            double[][] bStripTop = new double[5][3];
-            float[][] bStripUV_B = new float[5][2];
-            float[][] bStripUV_T = new float[5][2];
-
-            // pair 0: +x, +z
-            bStripBottom[0] = stripBottom[0];
-            bStripTop[0] = stripTop[0];
-            bStripUV_B[0][0] = 0F;
-            bStripUV_B[0][1] = 1F;
-            bStripUV_T[0][0] = 0F;
-            bStripUV_T[0][1] = 0F;
-            // pair 1: +x, -z
-            bStripBottom[1] = stripBottom[3];
-            bStripTop[1] = stripTop[3];
-            bStripUV_B[1][0] = 1F;
-            bStripUV_B[1][1] = 1F;
-            bStripUV_T[1][0] = 1F;
-            bStripUV_T[1][1] = 0F;
-            // pair 2: -x, -z
-            bStripBottom[2] = stripBottom[2];
-            bStripTop[2] = stripTop[2];
-            bStripUV_B[2][0] = 0F;
-            bStripUV_B[2][1] = 1F;
-            bStripUV_T[2][0] = 0F;
-            bStripUV_T[2][1] = 0F;
-            // pair 3: -x, +z
-            bStripBottom[3] = stripBottom[1];
-            bStripTop[3] = stripTop[1];
-            bStripUV_B[3][0] = 1F;
-            bStripUV_B[3][1] = 1F;
-            bStripUV_T[3][0] = 1F;
-            bStripUV_T[3][1] = 0F;
-            // pair 4: +x, +z (closing)
-            bStripBottom[4] = stripBottom[0];
-            bStripTop[4] = stripTop[0];
-            bStripUV_B[4][0] = 0F;
-            bStripUV_B[4][1] = 1F;
-            bStripUV_T[4][0] = 0F;
-            bStripUV_T[4][1] = 0F;
-
-            for (int q = 0; q < 4; q++) {
-                builder.vertex(bStripBottom[q][0], bStripBottom[q][1], bStripBottom[q][2])
-                        .uv(bStripUV_B[q][0], bStripUV_B[q][1]).color(grad[2], grad[3], grad[4], grad[5]).endVertex();
-                builder.vertex(bStripTop[q][0], bStripTop[q][1], bStripTop[q][2]).uv(bStripUV_T[q][0], bStripUV_T[q][1])
-                        .color(grad[2], grad[3], grad[4], grad[5]).endVertex();
-                builder.vertex(bStripTop[q + 1][0], bStripTop[q + 1][1], bStripTop[q + 1][2])
-                        .uv(bStripUV_T[q + 1][0], bStripUV_T[q + 1][1]).color(grad[2], grad[3], grad[4], grad[5])
-                        .endVertex();
-                builder.vertex(bStripBottom[q + 1][0], bStripBottom[q + 1][1], bStripBottom[q + 1][2])
-                        .uv(bStripUV_B[q + 1][0], bStripUV_B[q + 1][1]).color(grad[2], grad[3], grad[4], grad[5])
-                        .endVertex();
+            if (began) {
+                tesselator.end();
             }
-
-            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
+    }
 
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        RenderSystem.depthMask(true);
+    private static void emitRingQuad(
+            BufferBuilder builder,
+            double bX0, double bY, double bZ0,
+            double tX0, double tY, double tZ0, float u0,
+            double bX1, double bZ1,
+            double tX1, double tZ1, float u1,
+            float r, float g, float b, float a) {
+        builder.vertex(bX0, bY, bZ0).uv(u0, 1F).color(r, g, b, a).endVertex();
+        builder.vertex(tX0, tY, tZ0).uv(u0, 0F).color(r, g, b, a).endVertex();
+        builder.vertex(tX1, tY, tZ1).uv(u1, 0F).color(r, g, b, a).endVertex();
+        builder.vertex(bX1, bY, bZ1).uv(u1, 1F).color(r, g, b, a).endVertex();
     }
 
     @Override
@@ -300,8 +209,14 @@ public class ParticleGradient extends Particle {
                 }
 
                 if (this.age <= 40 && this.age % this.gradSpace == 0) {
-                    this.gradPos[this.gradCurrent] = new float[]{0F, 0F, this.rCol, this.gCol, this.bCol, this.alpha,
-                            0F};
+                    float[] slot = this.gradPos[this.gradCurrent];
+                    slot[0] = 0F;
+                    slot[1] = 0F;
+                    slot[2] = this.rCol;
+                    slot[3] = this.gCol;
+                    slot[4] = this.bCol;
+                    slot[5] = this.alpha;
+                    slot[6] = 0F;
                     this.gradCurrent++;
                     if (this.gradCurrent >= this.gradPos.length)
                         this.gradCurrent = 0;
@@ -323,8 +238,16 @@ public class ParticleGradient extends Particle {
             break;
             case 2: // OUT and update posY
             {
-                if (this.age == 1)
-                    this.gradPos[0] = new float[]{0F, 0F, this.rCol, this.gCol, this.bCol, this.alpha, 0F};
+                if (this.age == 1) {
+                    float[] slot = this.gradPos[0];
+                    slot[0] = 0F;
+                    slot[1] = 0F;
+                    slot[2] = this.rCol;
+                    slot[3] = this.gCol;
+                    slot[4] = this.bCol;
+                    slot[5] = this.alpha;
+                    slot[6] = 0F;
+                }
 
                 // move
                 this.gradPos[0][1] = this.gradPos[0][0]; // prev rad for interpolation

@@ -352,22 +352,30 @@ public final class ShipAmbientVisuals {
                 entity.getZ() + z, 0D, 0D, 0D, type);
     }
 
+    private static final float[][] CARRIER_EYES_SITTING = {{-0.3F, 1F, -0.4F}, {-0.7F, 0.8F, 0.6F}};
+    private static final float[][] CARRIER_EYES_STANDING = {{0.55F, 1F, 0.2F}, {-0.55F, 1F, 0.2F}};
+    private static final float[] SUBMARINE_EYE_X = {0.35F, -0.35F};
+
     private static void carrierEyes(BasicEntityShip ship, int state, boolean fueled) {
         if ((ship.tickCount & 3) != 0 || !fueled || !EmotionHelper.checkModelState(0, state)
                 || ship.getIsSitting() && ship.getStateEmotion(ID.S.Emotion) == ID.Emotion.BORED) {
             return;
         }
-        float[][] eyes = ship.getIsSitting()
-                ? new float[][] {{-0.3F, 1F, -0.4F}, {-0.7F, 0.8F, 0.6F}}
-                : new float[][] {{0.55F, 1F, 0.2F}, {-0.55F, 1F, 0.2F}};
+        boolean sitting = ship.getIsSitting();
+        float[][] eyes = sitting ? CARRIER_EYES_SITTING : CARRIER_EYES_STANDING;
+        boolean tilted = !sitting && ship.getStateEmotion(ID.S.Emotion2) == 1;
+        float headYawRad = ship.getYHeadRot() * Mth.DEG_TO_RAD;
+        float pitchRad = ship.getXRot() * Mth.DEG_TO_RAD;
         for (float[] eye : eyes) {
-            if (!ship.getIsSitting() && ship.getStateEmotion(ID.S.Emotion2) == 1) {
-                float[] tilt = CalcHelper.rotateXZByAxis(eye[0], eye[1], -0.24F, 1F);
-                eye[0] = tilt[0];
-                eye[1] = tilt[1];
+            float ex = eye[0];
+            float ey = eye[1];
+            float ez = eye[2];
+            if (tilted) {
+                float[] tilt = CalcHelper.rotateXZByAxis(ex, ey, -0.24F, 1F);
+                ex = tilt[0];
+                ey = tilt[1];
             }
-            float[] pos = CalcHelper.rotateXYZByYawPitch(eye[0], eye[1], eye[2],
-                    ship.getYHeadRot() * Mth.DEG_TO_RAD, ship.getXRot() * Mth.DEG_TO_RAD, 1F);
+            float[] pos = CalcHelper.rotateXYZByYawPitch(ex, ey, ez, headYawRad, pitchRad, 1F);
             ParticleHelper.spawnAttackParticleAt(ship.level(), ship.getX() + pos[0], ship.getY() + 1.5D + pos[1],
                     ship.getZ() + pos[2], 0D, 0.05D, 1D, 16);
         }
@@ -380,8 +388,9 @@ public final class ShipAmbientVisuals {
         }
         float y = ship.getIsSitting() ? 1.5F : 1.8F;
         float z = ship.getIsSitting() ? -0.5F : -0.35F;
-        for (float x : new float[] {0.35F, -0.35F}) {
-            float[] pos = CalcHelper.rotateXYZByYawPitch(x, y, z, ship.yBodyRot * Mth.DEG_TO_RAD, 0F, 1F);
+        float bodyYawRad = ship.yBodyRot * Mth.DEG_TO_RAD;
+        for (float x : SUBMARINE_EYE_X) {
+            float[] pos = CalcHelper.rotateXYZByYawPitch(x, y, z, bodyYawRad, 0F, 1F);
             ParticleHelper.spawnAttackParticleAt(ship.level(), ship.getX() + pos[0], ship.getY() + pos[1],
                     ship.getZ() + pos[2], 0D, 0.05D, 0.5D, 16);
         }

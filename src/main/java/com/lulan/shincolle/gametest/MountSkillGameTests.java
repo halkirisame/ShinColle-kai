@@ -21,6 +21,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -72,7 +73,7 @@ public final class MountSkillGameTests {
         final FakePlayer player;
         final BasicEntityShip ship;
         final BasicEntityMount mount;
-        final Entity target;
+        final Mob target;
         private final GameTestHelper helper;
 
         private Fixture(GameTestHelper helper) {
@@ -114,9 +115,9 @@ public final class MountSkillGameTests {
             mount.setHost(ship);
             helper.assertTrue(ship.startRiding(mount, true), "Host must mount");
             helper.assertTrue(player.startRiding(mount, true), "Owner must mount");
-            target = entities.add(EntityType.COW.create(helper.getLevel()));
+            target = entities.add(EntityType.IRON_GOLEM.create(helper.getLevel()));
             target.setPos(helper.absoluteVec(new Vec3(5, 4, 2)));
-            target.setInvulnerable(true);
+            target.setNoAi(true);
             helper.getLevel().addFreshEntity(target);
             GameTestEntities.assertRegistered(helper, target);
             helper.assertTrue(ship.getAttrs().getAttackRange() == 32F && ship.distanceToSqr(target) <= 32F * 32F

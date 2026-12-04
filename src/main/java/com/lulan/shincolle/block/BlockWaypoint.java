@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -34,6 +35,18 @@ public class BlockWaypoint extends BasicBlockContainer {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new TileEntityWaypoint(pos, state);
+    }
+
+    /**
+     * Stops the break before vanilla spends tool durability on a removal that {@link #onDestroyedByPlayer}
+     * refuses. The client reads the same owner from the block entity update tag, so both sides show no crack.
+     */
+    @Override
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof TileEntityWaypoint waypoint
+                && waypoint.getOwnerUUID() != null && !waypoint.getOwnerUUID().equals(player.getUUID())
+                && !player.hasPermissions(2)) return 0.0F;
+        return super.getDestroyProgress(state, player, level, pos);
     }
 
     @Override

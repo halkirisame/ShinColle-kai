@@ -149,7 +149,7 @@ final class DivisionSixRiding {
                         && (!candidate.isPassenger() || candidate instanceof EntityDestroyerIkazuchi
                         && candidate.getVehicle() instanceof EntityDestroyerInazuma)
                         && (candidate.getPassengers().isEmpty() || candidate instanceof EntityDestroyerInazuma
-                        && candidate.getPassengers().stream().allMatch(EntityDestroyerIkazuchi.class::isInstance)));
+                        && allIkazuchi(candidate.getPassengers())));
         candidates.sort(Comparator.comparingDouble(akatsuki::distanceToSqr));
         for (Passenger next : Passenger.values()) {
             if (aboard(akatsuki).contains(next)) continue;
@@ -171,6 +171,15 @@ final class DivisionSixRiding {
                 }
             }
         }
+    }
+
+    private static boolean allIkazuchi(List<Entity> passengers) {
+        for (int i = 0, n = passengers.size(); i < n; i++) {
+            if (!(passengers.get(i) instanceof EntityDestroyerIkazuchi)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void tryRaiden(BasicEntityShip initiator) {

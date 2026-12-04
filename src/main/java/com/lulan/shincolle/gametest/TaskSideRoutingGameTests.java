@@ -39,7 +39,7 @@ public final class TaskSideRoutingGameTests {
         CookingFixture fixture = createFixture(helper);
         try {
             fixture.ship().getCapaShipInventory().setStackInSlot(22, new ItemStack(Items.OAK_LOG));
-            fixture.ship().getCapaShipInventory().setStackInSlot(0, new ItemStack(Items.OAK_LOG));
+            fixture.ship().getCapaShipInventory().setStackInSlot(6, new ItemStack(Items.OAK_LOG));
 
             TaskHelper.onUpdateCooking(fixture.ship());
             helper.assertTrue(fixture.furnace().getItem(0).is(Items.OAK_LOG),
@@ -57,7 +57,7 @@ public final class TaskSideRoutingGameTests {
         CookingFixture fixture = createFixture(helper);
         try {
             fixture.ship().getCapaShipInventory().setStackInSlot(22, new ItemStack(Items.RAW_IRON));
-            fixture.ship().getCapaShipInventory().setStackInSlot(0, new ItemStack(Items.RAW_IRON));
+            fixture.ship().getCapaShipInventory().setStackInSlot(6, new ItemStack(Items.RAW_IRON));
 
             fixture.ship().setStateMinor(ID.M.TaskSide, 1 << 0); // input: down
             TaskHelper.onUpdateCooking(fixture.ship());
@@ -80,7 +80,7 @@ public final class TaskSideRoutingGameTests {
         try {
             fixture.ship().getCapaShipInventory().setStackInSlot(22, new ItemStack(Items.RAW_IRON));
             fixture.ship().getCapaShipInventory().setStackInSlot(23, new ItemStack(Items.COAL));
-            fixture.ship().getCapaShipInventory().setStackInSlot(0, new ItemStack(Items.COAL));
+            fixture.ship().getCapaShipInventory().setStackInSlot(6, new ItemStack(Items.COAL));
             fixture.furnace().setItem(2, new ItemStack(Items.IRON_INGOT));
 
             fixture.ship().setStateMinor(ID.M.TaskSide, (1 << 13) | (1 << 7)); // fuel/output: up
@@ -93,7 +93,7 @@ public final class TaskSideRoutingGameTests {
                     "Furnace output must not leave through the upper input face");
 
             fixture.furnace().setItem(0, ItemStack.EMPTY);
-            fixture.ship().getCapaShipInventory().setStackInSlot(0, new ItemStack(Items.COAL));
+            fixture.ship().getCapaShipInventory().setStackInSlot(6, new ItemStack(Items.COAL));
             fixture.ship().setStateMinor(ID.M.TaskSide, (1 << 14) | (1 << 6)); // fuel: north, output: down
             IItemHandler north = CapaHelper.getCapaInventory(fixture.furnace(), 2);
             helper.assertTrue(north != null && north.getSlots() == 1,
@@ -120,7 +120,7 @@ public final class TaskSideRoutingGameTests {
             ItemStack candidate = new ItemStack(Items.RAW_IRON);
             candidate.getOrCreateTag().putInt("TaskMarker", 2);
             fixture.ship().getCapaShipInventory().setStackInSlot(22, template);
-            fixture.ship().getCapaShipInventory().setStackInSlot(0, candidate);
+            fixture.ship().getCapaShipInventory().setStackInSlot(6, candidate);
 
             fixture.ship().setStateMinor(ID.M.TaskSide, (1 << 1) | (1 << 20));
             TaskHelper.onUpdateCooking(fixture.ship());
@@ -143,11 +143,11 @@ public final class TaskSideRoutingGameTests {
             CookingFixture fixture = createFixture(helper);
             try {
                 fixture.ship().getCapaShipInventory().setStackInSlot(22, new ItemStack(Items.IRON_ORE));
-                fixture.ship().getCapaShipInventory().setStackInSlot(0, new ItemStack(Items.DEEPSLATE_IRON_ORE));
+                fixture.ship().getCapaShipInventory().setStackInSlot(6, new ItemStack(Items.DEEPSLATE_IRON_ORE));
                 fixture.ship().setStateMinor(ID.M.TaskSide, 1 << 1);
                 TaskHelper.onUpdateCooking(fixture.ship());
                 helper.assertTrue(fixture.furnace().getItem(0).isEmpty()
-                                && fixture.ship().getCapaShipInventory().getStackInSlot(0).is(Items.DEEPSLATE_IRON_ORE),
+                                && fixture.ship().getCapaShipInventory().getStackInSlot(6).is(Items.DEEPSLATE_IRON_ORE),
                         "Ore matching OFF must not accept a different item with the same material");
 
                 fixture.ship().setStateMinor(ID.M.TaskSide, (1 << 1) | (1 << 19));
@@ -155,7 +155,7 @@ public final class TaskSideRoutingGameTests {
                         "Cooking fixture must retain the input face and ore-matching bit");
                 TaskHelper.onUpdateCooking(fixture.ship());
                 helper.assertTrue(fixture.furnace().getItem(0).is(Items.DEEPSLATE_IRON_ORE)
-                                && fixture.ship().getCapaShipInventory().getStackInSlot(0).isEmpty(),
+                                && fixture.ship().getCapaShipInventory().getStackInSlot(6).isEmpty(),
                         "Ore matching ON must move the same-material alternative into the furnace input");
             } finally {
                 fixture.close();

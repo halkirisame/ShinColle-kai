@@ -2,9 +2,12 @@ package com.lulan.shincolle.network;
 
 import com.lulan.shincolle.ShinColle;
 import com.lulan.shincolle.client.ClientShipLevelCaps;
+import com.lulan.shincolle.client.network.ClientPacketHandlers;
 import com.lulan.shincolle.entity.ShipLevelCapSummary;
 
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Objects;
@@ -49,7 +52,8 @@ public class S2CShipLevelCapPacket {
 
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context context = ctxSupplier.get();
-        context.enqueueWork(this::applyToClient);
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleShipLevelCap(this)));
         context.setPacketHandled(true);
     }
 

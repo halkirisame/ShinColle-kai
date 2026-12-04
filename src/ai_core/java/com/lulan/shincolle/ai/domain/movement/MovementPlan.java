@@ -19,6 +19,11 @@ public record MovementPlan(List<MovementStep> steps) {
     }
 
     public boolean hasPath() {
-        return this.steps.stream().anyMatch(step -> step instanceof MovementStep.PathTo);
+        for (int i = 0, size = this.steps.size(); i < size; i++) {
+            if (this.steps.get(i) instanceof MovementStep.PathTo) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -1,0 +1,59 @@
+# Entries that never belong in a distributable ShinColle-kai JAR.
+#
+# Both the JAR tasks (jar, jarJar) and validateReleaseJarIsolation read this
+# file, so the exclusion and the check cannot drift apart.
+#
+# class-package <internal/package/path/>   every class below the package
+# class <internal/ClassName>               one class together with its nested classes
+# path-package <resource/dir/>             every resource below the directory
+#
+# A "class" rule is kept only for a class that no remaining class references.
+# The validator fails the build when a remaining class references anything
+# listed here, so a class that production code starts using must be removed
+# from this file before it can ship.
+
+class-package com/lulan/shincolle/gametest/
+class-package com/lulan/shincolle/datagen/
+
+# GameTest suites that live in their production packages.
+class com/lulan/shincolle/command/ShipCmdAiShadowGameTests
+class com/lulan/shincolle/command/ShipCmdGetSearchGameTests
+class com/lulan/shincolle/command/ShipCmdSummonMountGameTests
+class com/lulan/shincolle/command/ShipCmdTickProbeGameTests
+class com/lulan/shincolle/crafting/EquipAvailabilityGameTests
+class com/lulan/shincolle/crafting/RecipeEnchantShellGameTests
+class com/lulan/shincolle/entity/EggDropChanceGameTests
+class com/lulan/shincolle/entity/EquipmentAggregationGameTests
+class com/lulan/shincolle/entity/LegacyBasicEquipEffectsGameTests
+class com/lulan/shincolle/equip/ShipEquipmentOnHitHotPathGameTests
+class com/lulan/shincolle/equip/ShipEquipmentProviderIndexHotPathGameTests
+class com/lulan/shincolle/equip/tinkers/ShipTinkersAttackEffectGameTests
+class com/lulan/shincolle/equipdata/EquipDataLoaderGameTests
+class com/lulan/shincolle/equipdata/EquipmentPublicationGameTests
+class com/lulan/shincolle/handler/ShipAttributeLimitGameTests
+class com/lulan/shincolle/init/EquipTierPresentationGameTests
+class com/lulan/shincolle/init/ModCreativeTabsGameTests
+class com/lulan/shincolle/item/BasicEquipTooltipGameTests
+class com/lulan/shincolle/item/EquipAmmoAttackEffectGameTests
+class com/lulan/shincolle/item/RecruitIndividualGameTests
+class com/lulan/shincolle/loot/EquipAvailabilityGameTests
+class com/lulan/shincolle/loot/GrudgeDropGameTests
+class com/lulan/shincolle/shipdata/GenericShipBehaviorGameTests
+class com/lulan/shincolle/shipdata/GenericShipGameTests
+class com/lulan/shincolle/shipdata/GenericShipInventoryGameTests
+class com/lulan/shincolle/shipdata/GenericShipProtectionGameTests
+class com/lulan/shincolle/shipdata/GenericShipReloadGameTests
+class com/lulan/shincolle/shipdata/GenericShipSpawnGameTests
+class com/lulan/shincolle/shipdata/GenericShipStateSnapshotGameTests
+class com/lulan/shincolle/shipdata/HostileIndividualGameTests
+class com/lulan/shincolle/shipdata/KashimaDefinitionGameTests
+class com/lulan/shincolle/shipdata/ShipAcquisitionGameTests
+class com/lulan/shincolle/shipdata/ShipAddonPublicationGameTests
+class com/lulan/shincolle/shipdata/ShipDefinitionGameTests
+class com/lulan/shincolle/shipdata/ShipPublicationGameTests
+class com/lulan/shincolle/shipdata/ShipVariantGameTests
+class com/lulan/shincolle/shipdata/YukikazeDefinitionGameTests
+
+# Production-package classes whose only compiled references come from GameTests.
+class com/lulan/shincolle/ai/observation/MinecraftTargetPerceptionProducer
+class com/lulan/shincolle/shipdata/LegacyShipDefinitionIds

@@ -1,6 +1,5 @@
 package com.lulan.shincolle.ai.domain.combat;
 
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -17,12 +16,22 @@ public final class CombatTimingReducer {
 
     private CombatTimingReducer() { }
 
+    private static int saturatingAdd(int base, long delta) {
+        long sum = (long) base + delta;
+        if (sum > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+        if (sum < Integer.MIN_VALUE) return Integer.MIN_VALUE;
+        return (int) sum;
+    }
+
     /** Continuous skills pause the ordinary weapon intervals rather than letting them expire. */
     public static CombatTimingState pauseForSkill(CombatTimingState state) {
-        EnumMap<WeaponChannel, Integer> ready = new EnumMap<>(WeaponChannel.class);
-        state.readyAt().forEach((channel, at) -> ready.put(channel, at + 1));
-        return new CombatTimingState(ready, state.nextAirHeavy(), state.aimTarget(), state.aimTicks(),
-                state.engagedAt() + 1, state.cannonsIdle());
+        return CombatTimingState.of(
+                saturatingAdd(state.readyAt(WeaponChannel.LIGHT), 1L),
+                saturatingAdd(state.readyAt(WeaponChannel.HEAVY), 1L),
+                saturatingAdd(state.readyAt(WeaponChannel.AIR), 1L),
+                saturatingAdd(state.readyAt(WeaponChannel.MELEE), 1L),
+                state.nextAirHeavy(), state.aimTarget(), state.aimTicks(),
+                saturatingAdd(state.engagedAt(), 1L), state.cannonsIdle());
     }
 
     /**
@@ -32,16 +41,16 @@ public final class CombatTimingReducer {
      * carrier goal's launch type started false.
      */
     public static CombatTimingState initial(int now) {
-        EnumMap<WeaponChannel, Integer> ready = new EnumMap<>(WeaponChannel.class);
-        ready.put(WeaponChannel.LIGHT, onStart(now, INITIAL_LIGHT));
-        ready.put(WeaponChannel.HEAVY, onStart(now, INITIAL_HEAVY));
-        ready.put(WeaponChannel.AIR, onStart(now, INITIAL_AIR));
-        ready.put(WeaponChannel.MELEE, onStart(now, INITIAL_MELEE));
-        return new CombatTimingState(ready, true, Optional.empty(), 0, now, false);
+        return CombatTimingState.of(
+                onStart(now, INITIAL_LIGHT),
+                onStart(now, INITIAL_HEAVY),
+                onStart(now, INITIAL_AIR),
+                onStart(now, INITIAL_MELEE),
+                true, Optional.empty(), 0, now, false);
     }
 
-    private static int onStart(int now, int delay) {
-        return now + delay - 1;
+    private static int onStart(int now, long delay) {
+        return saturatingAdd(now, delay - 1L);
     }
 
     /**
@@ -50,17 +59,17 @@ public final class CombatTimingReducer {
      */
     public static CombatTimingState onIntent(CombatTimingState s, CombatIntent intent, int now, int aimTime) {
         if (!(intent instanceof CombatIntent.Engage engage)) return dropAim(s);
-        if (s.aimTarget().filter(engage.target()::equals).isPresent()) return s;
+        if (s.aimTarget().isPresent() && s.aimTarget().get().equals(engage.target())) return s;
         return new CombatTimingState(aimFloors(s, now, aimTime), s.nextAirHeavy(), Optional.of(engage.target()), 0, now,
                 s.cannonsIdle());
     }
 
     /** The range goal's start: the cannons wait at least one (light) or two (heavy) aim times. */
     private static Map<WeaponChannel, Integer> aimFloors(CombatTimingState s, int now, int aimTime) {
-        EnumMap<WeaponChannel, Integer> ready = new EnumMap<>(s.readyAt());
-        ready.put(WeaponChannel.LIGHT, Math.max(s.readyAt(WeaponChannel.LIGHT), onStart(now, aimTime)));
-        ready.put(WeaponChannel.HEAVY, Math.max(s.readyAt(WeaponChannel.HEAVY), onStart(now, aimTime * 2)));
-        return ready;
+        int light = Math.max(s.readyAt(WeaponChannel.LIGHT), onStart(now, aimTime));
+        int heavy = Math.max(s.readyAt(WeaponChannel.HEAVY), onStart(now, (long) aimTime * 2L));
+        return new CombatTimingState.ChannelReadyMap(light, heavy,
+                s.readyAt(WeaponChannel.AIR), s.readyAt(WeaponChannel.MELEE));
     }
 
     /**
@@ -94,13 +103,13 @@ public final class CombatTimingReducer {
     }
 
     public static CombatTimingState onSight(CombatTimingState s, boolean onSight) {
-        int aim = onSight ? s.aimTicks() + 1 : 0;
+        int aim = onSight ? saturatingAdd(s.aimTicks(), 1L) : 0;
         if (aim == s.aimTicks()) return s;
         return new CombatTimingState(s.readyAt(), s.nextAirHeavy(), s.aimTarget(), aim, s.engagedAt(), s.cannonsIdle());
     }
 
     public static CombatTimingState onFired(CombatTimingState s, WeaponChannel channel, int delay, int now) {
-        return s.withReady(channel, now + delay);
+        return s.withReady(channel, saturatingAdd(now, delay));
     }
 
     /** An aircraft launch was due; the next one is the other kind, whether this one launched or not. */
@@ -111,7 +120,8 @@ public final class CombatTimingReducer {
     /** Whether every one of the weapons has waited past its ready tick for more than the threshold. */
     public static boolean stuck(CombatTimingState s, Set<WeaponChannel> channels, int now, int threshold) {
         for (WeaponChannel channel : channels) {
-            if (now - Math.max(s.readyAt(channel), s.engagedAt()) <= threshold) return false;
+            long waited = (long) now - (long) Math.max(s.readyAt(channel), s.engagedAt());
+            if (waited <= (long) threshold) return false;
         }
         return !channels.isEmpty();
     }
@@ -121,10 +131,18 @@ public final class CombatTimingReducer {
      * range goal's stop cleared its sight time; the goal was not restarted, so no aim floor applies.
      */
     public static CombatTimingState onStuckReset(CombatTimingState s, Set<WeaponChannel> channels, int now) {
-        EnumMap<WeaponChannel, Integer> ready = new EnumMap<>(s.readyAt());
-        for (WeaponChannel channel : channels) ready.put(channel, now + STUCK_RESET_DELAY);
-        boolean cannons = channels.contains(WeaponChannel.LIGHT) || channels.contains(WeaponChannel.HEAVY);
-        return new CombatTimingState(ready, s.nextAirHeavy(), s.aimTarget(), cannons ? 0 : s.aimTicks(), s.engagedAt(),
-                s.cannonsIdle());
+        if (channels.isEmpty()) return s;
+        int resetTick = saturatingAdd(now, STUCK_RESET_DELAY);
+        boolean resetLight = channels.contains(WeaponChannel.LIGHT);
+        boolean resetHeavy = channels.contains(WeaponChannel.HEAVY);
+        boolean resetAir = channels.contains(WeaponChannel.AIR);
+        boolean resetMelee = channels.contains(WeaponChannel.MELEE);
+        int l = resetLight ? resetTick : s.readyAt(WeaponChannel.LIGHT);
+        int h = resetHeavy ? resetTick : s.readyAt(WeaponChannel.HEAVY);
+        int a = resetAir ? resetTick : s.readyAt(WeaponChannel.AIR);
+        int m = resetMelee ? resetTick : s.readyAt(WeaponChannel.MELEE);
+        boolean cannons = resetLight || resetHeavy;
+        return CombatTimingState.of(l, h, a, m, s.nextAirHeavy(), s.aimTarget(),
+                cannons ? 0 : s.aimTicks(), s.engagedAt(), s.cannonsIdle());
     }
 }

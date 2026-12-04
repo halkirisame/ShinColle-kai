@@ -28,10 +28,17 @@ import net.minecraftforge.fml.common.Mod;
 public class MountInputHandler {
 
     private static int actionCooldown = 0;
-    private static final MountGuiKeyState GUI_KEY = new MountGuiKeyState();
+    private static MountGuiKeyState GUI_KEY = new MountGuiKeyState();
     private static boolean scanCodeGuiKeyDown;
 
     private MountInputHandler() {
+    }
+
+    /** Clears held-key state so a new connection starts with no key stuck down. */
+    public static void reset() {
+        actionCooldown = 0;
+        GUI_KEY = new MountGuiKeyState();
+        scanCodeGuiKeyDown = false;
     }
 
     @SubscribeEvent

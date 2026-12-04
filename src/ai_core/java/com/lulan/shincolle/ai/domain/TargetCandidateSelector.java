@@ -1,6 +1,6 @@
 package com.lulan.shincolle.ai.domain;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -9,10 +9,10 @@ import java.util.Optional;
 /** Pure target eligibility, priority, canonical-ordering, and selection pipeline. */
 public final class TargetCandidateSelector {
     private static final int RANDOM_POOL_SIZE = 3;
-    private static final Comparator<RankedCandidate> CANONICAL_ORDER = Comparator
-            .comparing(RankedCandidate::priority)
-            .thenComparingDouble(ranked -> ranked.candidate().distanceSquared())
-            .thenComparing(ranked -> ranked.candidate().handle());
+    private static final Comparator<TargetCandidate> DISTANCE_THEN_HANDLE = (a, b) -> {
+        int dist = Double.compare(a.distanceSquared(), b.distanceSquared());
+        return dist != 0 ? dist : a.handle().compareTo(b.handle());
+    };
 
     private TargetCandidateSelector() {
     }
@@ -26,19 +26,8 @@ public final class TargetCandidateSelector {
             TargetPredicatePolicy policy,
             Optional<TargetLock> currentLock,
             AiRandom boundedIndexSource) {
-        if (currentLock.isPresent()) {
-            candidates = candidates.stream()
-                    .filter(candidate -> !candidate.handle().equals(source)
-                            && candidate.handle().dimension().equals(source.dimension()))
-                    .filter(candidate -> TargetEligibilityEvaluator.test(kind, candidate.observation(), policy))
-                    .filter(candidate -> TargetPriorityClassifier.classify(kind, candidate.observation(), policy)
-                            == TargetPriorityTier.ANTI_AIR)
-                    .toList();
-            if (candidates.isEmpty()) {
-                return TargetState.empty(observedAtTick, source);
-            }
-        }
-        return select(observedAtTick, source, candidates, kind, policy, boundedIndexSource);
+        return selectInternal(observedAtTick, source, candidates, kind, policy,
+                currentLock.isPresent(), boundedIndexSource, TargetSelectionProfiler.NONE);
     }
 
     public static TargetState select(
@@ -48,8 +37,8 @@ public final class TargetCandidateSelector {
             TargetPredicateKind kind,
             TargetPredicatePolicy policy,
             AiRandom boundedIndexSource) {
-        return select(observedAtTick, source, candidates, kind, policy, boundedIndexSource,
-                TargetSelectionProfiler.NONE);
+        return selectInternal(observedAtTick, source, candidates, kind, policy,
+                false, boundedIndexSource, TargetSelectionProfiler.NONE);
     }
 
     public static TargetState select(
@@ -58,6 +47,19 @@ public final class TargetCandidateSelector {
             List<TargetCandidate> candidates,
             TargetPredicateKind kind,
             TargetPredicatePolicy policy,
+            AiRandom boundedIndexSource,
+            TargetSelectionProfiler profiler) {
+        return selectInternal(observedAtTick, source, candidates, kind, policy,
+                false, boundedIndexSource, profiler);
+    }
+
+    private static TargetState selectInternal(
+            long observedAtTick,
+            TargetHandle source,
+            List<TargetCandidate> candidates,
+            TargetPredicateKind kind,
+            TargetPredicatePolicy policy,
+            boolean antiAirOnly,
             AiRandom boundedIndexSource,
             TargetSelectionProfiler profiler) {
         if (observedAtTick < 0L) {
@@ -70,29 +72,80 @@ public final class TargetCandidateSelector {
         Objects.requireNonNull(boundedIndexSource, "boundedIndexSource");
         Objects.requireNonNull(profiler, "profiler");
 
-        List<RankedCandidate> ranked = new ArrayList<>();
-        for (TargetCandidate candidate : candidates) {
-            TargetCandidate checkedCandidate = Objects.requireNonNull(candidate, "candidate");
-            if (!checkedCandidate.handle().equals(source)
-                    && checkedCandidate.handle().dimension().equals(source.dimension())
-                    && TargetEligibilityEvaluator.test(kind, checkedCandidate.observation(), policy)) {
-                ranked.add(new RankedCandidate(
-                        checkedCandidate,
-                        TargetPriorityClassifier.classify(kind, checkedCandidate.observation(), policy)));
-            }
-        }
-        ranked.sort(CANONICAL_ORDER);
-        profiler.recordSelection(candidates.size(), ranked.size());
-        if (ranked.isEmpty()) {
+        int total = candidates.size();
+        if (total == 0) {
+            profiler.recordSelection(0, 0);
             return TargetState.empty(observedAtTick, source);
         }
 
-        TargetPriorityTier highestPriority = ranked.get(0).priority();
-        int highestTierSize = 0;
-        while (highestTierSize < ranked.size()
-                && ranked.get(highestTierSize).priority() == highestPriority) {
-            highestTierSize++;
+        DimensionKey sourceDim = source.dimension();
+        TargetCandidate[] eligible = new TargetCandidate[total];
+        boolean singleTierMode = antiAirOnly || kind != TargetPredicateKind.FRIENDLY_AUTOMATIC;
+        byte[] tiers = singleTierMode ? null : new byte[total];
+        int count = 0;
+        int c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+
+        for (int i = 0; i < total; i++) {
+            TargetCandidate candidate = Objects.requireNonNull(candidates.get(i), "candidate");
+            TargetHandle handle = candidate.handle();
+            if (!handle.equals(source)
+                    && handle.dimension().equals(sourceDim)
+                    && TargetEligibilityEvaluator.test(kind, candidate.observation(), policy)) {
+                if (singleTierMode) {
+                    if (antiAirOnly
+                            && TargetPriorityClassifier.classify(kind, candidate.observation(), policy)
+                                    != TargetPriorityTier.ANTI_AIR) {
+                        continue;
+                    }
+                    eligible[count++] = candidate;
+                } else {
+                    int ordinal = TargetPriorityClassifier.classify(kind, candidate.observation(), policy).ordinal();
+                    eligible[count] = candidate;
+                    tiers[count] = (byte) ordinal;
+                    count++;
+                    switch (ordinal) {
+                        case 0 -> c0++;
+                        case 1 -> c1++;
+                        case 2 -> c2++;
+                        default -> c3++;
+                    }
+                }
+            }
         }
+
+        profiler.recordSelection(total, count);
+        if (count == 0) {
+            return TargetState.empty(observedAtTick, source);
+        }
+
+        TargetCandidate[] ordered;
+        int highestTierSize;
+        if (singleTierMode || c0 == count || c1 == count || c2 == count || c3 == count) {
+            ordered = count == total ? eligible : Arrays.copyOf(eligible, count);
+            sortRange(ordered, 0, count);
+            highestTierSize = count;
+        } else {
+            int o0 = 0;
+            int o1 = c0;
+            int o2 = o1 + c1;
+            int o3 = o2 + c2;
+            int w0 = o0, w1 = o1, w2 = o2, w3 = o3;
+            ordered = new TargetCandidate[count];
+            for (int i = 0; i < count; i++) {
+                switch (tiers[i]) {
+                    case 0 -> ordered[w0++] = eligible[i];
+                    case 1 -> ordered[w1++] = eligible[i];
+                    case 2 -> ordered[w2++] = eligible[i];
+                    default -> ordered[w3++] = eligible[i];
+                }
+            }
+            if (c0 > 1) sortRange(ordered, o0, o0 + c0);
+            if (c1 > 1) sortRange(ordered, o1, o1 + c1);
+            if (c2 > 1) sortRange(ordered, o2, o2 + c2);
+            if (c3 > 1) sortRange(ordered, o3, o3 + c3);
+            highestTierSize = c0 > 0 ? c0 : (c1 > 0 ? c1 : (c2 > 0 ? c2 : c3));
+        }
+
         int selectedIndex = 0;
         if (highestTierSize > 2) {
             selectedIndex = boundedIndexSource.nextBoundedInt(RANDOM_POOL_SIZE);
@@ -101,16 +154,12 @@ public final class TargetCandidateSelector {
             }
         }
 
-        List<TargetCandidate> orderedCandidates = ranked.stream()
-                .map(RankedCandidate::candidate)
-                .toList();
-        return new TargetState(
-                observedAtTick,
-                source,
-                orderedCandidates,
-                Optional.of(ranked.get(selectedIndex).candidate().handle()));
+        return TargetState.ofValidated(observedAtTick, source, ordered, ordered[selectedIndex].handle());
     }
 
-    private record RankedCandidate(TargetCandidate candidate, TargetPriorityTier priority) {
+    private static void sortRange(TargetCandidate[] arr, int from, int to) {
+        if (to - from > 1) {
+            Arrays.sort(arr, from, to, DISTANCE_THEN_HANDLE);
+        }
     }
 }

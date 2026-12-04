@@ -1,6 +1,6 @@
 package com.lulan.shincolle.network;
 
-import com.lulan.shincolle.client.MountSkillClient;
+import com.lulan.shincolle.client.network.ClientPacketHandlers;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.BasicEntityShipCV;
 import com.lulan.shincolle.reference.ID;
@@ -37,7 +37,7 @@ public record S2CMountSkillPacket(int hostId, int light, int heavy, int airLight
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> MountSkillClient.receive(this));
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientPacketHandlers.handleMountSkill(this));
         supplier.get().setPacketHandled(true);
     }
 }

@@ -47,10 +47,6 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
     private final ModelPart PLegRight;
     private final ModelPart PLegRightEnd;
     private final ModelPart PTail;
-    private final ModelPart PTailLeft;
-    private final ModelPart PTailLeftEnd;
-    private final ModelPart PTailRight;
-    private final ModelPart PTailRightEnd;
     private final ModelPart PTailEnd;
     // Kisaragi alternate form parts (children of GlowPHead, glow rendered)
     private final ModelPart PKisaragi00;
@@ -81,10 +77,6 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
         this.PLegRight = this.PBody.getChild("PLegRight");
         this.PLegRightEnd = this.PLegRight.getChild("PLegRightEnd");
         this.PTail = this.PBack.getChild("PTail");
-        this.PTailLeft = this.PTail.getChild("PTailLeft");
-        this.PTailLeftEnd = this.PTailLeft.getChild("PTailLeftEnd");
-        this.PTailRight = this.PTail.getChild("PTailRight");
-        this.PTailRightEnd = this.PTailRight.getChild("PTailRightEnd");
         this.PTailEnd = this.PTail.getChild("PTailEnd");
 
         // Glow scaffolding hierarchy: root -> GlowPBack -> GlowPNeck -> GlowPHead ->
@@ -117,10 +109,8 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
         // PBack - root child
         // Original: setRotationPoint(-8F, -16F, 0F), rotation (0, 0, -0.31)
         // texOffs(128, 8) "Back": addBox(-12, -10, -12, 28, 20, 24)
-        PartDefinition pBack = partdefinition.addOrReplaceChild("PBack",
-                CubeListBuilder.create().texOffs(128, 8)
-                        .addBox(-12F, -10F, -12F, 28, 20, 24),
-                PartPose.offsetAndRotation(-8F, -16F, 0F, 0F, 0F, -0.31F));
+        PartDefinition pBack = addBox(partdefinition, "PBack", 128, 8,
+                -12F, -10F, -12F, 28, 20, 24, -8F, -16F, 0F, 0F, 0F, -0.31F);
 
         // PNeck - child of PBack
         // Original: setRotationPoint(15, 0, 0), rotation (0, 0, 0.2)
@@ -176,42 +166,27 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
         // PBody - child of PBack
         // Original: setRotationPoint(0, 0, 0), no rotation
         // texOffs(0, 64) "Body": addBox(-10, 10, -11, 24, 16, 22)
-        PartDefinition pBody = pBack.addOrReplaceChild("PBody",
-                CubeListBuilder.create().texOffs(0, 64)
-                        .addBox(-10F, 10F, -11F, 24, 16, 22),
-                PartPose.offset(0F, 0F, 0F));
+        PartDefinition pBody = addBox(pBack, "PBody", 0, 64, -10F, 10F, -11F, 24, 16, 22, 0F, 0F, 0F);
 
         // PLegLeft - child of PBody
         // Original: setRotationPoint(-3, 24, 6), no rotation
         // texOffs(0, 80) "LegLeftFront": addBox(-3, -4, -1, 8, 14, 8)
-        PartDefinition pLegLeft = pBody.addOrReplaceChild("PLegLeft",
-                CubeListBuilder.create().texOffs(0, 80)
-                        .addBox(-3F, -4F, -1F, 8, 14, 8),
-                PartPose.offset(-3F, 24F, 6F));
+        PartDefinition pLegLeft = addBox(pBody, "PLegLeft", 0, 80, -3F, -4F, -1F, 8, 14, 8, -3F, 24F, 6F);
 
         // PLegLeftEnd - child of PLegLeft
         // Original: setRotationPoint(1, 8, 4), no rotation
         // texOffs(0, 90) "LegLeftEnd": addBox(-12, -3, -4, 12, 6, 6)
-        pLegLeft.addOrReplaceChild("PLegLeftEnd",
-                CubeListBuilder.create().texOffs(0, 90)
-                        .addBox(-12F, -3F, -4F, 12, 6, 6),
-                PartPose.offset(1F, 8F, 4F));
+        addBox(pLegLeft, "PLegLeftEnd", 0, 90, -12F, -3F, -4F, 12, 6, 6, 1F, 8F, 4F);
 
         // PLegRight - child of PBody
         // Original: setRotationPoint(-3, 24, -8), no rotation
         // texOffs(0, 80) "LegRightFront": addBox(-3, -4, -5, 8, 14, 8)
-        PartDefinition pLegRight = pBody.addOrReplaceChild("PLegRight",
-                CubeListBuilder.create().texOffs(0, 80)
-                        .addBox(-3F, -4F, -5F, 8, 14, 8),
-                PartPose.offset(-3F, 24F, -8F));
+        PartDefinition pLegRight = addBox(pBody, "PLegRight", 0, 80, -3F, -4F, -5F, 8, 14, 8, -3F, 24F, -8F);
 
         // PLegRightEnd - child of PLegRight
         // Original: setRotationPoint(1, 8, -1), no rotation
         // texOffs(0, 90) "LegRightEnd": addBox(-12, -3, -3, 12, 6, 6)
-        pLegRight.addOrReplaceChild("PLegRightEnd",
-                CubeListBuilder.create().texOffs(0, 90)
-                        .addBox(-12F, -3F, -3F, 12, 6, 6),
-                PartPose.offset(1F, 8F, -1F));
+        addBox(pLegRight, "PLegRightEnd", 0, 90, -12F, -3F, -3F, 12, 6, 6, 1F, 8F, -1F);
 
         // PTail - child of PBack
         // Original: setRotationPoint(-12, -2, 0), rotation (0, 0, 0.25)
@@ -227,61 +202,42 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
         // PTailLeft - child of PTail
         // Original: setRotationPoint(-12, 4, 8), rotation (0.5, 0, 0.25)
         // texOffs(128, 28) "TailLeftFront": addBox(-8, -4, 0, 12, 18, 6)
-        PartDefinition pTailLeft = pTail.addOrReplaceChild("PTailLeft",
-                CubeListBuilder.create().texOffs(128, 28)
-                        .addBox(-8F, -4F, 0F, 12, 18, 6),
-                PartPose.offsetAndRotation(-12F, 4F, 8F, 0.5F, 0F, 0.25F));
+        PartDefinition pTailLeft = addBox(pTail, "PTailLeft", 128, 28,
+                -8F, -4F, 0F, 12, 18, 6, -12F, 4F, 8F, 0.5F, 0F, 0.25F);
 
         // PTailLeftEnd - child of PTailLeft
         // Original: setRotationPoint(0, 9, 5), rotation (0, 0, -0.4)
         // texOffs(128, 36) "TailLeftEnd": addBox(-24, -4, -2, 24, 12, 4)
-        pTailLeft.addOrReplaceChild("PTailLeftEnd",
-                CubeListBuilder.create().texOffs(128, 36)
-                        .addBox(-24F, -4F, -2F, 24, 12, 4),
-                PartPose.offsetAndRotation(0F, 9F, 5F, 0F, 0F, -0.4F));
+        addBox(pTailLeft, "PTailLeftEnd", 128, 36, -24F, -4F, -2F, 24, 12, 4, 0F, 9F, 5F, 0F, 0F, -0.4F);
 
         // PTailRight - child of PTail
         // Original: setRotationPoint(-12, 4, -8), rotation (-0.5, 0, 0.25)
         // texOffs(128, 28) "TailRightFront": addBox(-8, -4, -6, 12, 18, 6)
-        PartDefinition pTailRight = pTail.addOrReplaceChild("PTailRight",
-                CubeListBuilder.create().texOffs(128, 28)
-                        .addBox(-8F, -4F, -6F, 12, 18, 6),
-                PartPose.offsetAndRotation(-12F, 4F, -8F, -0.5F, 0F, 0.25F));
+        PartDefinition pTailRight = addBox(pTail, "PTailRight", 128, 28,
+                -8F, -4F, -6F, 12, 18, 6, -12F, 4F, -8F, -0.5F, 0F, 0.25F);
 
         // PTailRightEnd - child of PTailRight
         // Original: setRotationPoint(0, 9, -5), rotation (0, 0, -0.4)
         // texOffs(128, 36) "TailRightEnd": addBox(-24, -4, -2, 24, 12, 4)
-        pTailRight.addOrReplaceChild("PTailRightEnd",
-                CubeListBuilder.create().texOffs(128, 36)
-                        .addBox(-24F, -4F, -2F, 24, 12, 4),
-                PartPose.offsetAndRotation(0F, 9F, -5F, 0F, 0F, -0.4F));
+        addBox(pTailRight, "PTailRightEnd", 128, 36, -24F, -4F, -2F, 24, 12, 4, 0F, 9F, -5F, 0F, 0F, -0.4F);
 
         // PTailEnd - child of PTail
         // Original: setRotationPoint(-22, 2, 0), rotation (0, 0, 0.3)
         // texOffs(128, 26) "TailEnd": addBox(-20, -6, -8, 24, 10, 16)
-        pTail.addOrReplaceChild("PTailEnd",
-                CubeListBuilder.create().texOffs(128, 26)
-                        .addBox(-20F, -6F, -8F, 24, 10, 16),
-                PartPose.offsetAndRotation(-22F, 2F, 0F, 0F, 0F, 0.3F));
+        addBox(pTail, "PTailEnd", 128, 26, -20F, -6F, -8F, 24, 10, 16, -22F, 2F, 0F, 0F, 0F, 0.3F);
 
         // ==================== Glow Model Tree ====================
         // Empty scaffolding parts mirroring PBack/PNeck/PHead transforms,
         // carrying eye lights and Kisaragi parts for glow rendering (0xF000F0)
 
         // GlowPBack - root child (same transform as PBack, no geometry)
-        PartDefinition glowPBack = partdefinition.addOrReplaceChild("GlowPBack",
-                CubeListBuilder.create(),
-                PartPose.offsetAndRotation(-8F, -16F, 0F, 0F, 0F, -0.31F));
+        PartDefinition glowPBack = addEmpty(partdefinition, "GlowPBack", -8F, -16F, 0F, 0F, 0F, -0.31F);
 
         // GlowPNeck - child of GlowPBack (same transform as PNeck, no geometry)
-        PartDefinition glowPNeck = glowPBack.addOrReplaceChild("GlowPNeck",
-                CubeListBuilder.create(),
-                PartPose.offsetAndRotation(15F, 0F, 0F, 0F, 0F, 0.2F));
+        PartDefinition glowPNeck = addEmpty(glowPBack, "GlowPNeck", 15F, 0F, 0F, 0F, 0F, 0.2F);
 
         // GlowPHead - child of GlowPNeck (same transform as PHead, no geometry)
-        PartDefinition glowPHead = glowPNeck.addOrReplaceChild("GlowPHead",
-                CubeListBuilder.create(),
-                PartPose.offsetAndRotation(26F, 0F, 0F, 0F, 0F, 0.3F));
+        PartDefinition glowPHead = addEmpty(glowPNeck, "GlowPHead", 26F, 0F, 0F, 0F, 0F, 0.3F);
 
         // --- Eye Light pairs (3 emotion states) ---
         // Each pair has a mirrored left eye and non-mirrored right eye.
@@ -291,78 +247,48 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
         // Eye pair 0 - normal open eyes
         // Original: PEyeLightL[0] = new ModelRenderer(this, 138, 64); mirror=true;
         // addBox(-3, 0, 15.1, 24, 20, 1)
-        glowPHead.addOrReplaceChild("EyeLightL0",
-                CubeListBuilder.create().mirror().texOffs(138, 64)
-                        .addBox(-3F, 0F, 15.1F, 24, 20, 1),
-                PartPose.ZERO);
+        addMirroredBox(glowPHead, "EyeLightL0", 138, 64, -3F, 0F, 15.1F, 24, 20, 1, 0F, 0F, 0F);
         // Original: PEyeLightR[0] = new ModelRenderer(this, 138, 64); addBox(-3, 0,
         // -16.1, 24, 20, 1)
-        glowPHead.addOrReplaceChild("EyeLightR0",
-                CubeListBuilder.create().texOffs(138, 64)
-                        .addBox(-3F, 0F, -16.1F, 24, 20, 1),
-                PartPose.ZERO);
+        addBox(glowPHead, "EyeLightR0", 138, 64, -3F, 0F, -16.1F, 24, 20, 1, 0F, 0F, 0F);
 
         // Eye pair 1 - half-closed / blink
         // Original: PEyeLightL[1] = new ModelRenderer(this, 138, 85); mirror=true;
         // addBox(-3, 0, 15.1, 24, 20, 1)
-        glowPHead.addOrReplaceChild("EyeLightL1",
-                CubeListBuilder.create().mirror().texOffs(138, 85)
-                        .addBox(-3F, 0F, 15.1F, 24, 20, 1),
-                PartPose.ZERO);
+        addMirroredBox(glowPHead, "EyeLightL1", 138, 85, -3F, 0F, 15.1F, 24, 20, 1, 0F, 0F, 0F);
         // Original: PEyeLightR[1] = new ModelRenderer(this, 138, 85); addBox(-3, 0,
         // -16.1, 24, 20, 1)
-        glowPHead.addOrReplaceChild("EyeLightR1",
-                CubeListBuilder.create().texOffs(138, 85)
-                        .addBox(-3F, 0F, -16.1F, 24, 20, 1),
-                PartPose.ZERO);
+        addBox(glowPHead, "EyeLightR1", 138, 85, -3F, 0F, -16.1F, 24, 20, 1, 0F, 0F, 0F);
 
         // Eye pair 2 - narrow / distressed
         // Original: PEyeLightL[2] = new ModelRenderer(this, 138, 106); mirror=true;
         // addBox(-3, 0, 15.1, 24, 20, 1)
-        glowPHead.addOrReplaceChild("EyeLightL2",
-                CubeListBuilder.create().mirror().texOffs(138, 106)
-                        .addBox(-3F, 0F, 15.1F, 24, 20, 1),
-                PartPose.ZERO);
+        addMirroredBox(glowPHead, "EyeLightL2", 138, 106, -3F, 0F, 15.1F, 24, 20, 1, 0F, 0F, 0F);
         // Original: PEyeLightR[2] = new ModelRenderer(this, 138, 106); addBox(-3, 0,
         // -16.1, 24, 20, 1)
-        glowPHead.addOrReplaceChild("EyeLightR2",
-                CubeListBuilder.create().texOffs(138, 106)
-                        .addBox(-3F, 0F, -16.1F, 24, 20, 1),
-                PartPose.ZERO);
+        addBox(glowPHead, "EyeLightR2", 138, 106, -3F, 0F, -16.1F, 24, 20, 1, 0F, 0F, 0F);
 
         // --- Kisaragi alternate form parts (children of GlowPHead) ---
 
         // PKisaragi00 - base piece
         // Original: setRotationPoint(-7, -9, 14), texOffs(66, 102), addBox(0, 0, 0, 8,
         // 8, 5)
-        glowPHead.addOrReplaceChild("PKisaragi00",
-                CubeListBuilder.create().texOffs(66, 102)
-                        .addBox(0F, 0F, 0F, 8, 8, 5),
-                PartPose.offset(-7F, -9F, 14F));
+        addBox(glowPHead, "PKisaragi00", 66, 102, 0F, 0F, 0F, 8, 8, 5, -7F, -9F, 14F);
 
         // PKisaragi01 - first fin
         // Original: setRotationPoint(-7, -9, 14), texOffs(114, 102), addBox(-2, -16, 1,
         // 8, 20, 3), rotation (0, 0, -0.524)
-        glowPHead.addOrReplaceChild("PKisaragi01",
-                CubeListBuilder.create().texOffs(114, 102)
-                        .addBox(-2F, -16F, 1F, 8, 20, 3),
-                PartPose.offsetAndRotation(-7F, -9F, 14F, 0F, 0F, -0.524F));
+        addBox(glowPHead, "PKisaragi01", 114, 102, -2F, -16F, 1F, 8, 20, 3, -7F, -9F, 14F, 0F, 0F, -0.524F);
 
         // PKisaragi02 - second fin
         // Original: setRotationPoint(-7, -9, 14), texOffs(92, 102), addBox(-7, -17,
         // 0.8, 8, 18, 3), rotation (0, 0, -1.396)
-        glowPHead.addOrReplaceChild("PKisaragi02",
-                CubeListBuilder.create().texOffs(92, 102)
-                        .addBox(-7F, -17F, 0.8F, 8, 18, 3),
-                PartPose.offsetAndRotation(-7F, -9F, 14F, 0F, 0F, -1.396F));
+        addBox(glowPHead, "PKisaragi02", 92, 102, -7F, -17F, 0.8F, 8, 18, 3, -7F, -9F, 14F, 0F, 0F, -1.396F);
 
         // PKisaragi03 - third fin
         // Original: setRotationPoint(-7, -9, 14), texOffs(92, 102), addBox(-9, -18,
         // 0.6, 8, 18, 3), rotation (0, 0, -2.094)
-        glowPHead.addOrReplaceChild("PKisaragi03",
-                CubeListBuilder.create().texOffs(92, 102)
-                        .addBox(-9F, -18F, 0.6F, 8, 18, 3),
-                PartPose.offsetAndRotation(-7F, -9F, 14F, 0F, 0F, -2.094F));
+        addBox(glowPHead, "PKisaragi03", 92, 102, -9F, -18F, 0.6F, 8, 18, 3, -7F, -9F, 14F, 0F, 0F, -2.094F);
 
         // Original texture size: 256 x 128
         return LayerDefinition.create(meshdefinition, 256, 128);
@@ -404,10 +330,10 @@ public class ModelDestroyerI extends ShipModelBaseAdv<Entity> {
         poseStack.mulPose(Axis.YP.rotationDegrees(90F));
 
         // Main model
-        this.PBack.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.PBack, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
 
         // Glow model (full brightness)
-        this.GlowPBack.render(poseStack, buffer, 0xF000F0, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.GlowPBack, poseStack, buffer, 0xF000F0, packedOverlay, red, green, blue, alpha);
 
         poseStack.popPose();
     }

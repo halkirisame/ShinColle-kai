@@ -8,8 +8,6 @@ import com.lulan.shincolle.client.render.*;
 import com.lulan.shincolle.client.render.block.RenderDesk;
 import com.lulan.shincolle.client.render.block.RenderLargeShipyard;
 import com.lulan.shincolle.client.render.block.RenderSmallShipyard;
-import com.lulan.shincolle.client.ClientShipLevelCaps;
-import com.lulan.shincolle.equipdata.ClientEquipData;
 import com.lulan.shincolle.equipdata.EquipDefinition;
 import com.lulan.shincolle.init.*;
 import com.lulan.shincolle.item.BasicEquip;
@@ -478,6 +476,7 @@ public class ClientSetup {
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
         MinecraftForge.EVENT_BUS.addListener(ClientSetup::onClientLogout);
+        MinecraftForge.EVENT_BUS.addListener(ClientSetup::onClientLevelUnload);
         event.enqueueWork(() -> {
             com.lulan.shincolle.client.shipdata.ClientShipDefinitions.initialize();
             MenuScreens.register(ModMenuTypes.SHIP_INVENTORY.get(), GuiShipInventory::new);
@@ -508,9 +507,13 @@ public class ClientSetup {
     }
 
     private static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-        com.lulan.shincolle.client.shipdata.ClientShipDefinitions.clear();
-        ClientEquipData.clear();
-        ClientShipLevelCaps.clear();
+        com.lulan.shincolle.client.ClientStateReset.resetOnLogout();
+    }
+
+    private static void onClientLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            com.lulan.shincolle.client.ClientStateReset.resetWorldState();
+        }
     }
 
     /**

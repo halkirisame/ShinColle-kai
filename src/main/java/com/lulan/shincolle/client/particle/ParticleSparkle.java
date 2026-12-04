@@ -38,7 +38,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public class ParticleSparkle extends Particle {
 
-    private static int NumBeam = 30;
+    private int numBeam = 30;
     private final int particleType;
     private final Entity host;
     private float particleScale;
@@ -80,8 +80,8 @@ public class ParticleSparkle extends Particle {
                 this.alpha = parms[7];
                 this.beamHeight = parms[8];
                 this.lifetime = 20;
-                NumBeam = (3 - particleSetting) * 15;
-                this.beamPos = new float[NumBeam][8];
+                numBeam = (3 - particleSetting) * 15;
+                this.beamPos = new float[numBeam][8];
                 this.setPos(entity.getX(), entity.getY() + this.beamHeight, entity.getZ());
                 break;
             case 8:
@@ -95,8 +95,8 @@ public class ParticleSparkle extends Particle {
                 this.alpha = parms[7];
                 this.beamHeight = parms[8];
                 this.lifetime = 120;
-                NumBeam = (3 - particleSetting) * 30;
-                this.beamPos = new float[NumBeam][8];
+                numBeam = (3 - particleSetting) * 30;
+                this.beamPos = new float[numBeam][8];
                 this.setPos(entity.getX(), entity.getY() + this.beamHeight, entity.getZ());
                 break;
 
@@ -110,8 +110,8 @@ public class ParticleSparkle extends Particle {
                 this.bCol = parms[5];
                 this.alpha = parms[6];
                 this.lifetime = 50;
-                NumBeam = (3 - particleSetting) * 15;
-                this.beamPos = new float[NumBeam][11];
+                numBeam = (3 - particleSetting) * 15;
+                this.beamPos = new float[numBeam][11];
                 this.setPos(entity.getX(), entity.getY() + this.beamHeight, entity.getZ());
                 break;
         }
@@ -139,50 +139,61 @@ public class ParticleSparkle extends Particle {
         float sinYawsinPitch = sinYaw * sinPitch;
         float cosYawsinPitch = cosYaw * sinPitch;
 
-        Vec3[] avec3d = new Vec3[]{
-                new Vec3(-cosYaw * this.particleScale - sinYawsinPitch * this.particleScale,
-                        -cosPitch * this.particleScale,
-                        -sinYaw * this.particleScale - cosYawsinPitch * this.particleScale),
-                new Vec3(-cosYaw * this.particleScale + sinYawsinPitch * this.particleScale,
-                        cosPitch * this.particleScale,
-                        -sinYaw * this.particleScale + cosYawsinPitch * this.particleScale),
-                new Vec3(cosYaw * this.particleScale + sinYawsinPitch * this.particleScale,
-                        cosPitch * this.particleScale,
-                        sinYaw * this.particleScale + cosYawsinPitch * this.particleScale),
-                new Vec3(cosYaw * this.particleScale - sinYawsinPitch * this.particleScale,
-                        -cosPitch * this.particleScale,
-                        sinYaw * this.particleScale - cosYawsinPitch * this.particleScale)};
+        float cosYawScale = cosYaw * this.particleScale;
+        float sinYawScale = sinYaw * this.particleScale;
+        float cosPitchScale = cosPitch * this.particleScale;
+        float sinYawSinPitchScale = sinYawsinPitch * this.particleScale;
+        float cosYawSinPitchScale = cosYawsinPitch * this.particleScale;
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
+        double v0x = -cosYawScale - sinYawSinPitchScale;
+        double v0y = -cosPitchScale;
+        double v0z = -sinYawScale - cosYawSinPitchScale;
+        double v1x = -cosYawScale + sinYawSinPitchScale;
+        double v1y = cosPitchScale;
+        double v1z = -sinYawScale + cosYawSinPitchScale;
+        double v2x = cosYawScale + sinYawSinPitchScale;
+        double v2y = cosPitchScale;
+        double v2z = sinYawScale + cosYawSinPitchScale;
+        double v3x = cosYawScale - sinYawSinPitchScale;
+        double v3y = -cosPitchScale;
+        double v3z = sinYawScale - cosYawSinPitchScale;
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
 
-        for (float[] beam : this.beamPos) {
-            if (beam[3] == 0F || beam[4] == 0F || beam[5] == 0F || beam[6] == 0F)
-                continue;
-            float size = (20F - beam[7]) * 0.05F;
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-            builder.vertex((double) x + beam[0] + avec3d[0].x() * size, (double) y + beam[1] + avec3d[0].y() * size,
-                    (double) z + beam[2] + avec3d[0].z() * size).color(beam[3], beam[4], beam[5], beam[6]).endVertex();
-            builder.vertex((double) x + beam[0] + avec3d[1].x() * size, (double) y + beam[1] + avec3d[1].y() * size,
-                    (double) z + beam[2] + avec3d[1].z() * size).color(beam[3], beam[4], beam[5], beam[6]).endVertex();
-            builder.vertex((double) x + beam[0] + avec3d[2].x() * size, (double) y + beam[1] + avec3d[2].y() * size,
-                    (double) z + beam[2] + avec3d[2].z() * size).color(beam[3], beam[4], beam[5], beam[6]).endVertex();
-            builder.vertex((double) x + beam[0] + avec3d[3].x() * size, (double) y + beam[1] + avec3d[3].y() * size,
-                    (double) z + beam[2] + avec3d[3].z() * size).color(beam[3], beam[4], beam[5], beam[6]).endVertex();
+            for (float[] beam : this.beamPos) {
+                if (beam[3] == 0F || beam[4] == 0F || beam[5] == 0F || beam[6] == 0F)
+                    continue;
+                float size = (20F - beam[7]) * 0.05F;
+                double bx = (double) x + beam[0];
+                double by = (double) y + beam[1];
+                double bz = (double) z + beam[2];
+                float r = beam[3];
+                float g = beam[4];
+                float b = beam[5];
+                float a = beam[6];
+
+                builder.vertex(bx + v0x * size, by + v0y * size, bz + v0z * size).color(r, g, b, a).endVertex();
+                builder.vertex(bx + v1x * size, by + v1y * size, bz + v1z * size).color(r, g, b, a).endVertex();
+                builder.vertex(bx + v2x * size, by + v2y * size, bz + v2z * size).color(r, g, b, a).endVertex();
+                builder.vertex(bx + v3x * size, by + v3y * size, bz + v3z * size).color(r, g, b, a).endVertex();
+            }
+
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
-
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableBlend();
     }
 
     @Override
@@ -272,16 +283,16 @@ public class ParticleSparkle extends Particle {
                     }
 
                     // create new beam
-                    this.beamPos[this.beamCurrent] = new float[]{
-                            (float) (this.host.getX() - this.x) + (this.random.nextFloat() - 0.5F) * this.beamFad,
-                            (float) (this.host.getY() - this.y) + this.beamHeight
-                                    + (this.random.nextFloat() - 0.5F) * this.beamFad,
-                            (float) (this.host.getZ() - this.z) + (this.random.nextFloat() - 0.5F) * this.beamFad,
-                            red,
-                            green,
-                            blue,
-                            this.alpha, 0F
-                    };
+                    float[] slot = this.beamPos[this.beamCurrent];
+                    slot[0] = (float) (this.host.getX() - this.x) + (this.random.nextFloat() - 0.5F) * this.beamFad;
+                    slot[1] = (float) (this.host.getY() - this.y) + this.beamHeight
+                            + (this.random.nextFloat() - 0.5F) * this.beamFad;
+                    slot[2] = (float) (this.host.getZ() - this.z) + (this.random.nextFloat() - 0.5F) * this.beamFad;
+                    slot[3] = red;
+                    slot[4] = green;
+                    slot[5] = blue;
+                    slot[6] = this.alpha;
+                    slot[7] = 0F;
                     this.beamCurrent++;
                     if (this.beamCurrent >= this.beamPos.length)
                         this.beamCurrent = 0;
@@ -320,17 +331,18 @@ public class ParticleSparkle extends Particle {
 
                 for (int i = 0; i < (4 - particleSetting); i++) {
                     // create new beam
-                    this.beamPos[this.beamCurrent] = new float[]{
-                            headpos[0] + (this.random.nextFloat() - 0.5F) * 0.1F, // xyz pos
-                            headpos[1] + (this.random.nextFloat() - 0.5F) * 0.1F,
-                            headpos[2] + (this.random.nextFloat() - 0.5F) * 0.1F,
-                            this.rCol + this.random.nextFloat() + 0.4F, // rgba
-                            this.gCol,
-                            this.bCol,
-                            this.alpha,
-                            0F, // age
-                            headmov[1], 0.01F, headmov[0] // motion
-                    };
+                    float[] slot = this.beamPos[this.beamCurrent];
+                    slot[0] = headpos[0] + (this.random.nextFloat() - 0.5F) * 0.1F; // xyz pos
+                    slot[1] = headpos[1] + (this.random.nextFloat() - 0.5F) * 0.1F;
+                    slot[2] = headpos[2] + (this.random.nextFloat() - 0.5F) * 0.1F;
+                    slot[3] = this.rCol + this.random.nextFloat() + 0.4F; // rgba
+                    slot[4] = this.gCol;
+                    slot[5] = this.bCol;
+                    slot[6] = this.alpha;
+                    slot[7] = 0F; // age
+                    slot[8] = headmov[1];
+                    slot[9] = 0.01F;
+                    slot[10] = headmov[0]; // motion
                     this.beamCurrent++;
                     if (this.beamCurrent >= this.beamPos.length)
                         this.beamCurrent = 0;

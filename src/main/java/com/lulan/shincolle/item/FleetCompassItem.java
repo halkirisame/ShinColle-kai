@@ -53,6 +53,12 @@ public final class FleetCompassItem extends Item {
     public static int showRoster(ServerPlayer owner, int requestedPage) {
         if (!hasCompass(owner)) return 0;
         var records = ServerDataManager.getAllShipWorldData();
+        if (records == null) {
+            // Ship data is not loaded yet (before the world finishes loading): show the same
+            // answer as an empty roster instead of crashing the command path.
+            owner.sendSystemMessage(Component.translatable("chat.shincolle_kai.roster.empty"));
+            return 1;
+        }
         List<Map.Entry<Integer, CacheDataShip>> ships = records.entrySet().stream()
                 .filter(entry -> !entry.getValue().gone && ShipSummonHandler.ownedBy(owner, entry.getValue(),
                         ShipSummonHandler.findShip(owner.getServer(), entry.getKey(), entry.getValue())))

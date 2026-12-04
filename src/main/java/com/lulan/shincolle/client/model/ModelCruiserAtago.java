@@ -9,8 +9,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -37,7 +35,6 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
     private final ModelPart Hair;
     private final ModelPart HairMain;
     private final ModelPart Hat01;
-    private final ModelPart HairU01;
     private final ModelPart Ahoke;
     private final ModelPart Hair01;
     private final ModelPart Hair01a1;
@@ -67,76 +64,25 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
     private final ModelPart LegLeft02;
     private final ModelPart ShoeL03;
     private final ModelPart ShoeL01;
-    private final ModelPart ShoeL02;
-    private final ModelPart ShoeL04;
     private final ModelPart Skirt02;
     private final ModelPart Skirt03;
     private final ModelPart LegRight02;
     private final ModelPart ShoeL03_1;
     private final ModelPart ShoeR01;
-    private final ModelPart ShoeR02;
-    private final ModelPart ShoeL04_1;
     private final ModelPart ArmRight02;
-    private final ModelPart ArmRight02a;
     private final ModelPart ArmLeft02;
-    private final ModelPart ArmLeft02a;
-    private final ModelPart Cloth01a;
-    private final ModelPart Cloth01b;
-    private final ModelPart Cloth01c;
-    private final ModelPart Cloth01d;
     private final ModelPart Equip00;
     private final ModelPart EquipCannonBase;
-    private final ModelPart EquipLIn01;
-    private final ModelPart EquipRIn01;
-    private final ModelPart EquipOut01;
-    private final ModelPart EquipOut01_1;
     private final ModelPart EquipC01a;
-    private final ModelPart EquipLIn02;
-    private final ModelPart EquipLIn03;
-    private final ModelPart EquipLIn07;
-    private final ModelPart EquipLIn08;
-    private final ModelPart EquipLIn09;
-    private final ModelPart EquipLIn04;
-    private final ModelPart EquipLIn06a;
-    private final ModelPart EquipLIn05;
-    private final ModelPart EquipLIn06b;
-    private final ModelPart EquipRIn02;
-    private final ModelPart EquipRIn03;
-    private final ModelPart EquipRIn07;
-    private final ModelPart EquipRIn08;
-    private final ModelPart EquipRIn09;
-    private final ModelPart EquipRIn04;
-    private final ModelPart EquipRIn06a;
-    private final ModelPart EquipRIn05;
-    private final ModelPart EquipRIn06b;
-    private final ModelPart EquipOut02;
-    private final ModelPart EquipOut03;
-    private final ModelPart EquipOut04;
-    private final ModelPart EquipOut05;
-    private final ModelPart EquipOut02_1;
-    private final ModelPart EquipOut03_1;
-    private final ModelPart EquipOut04_1;
-    private final ModelPart EquipOut05_1;
     private final ModelPart EquipC01b;
-    private final ModelPart EquipC01c;
-    private final ModelPart EquipC01e;
-    private final ModelPart EquipC01d;
-    private final ModelPart EquipC01f;
     private final ModelPart EquipC01a_1;
     private final ModelPart EquipC01a_2;
     private final ModelPart EquipC01b_1;
     private final ModelPart EquipC01c_1;
     private final ModelPart EquipC01e_1;
-    private final ModelPart EquipC01d_1;
-    private final ModelPart EquipC01f_1;
     private final ModelPart EquipC01b_2;
     private final ModelPart EquipC01c_2;
     private final ModelPart EquipC01e_2;
-    private final ModelPart EquipC01d_2;
-    private final ModelPart EquipC01f_2;
-    private final ModelPart EquipBag01;
-    private final ModelPart EquipBag02;
-    private final ModelPart EquipBag03;
     private final ModelPart GlowBodyMain;
     private final ModelPart GlowNeck;
     private final ModelPart GlowHead;
@@ -155,7 +101,6 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
         this.Cloth01 = this.BodyMain.getChild("Cloth01");
         this.ArmLeft01 = this.BodyMain.getChild("ArmLeft01");
         this.ArmRight02 = this.ArmRight01.getChild("ArmRight02");
-        this.EquipBag01 = this.EquipBag00.getChild("EquipBag01");
         this.LegLeft01 = this.Butt.getChild("LegLeft01");
         this.Skirt01 = this.Butt.getChild("Skirt01");
         this.LegRight01 = this.Butt.getChild("LegRight01");
@@ -163,60 +108,27 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
         this.Equip00 = this.EquipBase.getChild("Equip00");
         this.EquipCannonBase = this.EquipBase.getChild("EquipCannonBase");
         this.Head = this.Neck.getChild("Head");
-        this.Cloth01a = this.Cloth01.getChild("Cloth01a");
-        this.Cloth01b = this.Cloth01.getChild("Cloth01b");
-        this.Cloth01d = this.Cloth01.getChild("Cloth01d");
-        this.Cloth01c = this.Cloth01.getChild("Cloth01c");
         this.ArmLeft02 = this.ArmLeft01.getChild("ArmLeft02");
-        this.ArmRight02a = this.ArmRight02.getChild("ArmRight02a");
-        this.EquipBag02 = this.EquipBag01.getChild("EquipBag02");
-        this.EquipBag03 = this.EquipBag01.getChild("EquipBag03");
         this.ShoeL03 = this.LegLeft01.getChild("ShoeL03");
         this.LegLeft02 = this.LegLeft01.getChild("LegLeft02");
         this.Skirt02 = this.Skirt01.getChild("Skirt02");
         this.ShoeL03_1 = this.LegRight01.getChild("ShoeL03_1");
         this.LegRight02 = this.LegRight01.getChild("LegRight02");
-        this.EquipOut01 = this.Equip00.getChild("EquipOut01");
-        this.EquipRIn01 = this.Equip00.getChild("EquipRIn01");
         this.EquipC01a = this.Equip00.getChild("EquipC01a");
-        this.EquipOut01_1 = this.Equip00.getChild("EquipOut01_1");
-        this.EquipLIn01 = this.Equip00.getChild("EquipLIn01");
         this.EquipC01a_2 = this.EquipCannonBase.getChild("EquipC01a_2");
         this.EquipC01a_1 = this.EquipCannonBase.getChild("EquipC01a_1");
         this.HairMain = this.Head.getChild("HairMain");
         this.Hat01 = this.Head.getChild("Hat01");
         this.Hair = this.Head.getChild("Hair");
-        this.ArmLeft02a = this.ArmLeft02.getChild("ArmLeft02a");
-        this.ShoeL04 = this.ShoeL03.getChild("ShoeL04");
         this.ShoeL01 = this.LegLeft02.getChild("ShoeL01");
         this.Skirt03 = this.Skirt02.getChild("Skirt03");
-        this.ShoeL04_1 = this.ShoeL03_1.getChild("ShoeL04_1");
         this.ShoeR01 = this.LegRight02.getChild("ShoeR01");
-        this.EquipOut02 = this.EquipOut01.getChild("EquipOut02");
-        this.EquipRIn02 = this.EquipRIn01.getChild("EquipRIn02");
         this.EquipC01b = this.EquipC01a.getChild("EquipC01b");
-        this.EquipOut02_1 = this.EquipOut01_1.getChild("EquipOut02_1");
-        this.EquipLIn02 = this.EquipLIn01.getChild("EquipLIn02");
         this.EquipC01b_2 = this.EquipC01a_2.getChild("EquipC01b_2");
         this.EquipC01b_1 = this.EquipC01a_1.getChild("EquipC01b_1");
         this.Hair01 = this.HairMain.getChild("Hair01");
         this.Hat02 = this.Hat01.getChild("Hat02");
         this.Ahoke = this.Hair.getChild("Ahoke");
-        this.HairU01 = this.Hair.getChild("HairU01");
-        this.ShoeL02 = this.ShoeL01.getChild("ShoeL02");
-        this.ShoeR02 = this.ShoeR01.getChild("ShoeR02");
-        this.EquipOut03 = this.EquipOut02.getChild("EquipOut03");
-        this.EquipRIn07 = this.EquipRIn02.getChild("EquipRIn07");
-        this.EquipRIn09 = this.EquipRIn02.getChild("EquipRIn09");
-        this.EquipRIn03 = this.EquipRIn02.getChild("EquipRIn03");
-        this.EquipRIn08 = this.EquipRIn02.getChild("EquipRIn08");
-        this.EquipC01c = this.EquipC01b.getChild("EquipC01c");
-        this.EquipC01e = this.EquipC01b.getChild("EquipC01e");
-        this.EquipOut03_1 = this.EquipOut02_1.getChild("EquipOut03_1");
-        this.EquipLIn09 = this.EquipLIn02.getChild("EquipLIn09");
-        this.EquipLIn08 = this.EquipLIn02.getChild("EquipLIn08");
-        this.EquipLIn03 = this.EquipLIn02.getChild("EquipLIn03");
-        this.EquipLIn07 = this.EquipLIn02.getChild("EquipLIn07");
         this.EquipC01c_2 = this.EquipC01b_2.getChild("EquipC01c_2");
         this.EquipC01e_2 = this.EquipC01b_2.getChild("EquipC01e_2");
         this.EquipC01c_1 = this.EquipC01b_1.getChild("EquipC01c_1");
@@ -229,30 +141,12 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
         this.Hair01d1 = this.Hair01.getChild("Hair01d1");
         this.Hair01a1 = this.Hair01.getChild("Hair01a1");
         this.Hat03 = this.Hat02.getChild("Hat03");
-        this.EquipOut04 = this.EquipOut03.getChild("EquipOut04");
-        this.EquipRIn06a = this.EquipRIn03.getChild("EquipRIn06a");
-        this.EquipRIn04 = this.EquipRIn03.getChild("EquipRIn04");
-        this.EquipC01d = this.EquipC01c.getChild("EquipC01d");
-        this.EquipC01f = this.EquipC01e.getChild("EquipC01f");
-        this.EquipOut04_1 = this.EquipOut03_1.getChild("EquipOut04_1");
-        this.EquipLIn04 = this.EquipLIn03.getChild("EquipLIn04");
-        this.EquipLIn06a = this.EquipLIn03.getChild("EquipLIn06a");
-        this.EquipC01d_2 = this.EquipC01c_2.getChild("EquipC01d_2");
-        this.EquipC01f_2 = this.EquipC01e_2.getChild("EquipC01f_2");
-        this.EquipC01d_1 = this.EquipC01c_1.getChild("EquipC01d_1");
-        this.EquipC01f_1 = this.EquipC01e_1.getChild("EquipC01f_1");
         this.Hair01b2 = this.Hair01b1.getChild("Hair01b2");
         this.Hair01c2_1 = this.Hair01c1_1.getChild("Hair01c2_1");
         this.Hair01c2 = this.Hair01c1.getChild("Hair01c2");
         this.Hair01b2_1 = this.Hair01b1_1.getChild("Hair01b2_1");
         this.Hair01d2 = this.Hair01d1.getChild("Hair01d2");
         this.Hair01a2 = this.Hair01a1.getChild("Hair01a2");
-        this.EquipOut05 = this.EquipOut04.getChild("EquipOut05");
-        this.EquipRIn06b = this.EquipRIn06a.getChild("EquipRIn06b");
-        this.EquipRIn05 = this.EquipRIn04.getChild("EquipRIn05");
-        this.EquipOut05_1 = this.EquipOut04_1.getChild("EquipOut05_1");
-        this.EquipLIn05 = this.EquipLIn04.getChild("EquipLIn05");
-        this.EquipLIn06b = this.EquipLIn06a.getChild("EquipLIn06b");
         this.Hair01b3 = this.Hair01b2.getChild("Hair01b3");
         this.Hair01c3_1 = this.Hair01c2_1.getChild("Hair01c3_1");
         this.Hair01c3 = this.Hair01c2.getChild("Hair01c3");
@@ -273,620 +167,244 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        PartDefinition bodyMain = partdefinition.addOrReplaceChild("BodyMain",
-                CubeListBuilder.create().texOffs(0, 104)
-                        .addBox(-6.5F, -11.0F, -4.0F, 13.0F, 17.0F, 7.0F),
-                PartPose.offsetAndRotation(0.0F, -15.0F, 0.0F, -0.10471975511965977F, 0.0F, 0.0F));
-
-        PartDefinition armRight01 = bodyMain.addOrReplaceChild("ArmRight01",
-                CubeListBuilder.create().mirror().texOffs(24, 84)
-                        .addBox(-3.0F, -1.0F, -2.5F, 5.0F, 12.0F, 5.0F),
-                PartPose.offsetAndRotation(-7.8F, -9.3F, -0.7F, -0.08726646259971647F, 0.0F,
-                        0.2617993877991494F));
-
-        PartDefinition armRight02 = armRight01.addOrReplaceChild("ArmRight02",
-                CubeListBuilder.create().mirror().texOffs(24, 63)
-                        .addBox(0.0F, 0.0F, -5.0F, 5.0F, 12.0F, 5.0F),
-                PartPose.offset(-3.0F, 11.0F, 2.5F));
-
-        armRight02.addOrReplaceChild("ArmRight02a",
-                CubeListBuilder.create().mirror().texOffs(104, 33)
-                        .addBox(-3.0F, 0.0F, -3.0F, 6.0F, 3.0F, 6.0F),
-                PartPose.offsetAndRotation(2.5F, 7.8F, -2.4F, 0.05235987755982988F, 0.0F, 0.0F));
-
-        PartDefinition equipBag00 = bodyMain.addOrReplaceChild("EquipBag00",
-                CubeListBuilder.create().texOffs(32, 27)
-                        .addBox(-3.0F, 0.0F, 0.0F, 6.0F, 14.0F, 1.0F),
-                PartPose.offsetAndRotation(6.9F, -10.9F, -0.7F, 0.2617993877991494F,
-                        1.3962634015954636F, 0.08726646259971647F));
-
-        PartDefinition equipBag01 = equipBag00.addOrReplaceChild("EquipBag01",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.0F, 0.0F, -1.5F, 8.0F, 4.0F, 3.0F),
-                PartPose.offsetAndRotation(-2.5F, 13.5F, 0.5F, 0.0F, 0.0F, 0.08726646259971647F));
-
-        equipBag01.addOrReplaceChild("EquipBag02",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 1.0F, 2.0F, 1.0F),
-                PartPose.offset(5.0F, -1.9F, -0.5F));
-
-        equipBag01.addOrReplaceChild("EquipBag03",
-                CubeListBuilder.create().texOffs(6, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 3.0F, 2.0F),
-                PartPose.offset(3.0F, -2.9F, 0.0F));
-
-        bodyMain.addOrReplaceChild("BoobL",
-                CubeListBuilder.create().mirror().texOffs(0, 35)
-                        .addBox(-3.5F, 0.0F, 0.0F, 7.0F, 6.0F, 6.0F),
-                PartPose.offsetAndRotation(3.5F, -8.5F, -3.8F, -0.8726646259971648F,
-                        -0.05235987755982988F, 0.08726646259971647F));
-
-        PartDefinition butt = bodyMain.addOrReplaceChild("Butt",
-                CubeListBuilder.create().texOffs(0, 47)
-                        .addBox(-7.5F, 0.0F, -5.7F, 15.0F, 8.0F, 8.0F),
-                PartPose.offsetAndRotation(0.0F, 4.0F, 1.3F, 0.3490658503988659F, 0.0F, 0.0F));
-
-        PartDefinition legLeft01 = butt.addOrReplaceChild("LegLeft01",
-                CubeListBuilder.create().texOffs(0, 84)
-                        .addBox(-3.0F, 0.0F, -3.0F, 6.0F, 14.0F, 6.0F),
-                PartPose.offsetAndRotation(4.8F, 5.5F, -2.6F, -0.2792526803190927F, 0.0F,
-                        0.08726646259971647F));
-
-        PartDefinition shoeL03 = legLeft01.addOrReplaceChild("ShoeL03",
-                CubeListBuilder.create().texOffs(20, 33)
-                        .addBox(0.0F, 0.0F, -2.2F, 1.0F, 3.0F, 5.0F),
-                PartPose.offset(2.9F, 8.0F, 0.0F));
-
-        shoeL03.addOrReplaceChild("ShoeL04",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 1.0F, 3.0F, 3.0F),
-                PartPose.offset(0.0F, 3.0F, -0.7F));
-
-        PartDefinition legLeft02 = legLeft01.addOrReplaceChild("LegLeft02",
-                CubeListBuilder.create().texOffs(0, 63)
-                        .addBox(-6.0F, 0.0F, 0.0F, 6.0F, 15.0F, 6.0F),
-                PartPose.offset(3.0F, 14.0F, -3.0F));
-
-        PartDefinition shoeL01 = legLeft02.addOrReplaceChild("ShoeL01",
-                CubeListBuilder.create().texOffs(19, 63)
-                        .addBox(0.0F, 0.0F, 0.0F, 4.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(-2.0F, 12.5F, 3.6F, -0.6981317007977318F,
-                        -0.13962634015954636F, -0.6981317007977318F));
-
-        shoeL01.addOrReplaceChild("ShoeL02",
-                CubeListBuilder.create().texOffs(24, 80)
-                        .addBox(0.0F, -3.0F, 0.0F, 10.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(4.0F, 3.0F, 0.1F, 0.0F, 0.0F, -0.6981317007977318F));
-
-        PartDefinition skirt01 = butt.addOrReplaceChild("Skirt01",
-                CubeListBuilder.create().texOffs(128, 0)
-                        .addBox(-8.5F, 0.0F, -8.0F, 17.0F, 6.0F, 10.0F),
-                PartPose.offsetAndRotation(0.0F, 3.0F, 1.5F, -0.06981317007977318F, 0.0F, 0.0F));
-
-        PartDefinition skirt02 = skirt01.addOrReplaceChild("Skirt02",
-                CubeListBuilder.create().texOffs(128, 16)
-                        .addBox(-9.0F, 0.0F, -6.0F, 18.0F, 9.0F, 12.0F),
-                PartPose.offsetAndRotation(0.0F, 4.5F, -2.7F, -0.08726646259971647F, 0.0F, 0.0F));
-
-        skirt02.addOrReplaceChild("Skirt03",
-                CubeListBuilder.create().texOffs(128, 37)
-                        .addBox(-10.0F, 0.0F, -6.5F, 20.0F, 11.0F, 13.0F),
-                PartPose.offsetAndRotation(0.0F, 7.5F, 0.0F, 0.091106186954104F, 0.0F, 0.0F));
-
-        PartDefinition legRight01 = butt.addOrReplaceChild("LegRight01",
-                CubeListBuilder.create().mirror().texOffs(0, 84)
-                        .addBox(-3.0F, 0.0F, -3.0F, 6.0F, 14.0F, 6.0F),
-                PartPose.offsetAndRotation(-4.8F, 5.5F, -2.6F, -0.08726646259971647F, 0.0F,
-                        -0.08726646259971647F));
-
-        PartDefinition shoeL03_1 = legRight01.addOrReplaceChild("ShoeL03_1",
-                CubeListBuilder.create().texOffs(20, 33)
-                        .addBox(0.0F, 0.0F, -2.2F, 1.0F, 3.0F, 5.0F),
-                PartPose.offset(-3.9F, 8.0F, 0.0F));
-
-        shoeL03_1.addOrReplaceChild("ShoeL04_1",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 1.0F, 3.0F, 3.0F),
-                PartPose.offset(0.0F, 3.0F, -0.7F));
-
-        PartDefinition legRight02 = legRight01.addOrReplaceChild("LegRight02",
-                CubeListBuilder.create().mirror().texOffs(0, 63)
-                        .addBox(0.0F, 0.0F, 0.0F, 6.0F, 15.0F, 6.0F),
-                PartPose.offset(-3.0F, 14.0F, -3.0F));
-
-        PartDefinition shoeR01 = legRight02.addOrReplaceChild("ShoeR01",
-                CubeListBuilder.create().mirror().texOffs(19, 63)
-                        .addBox(-4.0F, 0.0F, 0.0F, 4.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(2.0F, 12.5F, 3.6F, -0.6981317007977318F,
-                        0.13962634015954636F, 0.6981317007977318F));
-
-        shoeR01.addOrReplaceChild("ShoeR02",
-                CubeListBuilder.create().mirror().texOffs(24, 80)
-                        .addBox(-10.0F, -3.0F, 0.0F, 10.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(-4.0F, 3.0F, 0.1F, 0.0F, 0.0F, 0.6981317007977318F));
-
-        butt.addOrReplaceChild("SkirtIn",
-                CubeListBuilder.create().texOffs(74, 0)
-                        .addBox(-8.0F, 0.0F, -5.0F, 16.0F, 5.0F, 10.0F),
-                PartPose.offsetAndRotation(0.0F, 7.8F, -1.9F, -0.2618F, 0.0F, 0.0F));
-
-        PartDefinition equipBase = bodyMain.addOrReplaceChild("EquipBase",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
-
-        PartDefinition equip00 = equipBase.addOrReplaceChild("Equip00",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-11.5F, -1.0F, -1.5F, 12.0F, 3.0F, 3.0F),
-                PartPose.offsetAndRotation(0.0F, 3.0F, 3.0F, 0.0F, 1.5707963267948966F, 0.0F));
-
-        PartDefinition equipOut01 = equip00.addOrReplaceChild("EquipOut01",
-                CubeListBuilder.create().texOffs(30, 0)
-                        .addBox(0.0F, 0.0F, -0.5F, 12.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(-11.2F, -1.0F, -0.2F, 0.2617993877991494F,
-                        -1.48352986419518F, 0.0F));
-
-        PartDefinition equipOut02 = equipOut01.addOrReplaceChild("EquipOut02",
-                CubeListBuilder.create().mirror().texOffs(33, 0)
-                        .addBox(0.0F, 0.0F, -1.0F, 9.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(12.0F, 0.0F, 0.5F, 0.0F, 0.5235987755982988F, 0.0F));
-
-        PartDefinition equipOut03 = equipOut02.addOrReplaceChild("EquipOut03",
-                CubeListBuilder.create().texOffs(36, 0)
-                        .addBox(0.0F, 0.0F, -1.0F, 6.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(9.0F, 0.0F, 0.0F, 0.0F, 0.6981317007977318F, 0.0F));
-
-        PartDefinition equipOut04 = equipOut03.addOrReplaceChild("EquipOut04",
-                CubeListBuilder.create().mirror().texOffs(36, 0)
-                        .addBox(0.0F, 0.0F, -1.0F, 6.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(6.0F, 0.0F, 0.0F, 0.0F, 0.6981317007977318F, 0.0F));
-
-        equipOut04.addOrReplaceChild("EquipOut05",
-                CubeListBuilder.create().texOffs(0, 28)
-                        .addBox(0.0F, 0.0F, -1.0F, 1.0F, 6.0F, 2.0F),
-                PartPose.offsetAndRotation(3.5F, 2.5F, -0.5F, 0.0F, 0.0F, 0.3490658503988659F));
-
-        PartDefinition equipRIn01 = equip00.addOrReplaceChild("EquipRIn01",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, -1.0F, 7.0F, 2.0F, 1.0F),
-                PartPose.offsetAndRotation(-2.0F, -1.0F, -1.0F, -0.08726646259971647F,
-                        1.2217304763960306F, 0.0F));
-
-        PartDefinition equipRIn02 = equipRIn01.addOrReplaceChild("EquipRIn02",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 8.0F, 2.0F, 1.0F),
-                PartPose.offsetAndRotation(7.0F, 0.0F, -1.0F, 0.0F, -1.1344640137963142F, 0.0F));
-
-        equipRIn02.addOrReplaceChild("EquipRIn07",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.5F, 0.0F, -1.5F, 3.0F, 1.0F, 3.0F),
-                PartPose.offsetAndRotation(8.5F, -0.7F, 0.5F, 0.0F, -0.5235987755982988F, 0.0F));
-
-        equipRIn02.addOrReplaceChild("EquipRIn09",
-                CubeListBuilder.create().texOffs(6, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 4.0F, 2.0F),
-                PartPose.offset(2.9F, -3.2F, 0.5F));
-
-        PartDefinition equipRIn03 = equipRIn02.addOrReplaceChild("EquipRIn03",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 4.0F, 2.0F, 1.0F),
-                PartPose.offsetAndRotation(8.0F, 0.0F, 0.0F, 0.0F, -0.8726646259971648F, 0.0F));
-
-        PartDefinition equipRIn06a = equipRIn03.addOrReplaceChild("EquipRIn06a",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.5F, 0.0F, -1.5F, 3.0F, 4.0F, 3.0F),
-                PartPose.offsetAndRotation(4.3F, -0.5F, 1.5F, 0.0F, -0.6981317007977318F, 0.0F));
-
-        equipRIn06a.addOrReplaceChild("EquipRIn06b",
-                CubeListBuilder.create().texOffs(6, 22)
-                        .addBox(-1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 2.0F),
-                PartPose.offset(-0.3F, 0.0F, 0.0F));
-
-        PartDefinition equipRIn04 = equipRIn03.addOrReplaceChild("EquipRIn04",
-                CubeListBuilder.create().texOffs(0, 22)
-                        .addBox(0.0F, 0.0F, -1.0F, 2.0F, 5.0F, 1.0F),
-                PartPose.offsetAndRotation(1.5F, 1.9F, 1.3F, 0.0F, -0.2617993877991494F, 0.0F));
-
-        equipRIn04.addOrReplaceChild("EquipRIn05",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.0F, 0.0F, -1.0F, 7.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(0.5F, 4.7F, -0.4F, 0.0F, -0.2617993877991494F,
-                        0.08726646259971647F));
-
-        equipRIn02.addOrReplaceChild("EquipRIn08",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 2.0F, 2.0F),
-                PartPose.offset(5.2F, -1.9F, 1.3F));
-
-        PartDefinition equipC01a = equip00.addOrReplaceChild("EquipC01a",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.0F, -1.5F, -1.5F, 4.0F, 3.0F, 3.0F),
-                PartPose.offset(-13.0F, 0.5F, 0.0F));
-
-        PartDefinition equipC01b = equipC01a.addOrReplaceChild("EquipC01b",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, -9.0F, -4.5F, 4.0F, 13.0F, 9.0F),
-                PartPose.offsetAndRotation(-5.9F, 0.0F, 0.0F, 0.0F, 0.0F, 0.08726646259971647F));
-
-        PartDefinition equipC01c = equipC01b.addOrReplaceChild("EquipC01c",
-                CubeListBuilder.create().texOffs(30, 9)
-                        .addBox(-1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F),
-                PartPose.offset(2.0F, -8.0F, -2.2F));
-
-        equipC01c.addOrReplaceChild("EquipC01d",
-                CubeListBuilder.create().texOffs(14, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F),
-                PartPose.offset(0.0F, -14.9F, 0.0F));
-
-        PartDefinition equipC01e = equipC01b.addOrReplaceChild("EquipC01e",
-                CubeListBuilder.create().texOffs(30, 9)
-                        .addBox(-1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F),
-                PartPose.offset(2.0F, -8.0F, 2.2F));
-
-        equipC01e.addOrReplaceChild("EquipC01f",
-                CubeListBuilder.create().texOffs(14, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F),
-                PartPose.offset(0.0F, -14.9F, 0.0F));
-
-        PartDefinition equipOut01_1 = equip00.addOrReplaceChild("EquipOut01_1",
-                CubeListBuilder.create().texOffs(30, 0)
-                        .addBox(0.0F, 0.0F, -0.5F, 12.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(-11.2F, -1.0F, 0.2F, -0.2617993877991494F, 1.48352986419518F,
-                        0.0F));
-
-        PartDefinition equipOut02_1 = equipOut01_1.addOrReplaceChild("EquipOut02_1",
-                CubeListBuilder.create().mirror().texOffs(33, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 9.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(12.0F, 0.0F, -0.5F, 0.0F, -0.5235987755982988F, 0.0F));
-
-        PartDefinition equipOut03_1 = equipOut02_1.addOrReplaceChild("EquipOut03_1",
-                CubeListBuilder.create().texOffs(36, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 6.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(9.0F, 0.0F, 0.0F, 0.0F, -0.6981317007977318F, 0.0F));
-
-        PartDefinition equipOut04_1 = equipOut03_1.addOrReplaceChild("EquipOut04_1",
-                CubeListBuilder.create().mirror().texOffs(36, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 6.0F, 8.0F, 1.0F),
-                PartPose.offsetAndRotation(6.0F, 0.0F, 0.0F, 0.0F, -0.6981317007977318F, 0.0F));
-
-        equipOut04_1.addOrReplaceChild("EquipOut05_1",
-                CubeListBuilder.create().texOffs(0, 28)
-                        .addBox(0.0F, 0.0F, -1.0F, 1.0F, 6.0F, 2.0F),
-                PartPose.offsetAndRotation(3.5F, 2.5F, 0.5F, 0.0F, 0.0F, 0.3490658503988659F));
-
-        PartDefinition equipLIn01 = equip00.addOrReplaceChild("EquipLIn01",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 7.0F, 2.0F, 1.0F),
-                PartPose.offsetAndRotation(-2.0F, -1.0F, 1.0F, 0.08726646259971647F,
-                        -1.2217304763960306F, 0.0F));
-
-        PartDefinition equipLIn02 = equipLIn01.addOrReplaceChild("EquipLIn02",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, -1.0F, 8.0F, 2.0F, 1.0F),
-                PartPose.offsetAndRotation(7.0F, 0.0F, 1.0F, 0.0F, 1.1344640137963142F, 0.0F));
-
-        equipLIn02.addOrReplaceChild("EquipLIn09",
-                CubeListBuilder.create().texOffs(6, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 4.0F, 2.0F),
-                PartPose.offset(2.9F, -3.2F, -0.5F));
-
-        equipLIn02.addOrReplaceChild("EquipLIn08",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 2.0F, 2.0F),
-                PartPose.offset(5.2F, -1.9F, -1.3F));
-
-        PartDefinition equipLIn03 = equipLIn02.addOrReplaceChild("EquipLIn03",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, -1.0F, 4.0F, 2.0F, 1.0F),
-                PartPose.offsetAndRotation(8.0F, 0.0F, 0.0F, 0.0F, 0.8726646259971648F, 0.0F));
-
-        PartDefinition equipLIn04 = equipLIn03.addOrReplaceChild("EquipLIn04",
-                CubeListBuilder.create().texOffs(0, 22)
-                        .addBox(0.0F, 0.0F, 0.0F, 2.0F, 5.0F, 1.0F),
-                PartPose.offsetAndRotation(1.5F, 1.9F, -1.3F, 0.0F, 0.2617993877991494F, 0.0F));
-
-        equipLIn04.addOrReplaceChild("EquipLIn05",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.0F, 0.0F, 0.0F, 7.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(0.5F, 4.7F, 0.4F, 0.0F, 0.2617993877991494F,
-                        0.08726646259971647F));
-
-        PartDefinition equipLIn06a = equipLIn03.addOrReplaceChild("EquipLIn06a",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.5F, 0.0F, -1.5F, 3.0F, 4.0F, 3.0F),
-                PartPose.offsetAndRotation(4.3F, -0.5F, -1.5F, 0.0F, 0.6981317007977318F, 0.0F));
-
-        equipLIn06a.addOrReplaceChild("EquipLIn06b",
-                CubeListBuilder.create().texOffs(6, 22)
-                        .addBox(-1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 2.0F),
-                PartPose.offset(-0.3F, 0.0F, 0.0F));
-
-        equipLIn02.addOrReplaceChild("EquipLIn07",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-1.5F, 0.0F, -1.5F, 3.0F, 1.0F, 3.0F),
-                PartPose.offsetAndRotation(8.5F, -0.7F, -0.5F, 0.0F, 0.5235987755982988F, 0.0F));
-
-        PartDefinition equipCannonBase = equipBase.addOrReplaceChild("EquipCannonBase",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F),
-                PartPose.offsetAndRotation(0.0F, 4.0F, 5.0F, 0.2617993877991494F, 0.0F, 0.0F));
-
-        PartDefinition equipC01a_2 = equipCannonBase.addOrReplaceChild("EquipC01a_2",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.0F, -1.5F, -1.5F, 4.0F, 3.0F, 3.0F),
-                PartPose.offset(-20.0F, 5.0F, 0.0F));
-
-        PartDefinition equipC01b_2 = equipC01a_2.addOrReplaceChild("EquipC01b_2",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-4.0F, -9.0F, -4.5F, 4.0F, 13.0F, 9.0F),
-                PartPose.offsetAndRotation(-1.9F, 0.0F, 0.0F, 0.0F, 0.0F, -0.08726646259971647F));
-
-        PartDefinition equipC01c_2 = equipC01b_2.addOrReplaceChild("EquipC01c_2",
-                CubeListBuilder.create().texOffs(30, 9)
-                        .addBox(-1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F),
-                PartPose.offset(-2.0F, -8.0F, -2.2F));
-
-        equipC01c_2.addOrReplaceChild("EquipC01d_2",
-                CubeListBuilder.create().texOffs(14, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F),
-                PartPose.offset(0.0F, -14.9F, 0.0F));
-
-        PartDefinition equipC01e_2 = equipC01b_2.addOrReplaceChild("EquipC01e_2",
-                CubeListBuilder.create().texOffs(30, 9)
-                        .addBox(-1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F),
-                PartPose.offset(-2.0F, -8.0F, 2.2F));
-
-        equipC01e_2.addOrReplaceChild("EquipC01f_2",
-                CubeListBuilder.create().texOffs(14, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F),
-                PartPose.offset(0.0F, -14.9F, 0.0F));
-
-        PartDefinition equipC01a_1 = equipCannonBase.addOrReplaceChild("EquipC01a_1",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.0F, -1.5F, -1.5F, 4.0F, 3.0F, 3.0F),
-                PartPose.offset(20.0F, 5.0F, 0.0F));
-
-        PartDefinition equipC01b_1 = equipC01a_1.addOrReplaceChild("EquipC01b_1",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, -9.0F, -4.5F, 4.0F, 13.0F, 9.0F),
-                PartPose.offsetAndRotation(1.9F, 0.0F, 0.0F, 0.0F, 0.0F, 0.08726646259971647F));
-
-        PartDefinition equipC01c_1 = equipC01b_1.addOrReplaceChild("EquipC01c_1",
-                CubeListBuilder.create().texOffs(30, 9)
-                        .addBox(-1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F),
-                PartPose.offset(2.0F, -8.0F, -2.2F));
-
-        equipC01c_1.addOrReplaceChild("EquipC01d_1",
-                CubeListBuilder.create().texOffs(14, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F),
-                PartPose.offset(0.0F, -14.9F, 0.0F));
-
-        PartDefinition equipC01e_1 = equipC01b_1.addOrReplaceChild("EquipC01e_1",
-                CubeListBuilder.create().texOffs(30, 9)
-                        .addBox(-1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F),
-                PartPose.offset(2.0F, -8.0F, 2.2F));
-
-        equipC01e_1.addOrReplaceChild("EquipC01f_1",
-                CubeListBuilder.create().texOffs(14, 22)
-                        .addBox(-1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F),
-                PartPose.offset(0.0F, -14.9F, 0.0F));
-
-        bodyMain.addOrReplaceChild("BoobR",
-                CubeListBuilder.create().texOffs(0, 35)
-                        .addBox(-3.5F, 0.0F, 0.0F, 7.0F, 6.0F, 6.0F),
-                PartPose.offsetAndRotation(-3.5F, -8.5F, -3.8F, -0.8726646259971648F,
-                        0.05235987755982988F, -0.08726646259971647F));
-
-        PartDefinition neck = bodyMain.addOrReplaceChild("Neck",
-                CubeListBuilder.create().texOffs(98, 23)
-                        .addBox(-3.5F, -2.0F, -4.9F, 7.0F, 2.0F, 8.0F),
-                PartPose.offsetAndRotation(0.0F, -10.3F, 0.5F, 0.10471975511965977F, 0.0F, 0.0F));
-
-        PartDefinition head = neck.addOrReplaceChild("Head",
-                CubeListBuilder.create().texOffs(44, 101)
-                        .addBox(-7.0F, -14.5F, -6.5F, 14.0F, 14.0F, 13.0F),
-                PartPose.offset(0.0F, -1.0F, -0.7F));
-
-        PartDefinition hairMain = head.addOrReplaceChild("HairMain",
-                CubeListBuilder.create().texOffs(46, 104)
-                        .addBox(-7.5F, 0.0F, 0.0F, 15.0F, 11.0F, 10.0F),
-                PartPose.offset(0.0F, -14.8F, -3.0F));
-
-        PartDefinition hair01 = hairMain.addOrReplaceChild("Hair01",
-                CubeListBuilder.create().texOffs(50, 40)
-                        .addBox(-8.0F, 0.0F, -8.0F, 16.0F, 8.0F, 8.0F),
-                PartPose.offsetAndRotation(0.0F, 8.5F, 10.0F, 0.20943951023931953F, 0.0F, 0.0F));
-
-        PartDefinition hair01b1 = hair01.addOrReplaceChild("Hair01b1",
-                CubeListBuilder.create().mirror().texOffs(128, 73)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(6.5F, 1.0F, -4.5F, 0.2617993877991494F, -0.8726646259971648F,
-                        -0.6981317007977318F));
-
-        PartDefinition hair01b2 = hair01b1.addOrReplaceChild("Hair01b2",
-                CubeListBuilder.create().mirror().texOffs(128, 79)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.2617993877991494F));
-
-        hair01b2.addOrReplaceChild("Hair01b3",
-                CubeListBuilder.create().texOffs(128, 85)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 1.3089969389957472F));
-
-        PartDefinition hair01c1_1 = hair01.addOrReplaceChild("Hair01c1_1",
-                CubeListBuilder.create().texOffs(128, 73)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(-6.5F, 1.5F, -4.0F, 0.6981317007977318F, 0.7853981633974483F,
-                        0.9599310885968813F));
-
-        PartDefinition hair01c2_1 = hair01c1_1.addOrReplaceChild("Hair01c2_1",
-                CubeListBuilder.create().texOffs(128, 79)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.2617993877991494F));
-
-        hair01c2_1.addOrReplaceChild("Hair01c3_1",
-                CubeListBuilder.create().mirror().texOffs(128, 85)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -1.0471975511965976F));
-
-        PartDefinition hair01c1 = hair01.addOrReplaceChild("Hair01c1",
-                CubeListBuilder.create().mirror().texOffs(128, 73)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(6.5F, 1.0F, -4.0F, 0.6981317007977318F, -0.7853981633974483F,
-                        -0.9599310885968813F));
-
-        PartDefinition hair01c2 = hair01c1.addOrReplaceChild("Hair01c2",
-                CubeListBuilder.create().mirror().texOffs(128, 79)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.2617993877991494F));
-
-        hair01c2.addOrReplaceChild("Hair01c3",
-                CubeListBuilder.create().texOffs(128, 85)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 1.0471975511965976F));
-
-        PartDefinition hair01b1_1 = hair01.addOrReplaceChild("Hair01b1_1",
-                CubeListBuilder.create().texOffs(128, 73)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(-6.5F, 1.0F, -4.5F, 0.2617993877991494F, 0.8726646259971648F,
-                        0.6981317007977318F));
-
-        PartDefinition hair01b2_1 = hair01b1_1.addOrReplaceChild("Hair01b2_1",
-                CubeListBuilder.create().texOffs(128, 79)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.2617993877991494F));
-
-        hair01b2_1.addOrReplaceChild("Hair01b3_1",
-                CubeListBuilder.create().mirror().texOffs(128, 85)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -1.3089969389957472F));
-
-        hair01.addOrReplaceChild("Hair02",
-                CubeListBuilder.create().texOffs(46, 22)
-                        .addBox(-8.5F, 0.0F, -8.9F, 17.0F, 9.0F, 9.0F),
-                PartPose.offsetAndRotation(0.0F, 5.5F, 0.0F, 0.2617993877991494F, 0.0F, 0.0F));
-
-        PartDefinition hair01d1 = hair01.addOrReplaceChild("Hair01d1",
-                CubeListBuilder.create().texOffs(128, 73)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(-6.6F, 0.0F, -5.5F, -0.08726646259971647F,
-                        1.0471975511965976F, 0.5235987755982988F));
-
-        PartDefinition hair01d2 = hair01d1.addOrReplaceChild("Hair01d2",
-                CubeListBuilder.create().texOffs(128, 79)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.3490658503988659F));
-
-        hair01d2.addOrReplaceChild("Hair01d3",
-                CubeListBuilder.create().mirror().texOffs(128, 85)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -1.0471975511965976F));
-
-        PartDefinition hair01a1 = hair01.addOrReplaceChild("Hair01a1",
-                CubeListBuilder.create().mirror().texOffs(128, 73)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(6.6F, 0.0F, -5.5F, -0.08726646259971647F,
-                        -1.0471975511965976F, -0.5235987755982988F));
-
-        PartDefinition hair01a2 = hair01a1.addOrReplaceChild("Hair01a2",
-                CubeListBuilder.create().mirror().texOffs(128, 79)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.3490658503988659F));
-
-        hair01a2.addOrReplaceChild("Hair01a3",
-                CubeListBuilder.create().texOffs(128, 85)
-                        .addBox(0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F),
-                PartPose.offsetAndRotation(0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 1.0471975511965976F));
-
-        PartDefinition hat01 = head.addOrReplaceChild("Hat01",
-                CubeListBuilder.create().texOffs(24, 18)
-                        .addBox(-3.5F, 0.0F, -3.5F, 7.0F, 2.0F, 7.0F),
-                PartPose.offsetAndRotation(3.8F, -14.7F, 3.8F, -0.2618F, 0.0F, 0.1745F));
-
-        PartDefinition hat02 = hat01.addOrReplaceChild("Hat02",
-                CubeListBuilder.create().texOffs(49, 11)
-                        .addBox(-4.0F, 0.0F, -4.0F, 8.0F, 3.0F, 8.0F),
-                PartPose.offset(0.0F, -3.0F, 0.0F));
-
-        hat02.addOrReplaceChild("Hat03",
-                CubeListBuilder.create().texOffs(42, 7)
-                        .addBox(0.0F, 0.0F, -1.0F, 0.0F, 5.0F, 2.0F),
-                PartPose.offsetAndRotation(4.6F, 1.6F, 2.0F, 0.2617993877991494F, 0.13962634015954636F,
-                        -0.5235987755982988F));
-
-        PartDefinition hair = head.addOrReplaceChild("Hair",
-                CubeListBuilder.create().texOffs(50, 77)
-                        .addBox(-8.0F, -8.0F, -7.4F, 16.0F, 16.0F, 8.0F),
-                PartPose.offset(0.0F, -7.5F, 0.1F));
-
-        hair.addOrReplaceChild("Ahoke",
-                CubeListBuilder.create().texOffs(106, 31)
-                        .addBox(0.0F, -6.0F, -10.5F, 0.0F, 11.0F, 11.0F),
-                PartPose.offsetAndRotation(-0.5F, -7.0F, -6.0F, 0.20943951023931953F,
-                        0.6981317007977318F, 0.0F));
-
-        hair.addOrReplaceChild("HairU01",
-                CubeListBuilder.create().texOffs(52, 56)
-                        .addBox(-8.5F, 0.0F, 0.0F, 17.0F, 15.0F, 6.0F),
-                PartPose.offset(0.0F, -6.0F, -7.0F));
-
-        PartDefinition cloth01 = bodyMain.addOrReplaceChild("Cloth01",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F),
-                PartPose.offset(0.0F, -10.0F, 0.0F));
-
-        cloth01.addOrReplaceChild("Cloth01a",
-                CubeListBuilder.create().texOffs(0, 65)
-                        .addBox(-2.0F, 0.0F, 0.0F, 2.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(0.0F, -0.5F, -5.0F, -0.8726646259971648F,
-                        0.5235987755982988F, 0.17453292519943295F));
-
-        cloth01.addOrReplaceChild("Cloth01b",
-                CubeListBuilder.create().texOffs(0, 65)
-                        .addBox(0.0F, 0.0F, 0.0F, 2.0F, 3.0F, 1.0F),
-                PartPose.offsetAndRotation(0.0F, -0.5F, -5.0F, -0.8726646259971648F,
-                        -0.5235987755982988F, -0.17453292519943295F));
-
-        cloth01.addOrReplaceChild("Cloth01d",
-                CubeListBuilder.create().texOffs(0, 84)
-                        .addBox(0.0F, 0.0F, 0.0F, 2.0F, 4.0F, 0.0F),
-                PartPose.offsetAndRotation(0.0F, 0.4F, -5.0F, -0.593411945678072F, -0.2617993877991494F,
-                        0.0F));
-
-        cloth01.addOrReplaceChild("Cloth01c",
-                CubeListBuilder.create().texOffs(0, 84)
-                        .addBox(-2.0F, 0.0F, 0.0F, 2.0F, 4.0F, 0.0F),
-                PartPose.offsetAndRotation(0.0F, 0.4F, -5.0F, -0.6108652381980153F, 0.2617993877991494F,
-                        0.0F));
-
-        PartDefinition armLeft01 = bodyMain.addOrReplaceChild("ArmLeft01",
-                CubeListBuilder.create().texOffs(24, 84)
-                        .addBox(-2.0F, -1.0F, -2.5F, 5.0F, 12.0F, 5.0F),
-                PartPose.offsetAndRotation(7.8F, -9.3F, -0.7F, 0.3490658503988659F, 0.0F,
-                        -0.2617993877991494F));
-
-        PartDefinition armLeft02 = armLeft01.addOrReplaceChild("ArmLeft02",
-                CubeListBuilder.create().texOffs(24, 63)
-                        .addBox(-5.0F, 0.0F, -5.0F, 5.0F, 12.0F, 5.0F),
-                PartPose.offset(3.0F, 11.0F, 2.5F));
-
-        armLeft02.addOrReplaceChild("ArmLeft02a",
-                CubeListBuilder.create().texOffs(104, 33)
-                        .addBox(-3.0F, 0.0F, -3.0F, 6.0F, 3.0F, 6.0F),
-                PartPose.offsetAndRotation(-2.5F, 7.8F, -2.4F, 0.05235987755982988F, 0.0F, 0.0F));
-
-        PartDefinition glowBodyMain = partdefinition.addOrReplaceChild("GlowBodyMain",
-                CubeListBuilder.create(),
-                PartPose.offset(0.0F, -15.0F, 0.0F));
-
-        PartDefinition glowNeck = glowBodyMain.addOrReplaceChild("GlowNeck",
-                CubeListBuilder.create(),
-                PartPose.offset(0.0F, -10.3F, 0.5F));
-
-        PartDefinition glowHead = glowNeck.addOrReplaceChild("GlowHead",
-                CubeListBuilder.create(),
-                PartPose.offset(0.0F, -1.0F, -0.7F));
+        PartDefinition bodyMain = addBox(partdefinition, "BodyMain", 0, 104,
+                -6.5F, -11.0F, -4.0F, 13.0F, 17.0F, 7.0F, 0.0F, -15.0F, 0.0F, -0.10471975511965977F, 0.0F, 0.0F);
+        PartDefinition armRight01 = addMirroredBox(bodyMain, "ArmRight01", 24, 84,
+                -3.0F, -1.0F, -2.5F, 5.0F, 12.0F, 5.0F,
+                -7.8F, -9.3F, -0.7F, -0.08726646259971647F, 0.0F, 0.2617993877991494F);
+        PartDefinition armRight02 = addMirroredBox(armRight01, "ArmRight02", 24, 63,
+                0.0F, 0.0F, -5.0F, 5.0F, 12.0F, 5.0F, -3.0F, 11.0F, 2.5F);
+        addMirroredBox(armRight02, "ArmRight02a", 104, 33,
+                -3.0F, 0.0F, -3.0F, 6.0F, 3.0F, 6.0F, 2.5F, 7.8F, -2.4F, 0.05235987755982988F, 0.0F, 0.0F);
+        PartDefinition equipBag00 = addBox(bodyMain, "EquipBag00", 32, 27,
+                -3.0F, 0.0F, 0.0F, 6.0F, 14.0F, 1.0F,
+                6.9F, -10.9F, -0.7F, 0.2617993877991494F, 1.3962634015954636F, 0.08726646259971647F);
+        PartDefinition equipBag01 = addBox(equipBag00, "EquipBag01", 0, 0,
+                -1.0F, 0.0F, -1.5F, 8.0F, 4.0F, 3.0F, -2.5F, 13.5F, 0.5F, 0.0F, 0.0F, 0.08726646259971647F);
+        addBox(equipBag01, "EquipBag02", 0, 0, 0.0F, 0.0F, 0.0F, 1.0F, 2.0F, 1.0F, 5.0F, -1.9F, -0.5F);
+        addBox(equipBag01, "EquipBag03", 6, 22, -1.0F, 0.0F, -1.0F, 2.0F, 3.0F, 2.0F, 3.0F, -2.9F, 0.0F);
+        addMirroredBox(bodyMain, "BoobL", 0, 35,
+                -3.5F, 0.0F, 0.0F, 7.0F, 6.0F, 6.0F,
+                3.5F, -8.5F, -3.8F, -0.8726646259971648F, -0.05235987755982988F, 0.08726646259971647F);
+        PartDefinition butt = addBox(bodyMain, "Butt", 0, 47,
+                -7.5F, 0.0F, -5.7F, 15.0F, 8.0F, 8.0F, 0.0F, 4.0F, 1.3F, 0.3490658503988659F, 0.0F, 0.0F);
+        PartDefinition legLeft01 = addBox(butt, "LegLeft01", 0, 84,
+                -3.0F, 0.0F, -3.0F, 6.0F, 14.0F, 6.0F,
+                4.8F, 5.5F, -2.6F, -0.2792526803190927F, 0.0F, 0.08726646259971647F);
+        PartDefinition shoeL03 = addBox(legLeft01, "ShoeL03", 20, 33,
+                0.0F, 0.0F, -2.2F, 1.0F, 3.0F, 5.0F, 2.9F, 8.0F, 0.0F);
+        addBox(shoeL03, "ShoeL04", 0, 0, 0.0F, 0.0F, 0.0F, 1.0F, 3.0F, 3.0F, 0.0F, 3.0F, -0.7F);
+        PartDefinition legLeft02 = addBox(legLeft01, "LegLeft02", 0, 63,
+                -6.0F, 0.0F, 0.0F, 6.0F, 15.0F, 6.0F, 3.0F, 14.0F, -3.0F);
+        PartDefinition shoeL01 = addBox(legLeft02, "ShoeL01", 19, 63,
+                0.0F, 0.0F, 0.0F, 4.0F, 3.0F, 1.0F,
+                -2.0F, 12.5F, 3.6F, -0.6981317007977318F, -0.13962634015954636F, -0.6981317007977318F);
+        addBox(shoeL01, "ShoeL02", 24, 80,
+                0.0F, -3.0F, 0.0F, 10.0F, 3.0F, 1.0F, 4.0F, 3.0F, 0.1F, 0.0F, 0.0F, -0.6981317007977318F);
+        PartDefinition skirt01 = addBox(butt, "Skirt01", 128, 0,
+                -8.5F, 0.0F, -8.0F, 17.0F, 6.0F, 10.0F, 0.0F, 3.0F, 1.5F, -0.06981317007977318F, 0.0F, 0.0F);
+        PartDefinition skirt02 = addBox(skirt01, "Skirt02", 128, 16,
+                -9.0F, 0.0F, -6.0F, 18.0F, 9.0F, 12.0F, 0.0F, 4.5F, -2.7F, -0.08726646259971647F, 0.0F, 0.0F);
+        addBox(skirt02, "Skirt03", 128, 37,
+                -10.0F, 0.0F, -6.5F, 20.0F, 11.0F, 13.0F, 0.0F, 7.5F, 0.0F, 0.091106186954104F, 0.0F, 0.0F);
+        PartDefinition legRight01 = addMirroredBox(butt, "LegRight01", 0, 84,
+                -3.0F, 0.0F, -3.0F, 6.0F, 14.0F, 6.0F,
+                -4.8F, 5.5F, -2.6F, -0.08726646259971647F, 0.0F, -0.08726646259971647F);
+        PartDefinition shoeL03_1 = addBox(legRight01, "ShoeL03_1", 20, 33,
+                0.0F, 0.0F, -2.2F, 1.0F, 3.0F, 5.0F, -3.9F, 8.0F, 0.0F);
+        addBox(shoeL03_1, "ShoeL04_1", 0, 0, 0.0F, 0.0F, 0.0F, 1.0F, 3.0F, 3.0F, 0.0F, 3.0F, -0.7F);
+        PartDefinition legRight02 = addMirroredBox(legRight01, "LegRight02", 0, 63,
+                0.0F, 0.0F, 0.0F, 6.0F, 15.0F, 6.0F, -3.0F, 14.0F, -3.0F);
+        PartDefinition shoeR01 = addMirroredBox(legRight02, "ShoeR01", 19, 63,
+                -4.0F, 0.0F, 0.0F, 4.0F, 3.0F, 1.0F,
+                2.0F, 12.5F, 3.6F, -0.6981317007977318F, 0.13962634015954636F, 0.6981317007977318F);
+        addMirroredBox(shoeR01, "ShoeR02", 24, 80,
+                -10.0F, -3.0F, 0.0F, 10.0F, 3.0F, 1.0F, -4.0F, 3.0F, 0.1F, 0.0F, 0.0F, 0.6981317007977318F);
+        addBox(butt, "SkirtIn", 74, 0, -8.0F, 0.0F, -5.0F, 16.0F, 5.0F, 10.0F, 0.0F, 7.8F, -1.9F, -0.2618F, 0.0F, 0.0F);
+        PartDefinition equipBase = addBox(bodyMain, "EquipBase", 0, 0,
+                0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
+        PartDefinition equip00 = addBox(equipBase, "Equip00", 0, 0,
+                -11.5F, -1.0F, -1.5F, 12.0F, 3.0F, 3.0F, 0.0F, 3.0F, 3.0F, 0.0F, 1.5707963267948966F, 0.0F);
+        PartDefinition equipOut01 = addBox(equip00, "EquipOut01", 30, 0,
+                0.0F, 0.0F, -0.5F, 12.0F, 8.0F, 1.0F,
+                -11.2F, -1.0F, -0.2F, 0.2617993877991494F, -1.48352986419518F, 0.0F);
+        PartDefinition equipOut02 = addMirroredBox(equipOut01, "EquipOut02", 33, 0,
+                0.0F, 0.0F, -1.0F, 9.0F, 8.0F, 1.0F, 12.0F, 0.0F, 0.5F, 0.0F, 0.5235987755982988F, 0.0F);
+        PartDefinition equipOut03 = addBox(equipOut02, "EquipOut03", 36, 0,
+                0.0F, 0.0F, -1.0F, 6.0F, 8.0F, 1.0F, 9.0F, 0.0F, 0.0F, 0.0F, 0.6981317007977318F, 0.0F);
+        PartDefinition equipOut04 = addMirroredBox(equipOut03, "EquipOut04", 36, 0,
+                0.0F, 0.0F, -1.0F, 6.0F, 8.0F, 1.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.6981317007977318F, 0.0F);
+        addBox(equipOut04, "EquipOut05", 0, 28,
+                0.0F, 0.0F, -1.0F, 1.0F, 6.0F, 2.0F, 3.5F, 2.5F, -0.5F, 0.0F, 0.0F, 0.3490658503988659F);
+        PartDefinition equipRIn01 = addBox(equip00, "EquipRIn01", 0, 0,
+                0.0F, 0.0F, -1.0F, 7.0F, 2.0F, 1.0F,
+                -2.0F, -1.0F, -1.0F, -0.08726646259971647F, 1.2217304763960306F, 0.0F);
+        PartDefinition equipRIn02 = addBox(equipRIn01, "EquipRIn02", 0, 0,
+                0.0F, 0.0F, 0.0F, 8.0F, 2.0F, 1.0F, 7.0F, 0.0F, -1.0F, 0.0F, -1.1344640137963142F, 0.0F);
+        addBox(equipRIn02, "EquipRIn07", 0, 0,
+                -1.5F, 0.0F, -1.5F, 3.0F, 1.0F, 3.0F, 8.5F, -0.7F, 0.5F, 0.0F, -0.5235987755982988F, 0.0F);
+        addBox(equipRIn02, "EquipRIn09", 6, 22, -1.0F, 0.0F, -1.0F, 2.0F, 4.0F, 2.0F, 2.9F, -3.2F, 0.5F);
+        PartDefinition equipRIn03 = addBox(equipRIn02, "EquipRIn03", 0, 0,
+                0.0F, 0.0F, 0.0F, 4.0F, 2.0F, 1.0F, 8.0F, 0.0F, 0.0F, 0.0F, -0.8726646259971648F, 0.0F);
+        PartDefinition equipRIn06a = addBox(equipRIn03, "EquipRIn06a", 0, 0,
+                -1.5F, 0.0F, -1.5F, 3.0F, 4.0F, 3.0F, 4.3F, -0.5F, 1.5F, 0.0F, -0.6981317007977318F, 0.0F);
+        addBox(equipRIn06a, "EquipRIn06b", 6, 22, -1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 2.0F, -0.3F, 0.0F, 0.0F);
+        PartDefinition equipRIn04 = addBox(equipRIn03, "EquipRIn04", 0, 22,
+                0.0F, 0.0F, -1.0F, 2.0F, 5.0F, 1.0F, 1.5F, 1.9F, 1.3F, 0.0F, -0.2617993877991494F, 0.0F);
+        addBox(equipRIn04, "EquipRIn05", 0, 0,
+                -2.0F, 0.0F, -1.0F, 7.0F, 3.0F, 1.0F,
+                0.5F, 4.7F, -0.4F, 0.0F, -0.2617993877991494F, 0.08726646259971647F);
+        addBox(equipRIn02, "EquipRIn08", 0, 0, -1.0F, 0.0F, -1.0F, 2.0F, 2.0F, 2.0F, 5.2F, -1.9F, 1.3F);
+        PartDefinition equipC01a = addBox(equip00, "EquipC01a", 0, 0,
+                -2.0F, -1.5F, -1.5F, 4.0F, 3.0F, 3.0F, -13.0F, 0.5F, 0.0F);
+        PartDefinition equipC01b = addBox(equipC01a, "EquipC01b", 0, 0,
+                0.0F, -9.0F, -4.5F, 4.0F, 13.0F, 9.0F, -5.9F, 0.0F, 0.0F, 0.0F, 0.0F, 0.08726646259971647F);
+        PartDefinition equipC01c = addBox(equipC01b, "EquipC01c", 30, 9,
+                -1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F, 2.0F, -8.0F, -2.2F);
+        addBox(equipC01c, "EquipC01d", 14, 22, -1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F, 0.0F, -14.9F, 0.0F);
+        PartDefinition equipC01e = addBox(equipC01b, "EquipC01e", 30, 9,
+                -1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F, 2.0F, -8.0F, 2.2F);
+        addBox(equipC01e, "EquipC01f", 14, 22, -1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F, 0.0F, -14.9F, 0.0F);
+        PartDefinition equipOut01_1 = addBox(equip00, "EquipOut01_1", 30, 0,
+                0.0F, 0.0F, -0.5F, 12.0F, 8.0F, 1.0F,
+                -11.2F, -1.0F, 0.2F, -0.2617993877991494F, 1.48352986419518F, 0.0F);
+        PartDefinition equipOut02_1 = addMirroredBox(equipOut01_1, "EquipOut02_1", 33, 0,
+                0.0F, 0.0F, 0.0F, 9.0F, 8.0F, 1.0F, 12.0F, 0.0F, -0.5F, 0.0F, -0.5235987755982988F, 0.0F);
+        PartDefinition equipOut03_1 = addBox(equipOut02_1, "EquipOut03_1", 36, 0,
+                0.0F, 0.0F, 0.0F, 6.0F, 8.0F, 1.0F, 9.0F, 0.0F, 0.0F, 0.0F, -0.6981317007977318F, 0.0F);
+        PartDefinition equipOut04_1 = addMirroredBox(equipOut03_1, "EquipOut04_1", 36, 0,
+                0.0F, 0.0F, 0.0F, 6.0F, 8.0F, 1.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.6981317007977318F, 0.0F);
+        addBox(equipOut04_1, "EquipOut05_1", 0, 28,
+                0.0F, 0.0F, -1.0F, 1.0F, 6.0F, 2.0F, 3.5F, 2.5F, 0.5F, 0.0F, 0.0F, 0.3490658503988659F);
+        PartDefinition equipLIn01 = addBox(equip00, "EquipLIn01", 0, 0,
+                0.0F, 0.0F, 0.0F, 7.0F, 2.0F, 1.0F,
+                -2.0F, -1.0F, 1.0F, 0.08726646259971647F, -1.2217304763960306F, 0.0F);
+        PartDefinition equipLIn02 = addBox(equipLIn01, "EquipLIn02", 0, 0,
+                0.0F, 0.0F, -1.0F, 8.0F, 2.0F, 1.0F, 7.0F, 0.0F, 1.0F, 0.0F, 1.1344640137963142F, 0.0F);
+        addBox(equipLIn02, "EquipLIn09", 6, 22, -1.0F, 0.0F, -1.0F, 2.0F, 4.0F, 2.0F, 2.9F, -3.2F, -0.5F);
+        addBox(equipLIn02, "EquipLIn08", 0, 0, -1.0F, 0.0F, -1.0F, 2.0F, 2.0F, 2.0F, 5.2F, -1.9F, -1.3F);
+        PartDefinition equipLIn03 = addBox(equipLIn02, "EquipLIn03", 0, 0,
+                0.0F, 0.0F, -1.0F, 4.0F, 2.0F, 1.0F, 8.0F, 0.0F, 0.0F, 0.0F, 0.8726646259971648F, 0.0F);
+        PartDefinition equipLIn04 = addBox(equipLIn03, "EquipLIn04", 0, 22,
+                0.0F, 0.0F, 0.0F, 2.0F, 5.0F, 1.0F, 1.5F, 1.9F, -1.3F, 0.0F, 0.2617993877991494F, 0.0F);
+        addBox(equipLIn04, "EquipLIn05", 0, 0,
+                -2.0F, 0.0F, 0.0F, 7.0F, 3.0F, 1.0F, 0.5F, 4.7F, 0.4F, 0.0F, 0.2617993877991494F, 0.08726646259971647F);
+        PartDefinition equipLIn06a = addBox(equipLIn03, "EquipLIn06a", 0, 0,
+                -1.5F, 0.0F, -1.5F, 3.0F, 4.0F, 3.0F, 4.3F, -0.5F, -1.5F, 0.0F, 0.6981317007977318F, 0.0F);
+        addBox(equipLIn06a, "EquipLIn06b", 6, 22, -1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 2.0F, -0.3F, 0.0F, 0.0F);
+        addBox(equipLIn02, "EquipLIn07", 0, 0,
+                -1.5F, 0.0F, -1.5F, 3.0F, 1.0F, 3.0F, 8.5F, -0.7F, -0.5F, 0.0F, 0.5235987755982988F, 0.0F);
+        PartDefinition equipCannonBase = addBox(equipBase, "EquipCannonBase", 0, 0,
+                0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 4.0F, 5.0F, 0.2617993877991494F, 0.0F, 0.0F);
+        PartDefinition equipC01a_2 = addBox(equipCannonBase, "EquipC01a_2", 0, 0,
+                -2.0F, -1.5F, -1.5F, 4.0F, 3.0F, 3.0F, -20.0F, 5.0F, 0.0F);
+        PartDefinition equipC01b_2 = addBox(equipC01a_2, "EquipC01b_2", 0, 0,
+                -4.0F, -9.0F, -4.5F, 4.0F, 13.0F, 9.0F, -1.9F, 0.0F, 0.0F, 0.0F, 0.0F, -0.08726646259971647F);
+        PartDefinition equipC01c_2 = addBox(equipC01b_2, "EquipC01c_2", 30, 9,
+                -1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F, -2.0F, -8.0F, -2.2F);
+        addBox(equipC01c_2, "EquipC01d_2", 14, 22, -1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F, 0.0F, -14.9F, 0.0F);
+        PartDefinition equipC01e_2 = addBox(equipC01b_2, "EquipC01e_2", 30, 9,
+                -1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F, -2.0F, -8.0F, 2.2F);
+        addBox(equipC01e_2, "EquipC01f_2", 14, 22, -1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F, 0.0F, -14.9F, 0.0F);
+        PartDefinition equipC01a_1 = addBox(equipCannonBase, "EquipC01a_1", 0, 0,
+                -2.0F, -1.5F, -1.5F, 4.0F, 3.0F, 3.0F, 20.0F, 5.0F, 0.0F);
+        PartDefinition equipC01b_1 = addBox(equipC01a_1, "EquipC01b_1", 0, 0,
+                0.0F, -9.0F, -4.5F, 4.0F, 13.0F, 9.0F, 1.9F, 0.0F, 0.0F, 0.0F, 0.0F, 0.08726646259971647F);
+        PartDefinition equipC01c_1 = addBox(equipC01b_1, "EquipC01c_1", 30, 9,
+                -1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F, 2.0F, -8.0F, -2.2F);
+        addBox(equipC01c_1, "EquipC01d_1", 14, 22, -1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F, 0.0F, -14.9F, 0.0F);
+        PartDefinition equipC01e_1 = addBox(equipC01b_1, "EquipC01e_1", 30, 9,
+                -1.5F, -5.0F, -1.5F, 3.0F, 5.0F, 3.0F, 2.0F, -8.0F, 2.2F);
+        addBox(equipC01e_1, "EquipC01f_1", 14, 22, -1.0F, 0.0F, -1.0F, 2.0F, 10.0F, 2.0F, 0.0F, -14.9F, 0.0F);
+        addBox(bodyMain, "BoobR", 0, 35,
+                -3.5F, 0.0F, 0.0F, 7.0F, 6.0F, 6.0F,
+                -3.5F, -8.5F, -3.8F, -0.8726646259971648F, 0.05235987755982988F, -0.08726646259971647F);
+        PartDefinition neck = addBox(bodyMain, "Neck", 98, 23,
+                -3.5F, -2.0F, -4.9F, 7.0F, 2.0F, 8.0F, 0.0F, -10.3F, 0.5F, 0.10471975511965977F, 0.0F, 0.0F);
+        PartDefinition head = addBox(neck, "Head", 44, 101,
+                -7.0F, -14.5F, -6.5F, 14.0F, 14.0F, 13.0F, 0.0F, -1.0F, -0.7F);
+        PartDefinition hairMain = addBox(head, "HairMain", 46, 104,
+                -7.5F, 0.0F, 0.0F, 15.0F, 11.0F, 10.0F, 0.0F, -14.8F, -3.0F);
+        PartDefinition hair01 = addBox(hairMain, "Hair01", 50, 40,
+                -8.0F, 0.0F, -8.0F, 16.0F, 8.0F, 8.0F, 0.0F, 8.5F, 10.0F, 0.20943951023931953F, 0.0F, 0.0F);
+        PartDefinition hair01b1 = addMirroredBox(hair01, "Hair01b1", 128, 73,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F,
+                6.5F, 1.0F, -4.5F, 0.2617993877991494F, -0.8726646259971648F, -0.6981317007977318F);
+        PartDefinition hair01b2 = addMirroredBox(hair01b1, "Hair01b2", 128, 79,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.2617993877991494F);
+        addBox(hair01b2, "Hair01b3", 128, 85,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 1.3089969389957472F);
+        PartDefinition hair01c1_1 = addBox(hair01, "Hair01c1_1", 128, 73,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F,
+                -6.5F, 1.5F, -4.0F, 0.6981317007977318F, 0.7853981633974483F, 0.9599310885968813F);
+        PartDefinition hair01c2_1 = addBox(hair01c1_1, "Hair01c2_1", 128, 79,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.2617993877991494F);
+        addMirroredBox(hair01c2_1, "Hair01c3_1", 128, 85,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -1.0471975511965976F);
+        PartDefinition hair01c1 = addMirroredBox(hair01, "Hair01c1", 128, 73,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F,
+                6.5F, 1.0F, -4.0F, 0.6981317007977318F, -0.7853981633974483F, -0.9599310885968813F);
+        PartDefinition hair01c2 = addMirroredBox(hair01c1, "Hair01c2", 128, 79,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.2617993877991494F);
+        addBox(hair01c2, "Hair01c3", 128, 85,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 1.0471975511965976F);
+        PartDefinition hair01b1_1 = addBox(hair01, "Hair01b1_1", 128, 73,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F,
+                -6.5F, 1.0F, -4.5F, 0.2617993877991494F, 0.8726646259971648F, 0.6981317007977318F);
+        PartDefinition hair01b2_1 = addBox(hair01b1_1, "Hair01b2_1", 128, 79,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.2617993877991494F);
+        addMirroredBox(hair01b2_1, "Hair01b3_1", 128, 85,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -1.3089969389957472F);
+        addBox(hair01, "Hair02", 46, 22,
+                -8.5F, 0.0F, -8.9F, 17.0F, 9.0F, 9.0F, 0.0F, 5.5F, 0.0F, 0.2617993877991494F, 0.0F, 0.0F);
+        PartDefinition hair01d1 = addBox(hair01, "Hair01d1", 128, 73,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F,
+                -6.6F, 0.0F, -5.5F, -0.08726646259971647F, 1.0471975511965976F, 0.5235987755982988F);
+        PartDefinition hair01d2 = addBox(hair01d1, "Hair01d2", 128, 79,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 0.3490658503988659F);
+        addMirroredBox(hair01d2, "Hair01d3", 128, 85,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -1.0471975511965976F);
+        PartDefinition hair01a1 = addMirroredBox(hair01, "Hair01a1", 128, 73,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F,
+                6.6F, 0.0F, -5.5F, -0.08726646259971647F, -1.0471975511965976F, -0.5235987755982988F);
+        PartDefinition hair01a2 = addMirroredBox(hair01a1, "Hair01a2", 128, 79,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.3490658503988659F);
+        addBox(hair01a2, "Hair01a3", 128, 85,
+                0.0F, 0.0F, -2.0F, 0.0F, 6.0F, 4.0F, 0.0F, 6.0F, 0.0F, 0.0F, 0.0F, 1.0471975511965976F);
+        PartDefinition hat01 = addBox(head, "Hat01", 24, 18,
+                -3.5F, 0.0F, -3.5F, 7.0F, 2.0F, 7.0F, 3.8F, -14.7F, 3.8F, -0.2618F, 0.0F, 0.1745F);
+        PartDefinition hat02 = addBox(hat01, "Hat02", 49, 11, -4.0F, 0.0F, -4.0F, 8.0F, 3.0F, 8.0F, 0.0F, -3.0F, 0.0F);
+        addBox(hat02, "Hat03", 42, 7,
+                0.0F, 0.0F, -1.0F, 0.0F, 5.0F, 2.0F,
+                4.6F, 1.6F, 2.0F, 0.2617993877991494F, 0.13962634015954636F, -0.5235987755982988F);
+        PartDefinition hair = addBox(head, "Hair", 50, 77, -8.0F, -8.0F, -7.4F, 16.0F, 16.0F, 8.0F, 0.0F, -7.5F, 0.1F);
+        addBox(hair, "Ahoke", 106, 31,
+                0.0F, -6.0F, -10.5F, 0.0F, 11.0F, 11.0F,
+                -0.5F, -7.0F, -6.0F, 0.20943951023931953F, 0.6981317007977318F, 0.0F);
+        addBox(hair, "HairU01", 52, 56, -8.5F, 0.0F, 0.0F, 17.0F, 15.0F, 6.0F, 0.0F, -6.0F, -7.0F);
+        PartDefinition cloth01 = addBox(bodyMain, "Cloth01", 0, 0,
+                0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -10.0F, 0.0F);
+        addBox(cloth01, "Cloth01a", 0, 65,
+                -2.0F, 0.0F, 0.0F, 2.0F, 3.0F, 1.0F,
+                0.0F, -0.5F, -5.0F, -0.8726646259971648F, 0.5235987755982988F, 0.17453292519943295F);
+        addBox(cloth01, "Cloth01b", 0, 65,
+                0.0F, 0.0F, 0.0F, 2.0F, 3.0F, 1.0F,
+                0.0F, -0.5F, -5.0F, -0.8726646259971648F, -0.5235987755982988F, -0.17453292519943295F);
+        addBox(cloth01, "Cloth01d", 0, 84,
+                0.0F, 0.0F, 0.0F, 2.0F, 4.0F, 0.0F, 0.0F, 0.4F, -5.0F, -0.593411945678072F, -0.2617993877991494F, 0.0F);
+        addBox(cloth01, "Cloth01c", 0, 84,
+                -2.0F, 0.0F, 0.0F, 2.0F, 4.0F, 0.0F,
+                0.0F, 0.4F, -5.0F, -0.6108652381980153F, 0.2617993877991494F, 0.0F);
+        PartDefinition armLeft01 = addBox(bodyMain, "ArmLeft01", 24, 84,
+                -2.0F, -1.0F, -2.5F, 5.0F, 12.0F, 5.0F,
+                7.8F, -9.3F, -0.7F, 0.3490658503988659F, 0.0F, -0.2617993877991494F);
+        PartDefinition armLeft02 = addBox(armLeft01, "ArmLeft02", 24, 63,
+                -5.0F, 0.0F, -5.0F, 5.0F, 12.0F, 5.0F, 3.0F, 11.0F, 2.5F);
+        addBox(armLeft02, "ArmLeft02a", 104, 33,
+                -3.0F, 0.0F, -3.0F, 6.0F, 3.0F, 6.0F, -2.5F, 7.8F, -2.4F, 0.05235987755982988F, 0.0F, 0.0F);
+        PartDefinition glowBodyMain = addEmpty(partdefinition, "GlowBodyMain", 0.0F, -15.0F, 0.0F);
+        PartDefinition glowNeck = addEmpty(glowBodyMain, "GlowNeck", 0.0F, -10.3F, 0.5F);
+        PartDefinition glowHead = addEmpty(glowNeck, "GlowHead", 0.0F, -1.0F, -0.7F);
         addDefaultFaceParts(glowHead);
 
         return LayerDefinition.create(meshdefinition, 256, 128);
@@ -929,14 +447,8 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        this.applyLegacyPoseTranslation(poseStack);
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-        this.applyLegacyPoseTranslation(poseStack);
-        this.BodyMain.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.GlowBodyMain.render(poseStack, buffer, 0xF000F0, packedOverlay, red, green, blue, alpha);
-        poseStack.popPose();
+        this.renderShipModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.BodyMain, this.GlowBodyMain);
     }
 
     @Override
@@ -971,9 +483,6 @@ public class ModelCruiserAtago extends ShipModelBaseAdv<Entity> {
         this.GlowHead.xRot = this.Head.xRot;
         this.GlowHead.yRot = this.Head.yRot;
         this.GlowHead.zRot = this.Head.zRot;
-        this.EquipCannonBase.yRot = this.Head.yRot;
-        this.EquipC01b_1.xRot = this.Head.xRot;
-        this.EquipC01b_2.xRot = this.Head.xRot;
     }
 
     @Override

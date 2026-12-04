@@ -1,6 +1,10 @@
 {
   "entities": [
     "shincolle_kai:destroyer_shimakaze",
+    "shincolle_kai:destroyer_akatsuki",
+    "shincolle_kai:destroyer_hibiki",
+    "shincolle_kai:destroyer_ikazuchi",
+    "shincolle_kai:destroyer_inazuma",
     "shincolle_kai:destroyer_i",
     "shincolle_kai:destroyer_ro",
     "shincolle_kai:destroyer_ha",
@@ -41,6 +45,7 @@
     "shincolle_kai:northern_hime",
     "shincolle_kai:ssnh",
     "shincolle_kai:ss_hime",
+    "shincolle_kai:generic_ship",
     "shincolle_kai:destroyer_shimakaze_mob",
     "shincolle_kai:destroyer_akatsuki_mob",
     "shincolle_kai:destroyer_hibiki_mob",
@@ -59,7 +64,8 @@
     "shincolle_kai:ss_ro500_mob",
     "shincolle_kai:ss_u511_mob",
     "shincolle_kai:bb_nagato_mob",
-    "shincolle_kai:bb_yamato_mob"
+    "shincolle_kai:bb_yamato_mob",
+    "shincolle_kai:generic_ship_hostile"
   ],
   "slots": [
     "ship_equip"

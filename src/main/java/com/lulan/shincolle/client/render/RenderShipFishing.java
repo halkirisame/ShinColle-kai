@@ -17,6 +17,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Quaternionf;
 
 /**
  * Renderer for the ship fishing hook entity.
@@ -32,6 +33,7 @@ public class RenderShipFishing extends EntityRenderer<EntityShipFishingHook> {
      * Vanilla fishing float sprite
      */
     private static final ResourceLocation TEXTURE = new ResourceLocation("textures/entity/fishing_hook.png");
+    private static final Quaternionf ROT_Y_180 = Axis.YP.rotationDegrees(180.0F);
 
     public RenderShipFishing(EntityRendererProvider.Context context) {
         super(context);
@@ -62,7 +64,7 @@ public class RenderShipFishing extends EntityRenderer<EntityShipFishingHook> {
 
         // Billboard: face camera
         poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poseStack.mulPose(ROT_Y_180);
         poseStack.scale(0.5F, 0.5F, 0.5F);
 
         float u0 = 0F, u1 = 1F;

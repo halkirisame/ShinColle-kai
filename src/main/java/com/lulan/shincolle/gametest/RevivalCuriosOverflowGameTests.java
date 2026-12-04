@@ -63,25 +63,25 @@ public final class RevivalCuriosOverflowGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 100)
-    public static void revivalWithoutCuriosStorageReturnsEverySavedStack(GameTestHelper helper) {
+    public static void revivalReturnsEverySavedStackWithNoDestination(GameTestHelper helper) {
         revive(helper, false, true, false, false);
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 100)
     public static void definedShipRevivalReturnsUnavailableCuriosEquipment(GameTestHelper helper) {
-        // GameTest data gives every generic ship the ship-equip slot, so only out-of-range entries are unavailable.
+        // Product data gives every generic ship the ship-equip slot, so only out-of-range entries are unavailable.
         revive(helper, true, false, false, false);
     }
 
-    private static void revive(GameTestHelper helper, boolean defined, boolean missing, boolean full, boolean creative) {
+    private static void revive(GameTestHelper helper, boolean defined, boolean noDestination, boolean full,
+                               boolean creative) {
         GameTestEntities entities = GameTestEntities.open(helper);
         GameTestEntities.whenPositionsTicking(helper, () -> {
             FakePlayer reviver = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "curios_reviver"));
             reviver.moveTo(helper.absoluteVec(PLAYER));
             reviver.experienceLevel = 40;
             reviver.getAbilities().instabuild = creative;
-            BasicEntityShip source = entities.add((missing ? ModEntities.DESTROYER_AKATSUKI : ModEntities.DESTROYER_I)
-                    .get().create(helper.getLevel()));
+            BasicEntityShip source = entities.add(ModEntities.DESTROYER_I.get().create(helper.getLevel()));
             helper.assertTrue(source != null && ShipEquipSlots.slotCount() > 0, "fixture requires a ship and slots");
             source.setStateMinor(ID.M.ShipLevel, 30);
             source.setStateMinor(ID.M.NumGrudge, 100_000);
@@ -93,7 +93,7 @@ public final class RevivalCuriosOverflowGameTests {
             ItemStack overflow = new ItemStack(Items.DIAMOND, 3);
             overflow.getOrCreateTag().putString("Fixture", UUID.randomUUID().toString());
             ListTag savedEquipment = new ListTag();
-            savedEquipment.add(entry(fitted, 0));
+            savedEquipment.add(entry(fitted, noDestination ? ShipEquipSlots.MAX_SLOTS : 0));
             savedEquipment.add(entry(overflow, ShipEquipSlots.slotCount()));
             CompoundTag saved = new CompoundTag();
             CapaShipSavedValues.saveNBTData(saved, source);
@@ -139,7 +139,7 @@ public final class RevivalCuriosOverflowGameTests {
             hatched.forEach(entities::add);
             helper.assertTrue(hatched.size() == 1 && !hatched.get(0).isOwnedBy(reviver),
                     "saved owner must stay distinct from the player receiving the refund");
-            boolean hasStorage = !missing && ModList.get().isLoaded("curios");
+            boolean hasStorage = !noDestination && ModList.get().isLoaded("curios");
             if (ModList.get().isLoaded("curios")) {
                 ListTag equipped = ShipCuriosIntegration.saveEquipped(hatched.get(0));
                 ListTag expected = new ListTag();
@@ -160,7 +160,7 @@ public final class RevivalCuriosOverflowGameTests {
             }
             helper.assertTrue(count(reviver, fitted) == (hasStorage || full ? 0 : 1)
                             && drops(helper, entities, fitted).size() == (!hasStorage && full ? 1 : 0),
-                    "equipment without any available storage must also return to the reviver");
+                    "equipment with no valid storage slot must also return to the reviver");
             helper.succeed();
         }, SPAWN, PLAYER);
     }

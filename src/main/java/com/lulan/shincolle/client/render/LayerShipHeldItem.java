@@ -4,17 +4,18 @@ import com.lulan.shincolle.client.model.ShipModelBaseAdv;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.*;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Quaternionf;
 
 /**
  * Render layer that displays held items in ship entity hands.
@@ -25,6 +26,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  */
 @OnlyIn(Dist.CLIENT)
 public class LayerShipHeldItem<T extends BasicEntityShip> extends RenderLayer<T, EntityModel<T>> {
+
+    private final Quaternionf rotTmp = new Quaternionf();
 
     public LayerShipHeldItem(RenderLayerParent<T, EntityModel<T>> renderer) {
         super(renderer);
@@ -87,9 +90,9 @@ public class LayerShipHeldItem<T extends BasicEntityShip> extends RenderLayer<T,
                         offset[2] + (float) ConfigHandler.scaleHeldItem[3]);
 
                 advModel.applyHeldItemArmTransform(poseStack, arm);
-                poseStack.mulPose(Axis.XP.rotationDegrees(-90F + rotate[0]));
-                poseStack.mulPose(Axis.YP.rotationDegrees(180F + rotate[1]));
-                poseStack.mulPose(Axis.ZP.rotationDegrees(rotate[2]));
+                poseStack.mulPose(this.rotTmp.rotationX((-90F + rotate[0]) * Mth.DEG_TO_RAD));
+                poseStack.mulPose(this.rotTmp.rotationY((180F + rotate[1]) * Mth.DEG_TO_RAD));
+                poseStack.mulPose(this.rotTmp.rotationZ(rotate[2] * Mth.DEG_TO_RAD));
                 poseStack.translate((leftHand ? -1 : 1) / 16F, 0.125F, -0.625F);
 
                 float scale = (float) ConfigHandler.scaleHeldItem[0];

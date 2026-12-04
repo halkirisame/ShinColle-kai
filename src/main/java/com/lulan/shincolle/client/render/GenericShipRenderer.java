@@ -28,6 +28,8 @@ import java.util.WeakHashMap;
 /** Data-defined ships only; legacy renderers and entity classes remain independent of GeckoLib. */
 public final class GenericShipRenderer<T extends Mob & DefinitionBackedShip> extends EntityRenderer<T> {
     private static final ResourceLocation MISSING_VISUAL = new ResourceLocation("shincolle_kai", "missing");
+    private static final ResourceLocation MISSING_TEXTURE =
+            new ResourceLocation("minecraft", "textures/block/magenta_concrete.png");
     private final EntityRendererProvider.Context context;
     private final Map<T, Instance<T>> instances = new WeakHashMap<>();
 
@@ -45,8 +47,7 @@ public final class GenericShipRenderer<T extends Mob & DefinitionBackedShip> ext
     @Override
     public ResourceLocation getTextureLocation(T entity) {
         var visual = visual(entity);
-        return visual == null ? new ResourceLocation("minecraft", "textures/block/magenta_concrete.png")
-                : visual.texture();
+        return visual == null ? MISSING_TEXTURE : visual.texture();
     }
 
     @Override
@@ -101,7 +102,7 @@ public final class GenericShipRenderer<T extends Mob & DefinitionBackedShip> ext
                                                int light, int overlay, float red, float green, float blue, float alpha) {
                     if (shipModel.skipBone(bone, distant)) return;
                     if (!reRender && bone.getParent() == null) heldItems.modelBasis(poses, scale);
-                    boolean rootBone = bone.getName().equals(visual.rig().get("root"));
+                    boolean rootBone = shipModel.isRootBone(bone);
                     if (rootBone) {
                         poses.pushPose();
                         poses.translate(0, shipModel.postureOffset(entity.hasPosture()), 0);

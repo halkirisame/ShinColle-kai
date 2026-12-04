@@ -11,11 +11,14 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+
+import java.util.List;
 
 /**
  * CUSTOM TEXT PARTICLE
@@ -37,6 +40,7 @@ public class ParticleTextsCustom extends Particle {
     private int textHeight;
     private double[] parms;
     private String text;
+    private List<FormattedCharSequence> textLines;
 
     public ParticleTextsCustom(Entity host, ClientLevel level, double posX, double posY, double posZ,
                                float scale, int type, String text, int... parms) {
@@ -75,6 +79,10 @@ public class ParticleTextsCustom extends Particle {
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;
+
+        // Text and wrap width never change after construction, so split once instead of every frame.
+        this.textLines = this.text == null ? List.of()
+                : this.font.split(net.minecraft.network.chat.Component.literal(this.text), this.textWidth * 2);
     }
 
     @Override
@@ -87,66 +95,65 @@ public class ParticleTextsCustom extends Particle {
         // Use PoseStack for transform operations (translate, rotate, scale)
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
-        poseStack.translate(px, py, pz);
+        try {
+            poseStack.translate(px, py, pz);
 
-        // Billboard rotation: face the camera
-        poseStack.mulPose(Axis.YP.rotationDegrees(-camera.getYRot()));
-        poseStack.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
+            // Billboard rotation: face the camera
+            poseStack.mulPose(Axis.YP.rotationDegrees(-camera.getYRot()));
+            poseStack.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
 
-        // Scale (original used -0.025 for X/Y to flip, 0.025 for Z)
-        poseStack.scale(-0.025F, -0.025F, 0.025F);
+            // Scale (original used -0.025 for X/Y to flip, 0.025 for Z)
+            poseStack.scale(-0.025F, -0.025F, 0.025F);
 
-        // Render background quad using POSITION_COLOR shader
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
+            // Render background quad using POSITION_COLOR shader
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        float left = -this.textWidth - 1;
-        float right = this.textWidth + 1;
-        float top = 8F;
-        float bottom = -1F - this.textHeight * 9F;
+            float left = -this.textWidth - 1;
+            float right = this.textWidth + 1;
+            float top = 8F;
+            float bottom = -1F - this.textHeight * 9F;
 
-        // Transform the quad corners through the PoseStack
-        org.joml.Matrix4f matrix = poseStack.last().pose();
+            // Transform the quad corners through the PoseStack
+            org.joml.Matrix4f matrix = poseStack.last().pose();
 
-        builder.vertex(matrix, left, bottom, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
-        builder.vertex(matrix, left, top, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
-        builder.vertex(matrix, right, top, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
-        builder.vertex(matrix, right, bottom, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
+            builder.vertex(matrix, left, bottom, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
+            builder.vertex(matrix, left, top, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
+            builder.vertex(matrix, right, top, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
+            builder.vertex(matrix, right, bottom, 0F).color(0F, 0F, 0F, 0.25F).endVertex();
 
-        tesselator.end();
+            tesselator.end();
 
-        // Render text using Font
-        RenderSystem.depthMask(true);
+            // Render text using Font
+            RenderSystem.depthMask(true);
 
-        MultiBufferSource.BufferSource bufferSource = MultiBufferSource
-                .immediate(Tesselator.getInstance().getBuilder());
+            MultiBufferSource.BufferSource bufferSource = MultiBufferSource
+                    .immediate(Tesselator.getInstance().getBuilder());
 
-        // Split and draw text lines manually (replacing drawSplitString)
-        int lineWidth = this.textWidth * 2;
-        java.util.List<net.minecraft.util.FormattedCharSequence> lines = this.font
-                .split(net.minecraft.network.chat.Component.literal(this.text), lineWidth);
+            // Draw the lines that were split once at construction
+            int yOffset = -this.textHeight * 9;
+            for (FormattedCharSequence line : this.textLines) {
+                this.font.drawInBatch(line, -this.textWidth, yOffset, 0xFFFFFFFF,
+                        false, poseStack.last().pose(), bufferSource,
+                        Font.DisplayMode.NORMAL, 0, 0xF000F0);
+                yOffset += 9;
+            }
 
-        int yOffset = -this.textHeight * 9;
-        for (net.minecraft.util.FormattedCharSequence line : lines) {
-            this.font.drawInBatch(line, -this.textWidth, yOffset, 0xFFFFFFFF,
-                    false, poseStack.last().pose(), bufferSource,
-                    Font.DisplayMode.NORMAL, 0, 0xF000F0);
-            yOffset += 9;
+            bufferSource.endBatch();
+        } finally {
+            poseStack.popPose();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
-
-        bufferSource.endBatch();
-
-        poseStack.popPose();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
     }
 
     @Override

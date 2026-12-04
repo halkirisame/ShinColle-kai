@@ -39,10 +39,10 @@ public final class EntityParticleVisuals {
                 Minecraft.getInstance().particleEngine.add(new ParticleLaserNoTexture(level, living, target,
                         a, b, c, 0F, 6));
             } else if (route == ParticlePacketRoute.DUAL_BEAM) {
-                for (float side : new float[]{0.9F, -0.9F}) {
-                    Minecraft.getInstance().particleEngine.add(new ParticleLaserNoTexture(level, living, target,
-                            side, a, 0D, 0.05F, 0));
-                }
+                Minecraft.getInstance().particleEngine.add(new ParticleLaserNoTexture(level, living, target,
+                        0.9F, a, 0D, 0.05F, 0));
+                Minecraft.getInstance().particleEngine.add(new ParticleLaserNoTexture(level, living, target,
+                        -0.9F, a, 0D, 0.05F, 0));
             }
         }
     }

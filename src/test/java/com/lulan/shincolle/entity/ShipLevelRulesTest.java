@@ -22,12 +22,15 @@ class ShipLevelRulesTest {
     }
 
     @Test
-    void experiencePredicateKeepsOriginalTwoStageBehavior() {
+    void experienceStopsAtNaturalCapAndAbove() {
         assertTrue(ShipLevelRules.canGainExperience(99, false, 100, 150));
         assertFalse(ShipLevelRules.canGainExperience(100, false, 100, 150));
-        assertTrue(ShipLevelRules.canGainExperience(101, false, 100, 150));
+        assertFalse(ShipLevelRules.canGainExperience(101, false, 100, 150));
+        assertFalse(ShipLevelRules.canGainExperience(90, false, 80, 150));
+        assertTrue(ShipLevelRules.canGainExperience(90, false, 100, 150));
         assertTrue(ShipLevelRules.canGainExperience(149, true, 100, 150));
         assertFalse(ShipLevelRules.canGainExperience(150, true, 100, 150));
+        assertFalse(ShipLevelRules.canGainExperience(150, true, 100, 120));
         assertFalse(ShipLevelRules.canGainExperience(1000, true, 600, 1000));
     }
 

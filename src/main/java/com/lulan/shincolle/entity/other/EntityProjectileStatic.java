@@ -143,12 +143,19 @@ public class EntityProjectileStatic extends Entity implements IShipOwner, IShipC
         if (this.level().isClientSide()) {
             if (this.tickCount == 1) {
                 this.effectLifetime = this.entityData.get(EFFECT_LIFETIME);
-                ParticleHelper.spawnSphereLightParticle(this, 5, (float) this.effectLifetime, this.effectRadius * 2F);
+                ParticleHelper.spawnSphereLightParticle(this, 5, (float) this.effectLifetime,
+                        this.getEffectRadius() * 2F);
             }
             return;
         }
 
         // server-side effect logic
+        // A reload does not restore the owner, and an effect without one must not linger:
+        // it would pull allies and deal no damage, exactly as 1.10.2's setDead() did.
+        if (this.hostShip == null) {
+            this.discard();
+            return;
+        }
         // lifetime check
         if (this.tickCount > this.effectLifetime) {
             this.discard();
@@ -281,9 +288,8 @@ public class EntityProjectileStatic extends Entity implements IShipOwner, IShipC
                 double dist = Math.sqrt(distSq);
                 dmg *= (float) (1.0 - dist / this.effectRadius) * 0.5F + 0.5F;
 
-                // apply defense reduction
-                dmg = CombatHelper.applyDamageReduceByDEF(dmg, ent);
-
+                // DEF is applied once, inside the ship's own hurt(); applying it here again
+                // would reduce ship damage twice.
                 // deal damage
                 if (ent instanceof LivingEntity livingTarget && this.hostEntity != null) {
                     livingTarget.hurt(this.damageSources().mobAttack(this.hostEntity), dmg);
@@ -317,9 +323,7 @@ public class EntityProjectileStatic extends Entity implements IShipOwner, IShipC
             if (distSq <= this.effectRadius * this.effectRadius) {
                 float dmg = this.effectDamage * 0.5F;
 
-                // apply defense reduction
-                dmg = CombatHelper.applyDamageReduceByDEF(dmg, ent);
-
+                // DEF reduction happens once, inside the target's own hurt().
                 // deal damage
                 if (ent instanceof LivingEntity livingTarget && this.hostEntity != null) {
                     livingTarget.hurt(this.damageSources().mobAttack(this.hostEntity), dmg);

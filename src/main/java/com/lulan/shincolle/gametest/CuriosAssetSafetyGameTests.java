@@ -64,17 +64,19 @@ public final class CuriosAssetSafetyGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft")
-    public static void missingCuriosStorageHasNoOperableMenuSlots(GameTestHelper helper) {
+    public static void zeroSlotCuriosStorageHasNoOperableMenuSlots(GameTestHelper helper) {
         if (!ModList.get().isLoaded("curios")) {
             helper.succeed();
             return;
         }
         try (GameTestEntities entities = GameTestEntities.open(helper)) {
-            BasicEntityShip ship = entities.add(ModEntities.DESTROYER_AKATSUKI.get().create(helper.getLevel()));
-            helper.assertTrue(ship != null && ShipEquipSlots.slotCount() > 0, "fixture needs configured slots");
-            var inventory = CuriosApi.getCuriosInventory(ship).resolve().orElse(null);
-            helper.assertTrue(inventory == null || inventory.getStacksHandler(ShipEquipSlots.SLOT_ID).isEmpty(),
-                    "Akatsuki must really lack ship-equip storage");
+            BasicEntityShip ship = fixture(helper, entities);
+            helper.assertTrue(ShipEquipSlots.slotCount() > 0, "fixture needs configured slots");
+            var stacks = CuriosApi.getCuriosInventory(ship).resolve().orElseThrow()
+                    .getStacksHandler(ShipEquipSlots.SLOT_ID).orElseThrow().getStacks();
+            helper.assertTrue(stacks.getSlots() > 0, "fixture needs real ship-equip storage");
+            stacks.shrink(stacks.getSlots());
+            helper.assertTrue(stacks.getSlots() == 0, "real storage must reach zero slots");
             List<Slot> slots = ShipCuriosIntegration.buildEquipSlots(ship);
             helper.assertTrue(slots.size() == ShipEquipSlots.slotCount(), "menu index count must stay unchanged");
             for (Slot slot : slots) {

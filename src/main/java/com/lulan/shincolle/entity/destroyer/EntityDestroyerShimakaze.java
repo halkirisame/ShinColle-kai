@@ -102,13 +102,14 @@ public class EntityDestroyerShimakaze extends BasicEntityShipSmall implements IS
 
     @Override
     public boolean attackEntityWithAmmo(Entity target) {
+        // A turret slot is required before any ammo is spent; at zero slots the shot never fires.
+        if (this.numRensouhou <= 0)
+            return false;
+
         // consume ammo
         if (!decrAmmoNum(0, 4 * this.getAmmoConsumption()))
             return false;
 
-        // check rensouhou availability
-        if (this.numRensouhou <= 0)
-            return false;
         this.numRensouhou--;
 
         // experience + grudge + morale

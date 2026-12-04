@@ -14,9 +14,11 @@ import com.lulan.shincolle.reference.Reference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -41,14 +43,22 @@ public final class LavaSurfaceGameTests {
             GameTestEntities.removeGoalsEachTick(helper, water, goal -> !(goal instanceof ShipFloatingGoal));
             GameTestEntities.removeGoalsEachTick(helper, lava, goal -> !(goal instanceof ShipFloatingGoal));
             helper.onEachTick(() -> {
-                if (water.tickCount < 100 || lava.tickCount < 100) return;
+                if (water.tickCount < 100 || lava.tickCount < 100) {
+                    // timeoutTicks 180: report on the last tick the framework runs before it times the test out.
+                    if (helper.getTick() >= 179) {
+                        helper.assertTrue(false, "Ships had not both ticked 100 times at the deadline: "
+                                + floatState(helper, "water", water) + ", " + floatState(helper, "lava", lava));
+                    }
+                    return;
+                }
                 helper.assertTrue(Math.abs(lava.getY() - water.getY()) <= 0.3,
                         "Lava/water height difference: lava=" + lava.getY() + " water=" + water.getY());
                 helper.assertTrue(lava.getHealth() == lava.getMaxHealth() && lava.getRemainingFireTicks() <= 0,
                         "Lava must not damage or ignite the ship");
                 helper.succeed();
             });
-        }, new Vec3(10, 5, 1), new Vec3(46, 5, 18));
+        }, new Vec3(10, 5, 1), new Vec3(46, 5, 18),
+                new Vec3(24.5, 5, 4.5), new Vec3(24.5, 5, 14.5));
     }
 
     @GameTest(template = "shore_path_arena", batch = "lava_water_control", timeoutTicks = 420)
@@ -107,6 +117,27 @@ public final class LavaSurfaceGameTests {
         helper.assertTrue(helper.getLevel().addFreshEntity(ship), "Ship must spawn");
         helper.assertTrue(!ship.isOrderedToSit() && !ship.getStateFlag(ID.F.NoFuel), "Standing fueled fixture");
         return ship;
+    }
+
+    private static String floatState(GameTestHelper helper, String name, BasicEntityShip ship) {
+        BlockPos feet = ship.blockPosition();
+        return name + "[tick=" + ship.tickCount
+                + " pos=" + ship.position()
+                + " delta=" + ship.getDeltaMovement()
+                + " onGround=" + ship.onGround()
+                + " inWater=" + ship.isInWater()
+                + " inLava=" + ship.isInLava()
+                + " feet=" + fluidName(helper.getLevel().getFluidState(feet))
+                + " above=" + fluidName(helper.getLevel().getFluidState(feet.above()))
+                + " health=" + ship.getHealth() + "/" + ship.getMaxHealth()
+                + " fire=" + ship.getRemainingFireTicks()
+                + " ticking=" + helper.getLevel().isPositionEntityTicking(feet) + "]";
+    }
+
+    private static String fluidName(FluidState state) {
+        if (state.is(FluidTags.LAVA)) return "lava";
+        if (state.is(FluidTags.WATER)) return "water";
+        return state.isEmpty() ? "air" : "other";
     }
 
     private static void cross(GameTestHelper helper, Block fluid, boolean startInFluid) {

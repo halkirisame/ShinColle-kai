@@ -52,200 +52,201 @@ public class ParticleCraning extends Particle {
 
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTick) {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        try {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        float sizeHead = this.pScale;
-        float sizeChain = this.pScale * 0.25F;
+            float sizeHead = this.pScale;
+            float sizeChain = this.pScale * 0.25F;
 
-        // out
-        float[] v1 = new float[]{sizeHead * 0.75F, -sizeHead, -sizeHead};
-        float[] v2 = new float[]{sizeHead * 0.75F, sizeHead, -sizeHead};
-        float[] v3 = new float[]{-sizeHead * 0.75F, sizeHead, -sizeHead};
-        float[] v4 = new float[]{-sizeHead * 0.75F, -sizeHead, -sizeHead};
-        // in
-        float[] v5 = new float[]{sizeChain, -sizeChain * 1.5F, -sizeChain};
-        float[] v6 = new float[]{sizeChain, sizeChain * 1.5F, -sizeChain};
-        float[] v7 = new float[]{-sizeChain, sizeChain * 1.5F, -sizeChain};
-        float[] v8 = new float[]{-sizeChain, -sizeChain * 1.5F, -sizeChain};
+            // out
+            float headX = sizeHead * 0.75F;
+            float headY = sizeHead;
+            float headZ = -sizeHead;
+            // in
+            float chainX = sizeChain;
+            float chainY = sizeChain * 1.5F;
+            float chainZ = -sizeChain;
 
-        Vec3 camPos = camera.getPosition();
-        double hx = Mth.lerp(partialTick, this.xo, this.x) - camPos.x();
-        double hy = Mth.lerp(partialTick, this.yo, this.y) - camPos.y() - len + this.pScale * 5D;
-        double hz = Mth.lerp(partialTick, this.zo, this.z) - camPos.z() + this.pScale * 0.5D;
-        double z1 = this.pScale * 0.8D;
-        double z2 = this.pScale * 0.25D;
-        double y1 = this.pScale * 1D;
+            Vec3 camPos = camera.getPosition();
+            double hx = Mth.lerp(partialTick, this.xo, this.x) - camPos.x();
+            double hy = Mth.lerp(partialTick, this.yo, this.y) - camPos.y() - len + this.pScale * 5D;
+            double hz = Mth.lerp(partialTick, this.zo, this.z) - camPos.z() + this.pScale * 0.5D;
+            double z1 = this.pScale * 0.8D;
+            double z2 = this.pScale * 0.25D;
+            double y1 = this.pScale * 1D;
 
-        // crane head
-        vt1[0][0] = hx + v1[0];
-        vt1[0][1] = hy + v1[1];
-        vt1[0][2] = hz + v1[2];
-        vt1[1][0] = hx + v2[0];
-        vt1[1][1] = hy + v2[1];
-        vt1[1][2] = hz + v2[2];
-        vt1[2][0] = hx + v3[0];
-        vt1[2][1] = hy + v3[1];
-        vt1[2][2] = hz + v3[2];
-        vt1[3][0] = hx + v4[0];
-        vt1[3][1] = hy + v4[1];
-        vt1[3][2] = hz + v4[2];
-        vt1[4][0] = hx + v1[0];
-        vt1[4][1] = hy + v1[1];
-        vt1[4][2] = hz + v1[2] + z1;
-        vt1[5][0] = hx + v2[0];
-        vt1[5][1] = hy + v2[1];
-        vt1[5][2] = hz + v2[2] + z1;
-        vt1[6][0] = hx + v3[0];
-        vt1[6][1] = hy + v3[1];
-        vt1[6][2] = hz + v3[2] + z1;
-        vt1[7][0] = hx + v4[0];
-        vt1[7][1] = hy + v4[1];
-        vt1[7][2] = hz + v4[2] + z1;
+            // crane head
+            vt1[0][0] = hx + headX;
+            vt1[0][1] = hy - headY;
+            vt1[0][2] = hz + headZ;
+            vt1[1][0] = hx + headX;
+            vt1[1][1] = hy + headY;
+            vt1[1][2] = hz + headZ;
+            vt1[2][0] = hx - headX;
+            vt1[2][1] = hy + headY;
+            vt1[2][2] = hz + headZ;
+            vt1[3][0] = hx - headX;
+            vt1[3][1] = hy - headY;
+            vt1[3][2] = hz + headZ;
+            vt1[4][0] = hx + headX;
+            vt1[4][1] = hy - headY;
+            vt1[4][2] = hz + headZ + z1;
+            vt1[5][0] = hx + headX;
+            vt1[5][1] = hy + headY;
+            vt1[5][2] = hz + headZ + z1;
+            vt1[6][0] = hx - headX;
+            vt1[6][1] = hy + headY;
+            vt1[6][2] = hz + headZ + z1;
+            vt1[7][0] = hx - headX;
+            vt1[7][1] = hy - headY;
+            vt1[7][2] = hz + headZ + z1;
 
-        hz -= this.pScale * 0.47D;
-
-        // crane chain
-        vt2[0][0] = hx + v5[0];
-        vt2[0][1] = hy + v5[1] + y1;
-        vt2[0][2] = hz + v5[2];
-        vt2[1][0] = hx + v6[0];
-        vt2[1][1] = hy + v6[1] + y1;
-        vt2[1][2] = hz + v6[2];
-        vt2[2][0] = hx + v7[0];
-        vt2[2][1] = hy + v7[1] + y1;
-        vt2[2][2] = hz + v7[2];
-        vt2[3][0] = hx + v8[0];
-        vt2[3][1] = hy + v8[1] + y1;
-        vt2[3][2] = hz + v8[2];
-        vt2[4][0] = hx + v5[0];
-        vt2[4][1] = hy + v5[1] + y1;
-        vt2[4][2] = hz + v5[2] + z2;
-        vt2[5][0] = hx + v6[0];
-        vt2[5][1] = hy + v6[1] + y1;
-        vt2[5][2] = hz + v6[2] + z2;
-        vt2[6][0] = hx + v7[0];
-        vt2[6][1] = hy + v7[1] + y1;
-        vt2[6][2] = hz + v7[2] + z2;
-        vt2[7][0] = hx + v8[0];
-        vt2[7][1] = hy + v8[1] + y1;
-        vt2[7][2] = hz + v8[2] + z2;
-
-        // start tess
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-        // crane chain
-        for (float clen = 0F; clen < len; clen += this.pScale) {
-            float ny = (float) hy + clen;
+            hz -= this.pScale * 0.47D;
 
             // crane chain
-            vt2[0][0] = hx + v5[0];
-            vt2[0][1] = ny + v5[1] + y1;
-            vt2[0][2] = hz + v5[2];
-            vt2[1][0] = hx + v6[0];
-            vt2[1][1] = ny + v6[1] + y1;
-            vt2[1][2] = hz + v6[2];
-            vt2[2][0] = hx + v7[0];
-            vt2[2][1] = ny + v7[1] + y1;
-            vt2[2][2] = hz + v7[2];
-            vt2[3][0] = hx + v8[0];
-            vt2[3][1] = ny + v8[1] + y1;
-            vt2[3][2] = hz + v8[2];
-            vt2[4][0] = hx + v5[0];
-            vt2[4][1] = ny + v5[1] + y1;
-            vt2[4][2] = hz + v5[2] + z2;
-            vt2[5][0] = hx + v6[0];
-            vt2[5][1] = ny + v6[1] + y1;
-            vt2[5][2] = hz + v6[2] + z2;
-            vt2[6][0] = hx + v7[0];
-            vt2[6][1] = ny + v7[1] + y1;
-            vt2[6][2] = hz + v7[2] + z2;
-            vt2[7][0] = hx + v8[0];
-            vt2[7][1] = ny + v8[1] + y1;
-            vt2[7][2] = hz + v8[2] + z2;
+            vt2[0][0] = hx + chainX;
+            vt2[0][1] = hy - chainY + y1;
+            vt2[0][2] = hz + chainZ;
+            vt2[1][0] = hx + chainX;
+            vt2[1][1] = hy + chainY + y1;
+            vt2[1][2] = hz + chainZ;
+            vt2[2][0] = hx - chainX;
+            vt2[2][1] = hy + chainY + y1;
+            vt2[2][2] = hz + chainZ;
+            vt2[3][0] = hx - chainX;
+            vt2[3][1] = hy - chainY + y1;
+            vt2[3][2] = hz + chainZ;
+            vt2[4][0] = hx + chainX;
+            vt2[4][1] = hy - chainY + y1;
+            vt2[4][2] = hz + chainZ + z2;
+            vt2[5][0] = hx + chainX;
+            vt2[5][1] = hy + chainY + y1;
+            vt2[5][2] = hz + chainZ + z2;
+            vt2[6][0] = hx - chainX;
+            vt2[6][1] = hy + chainY + y1;
+            vt2[6][2] = hz + chainZ + z2;
+            vt2[7][0] = hx - chainX;
+            vt2[7][1] = hy - chainY + y1;
+            vt2[7][2] = hz + chainZ + z2;
 
-            // face: front
-            builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            // start tess
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+
+            // crane chain
+            for (float clen = 0F; clen < len; clen += this.pScale) {
+                float ny = (float) hy + clen;
+
+                // crane chain
+                vt2[0][0] = hx + chainX;
+                vt2[0][1] = ny - chainY + y1;
+                vt2[0][2] = hz + chainZ;
+                vt2[1][0] = hx + chainX;
+                vt2[1][1] = ny + chainY + y1;
+                vt2[1][2] = hz + chainZ;
+                vt2[2][0] = hx - chainX;
+                vt2[2][1] = ny + chainY + y1;
+                vt2[2][2] = hz + chainZ;
+                vt2[3][0] = hx - chainX;
+                vt2[3][1] = ny - chainY + y1;
+                vt2[3][2] = hz + chainZ;
+                vt2[4][0] = hx + chainX;
+                vt2[4][1] = ny - chainY + y1;
+                vt2[4][2] = hz + chainZ + z2;
+                vt2[5][0] = hx + chainX;
+                vt2[5][1] = ny + chainY + y1;
+                vt2[5][2] = hz + chainZ + z2;
+                vt2[6][0] = hx - chainX;
+                vt2[6][1] = ny + chainY + y1;
+                vt2[6][2] = hz + chainZ + z2;
+                vt2[7][0] = hx - chainX;
+                vt2[7][1] = ny - chainY + y1;
+                vt2[7][2] = hz + chainZ + z2;
+
+                // face: front
+                builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+
+                // face: right
+                builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+
+                // face: back
+                builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+
+                // face: left
+                builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+
+                // face: top
+                builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+
+                // face: bottom
+                builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+                builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            }
+
+            // crane head - face: front
+            builder.vertex(vt1[3][0], vt1[3][1], vt1[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[2][0], vt1[2][1], vt1[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[1][0], vt1[1][1], vt1[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[0][0], vt1[0][1], vt1[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
 
             // face: right
-            builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[0][0], vt1[0][1], vt1[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[1][0], vt1[1][1], vt1[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[5][0], vt1[5][1], vt1[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[4][0], vt1[4][1], vt1[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
 
             // face: back
-            builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[4][0], vt1[4][1], vt1[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[5][0], vt1[5][1], vt1[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[6][0], vt1[6][1], vt1[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[7][0], vt1[7][1], vt1[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
 
             // face: left
-            builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[7][0], vt1[7][1], vt1[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[6][0], vt1[6][1], vt1[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[2][0], vt1[2][1], vt1[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[3][0], vt1[3][1], vt1[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
 
             // face: top
-            builder.vertex(vt2[1][0], vt2[1][1], vt2[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[2][0], vt2[2][1], vt2[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[6][0], vt2[6][1], vt2[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[5][0], vt2[5][1], vt2[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[1][0], vt1[1][1], vt1[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[2][0], vt1[2][1], vt1[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[6][0], vt1[6][1], vt1[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[5][0], vt1[5][1], vt1[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
 
             // face: bottom
-            builder.vertex(vt2[3][0], vt2[3][1], vt2[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[0][0], vt2[0][1], vt2[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[4][0], vt2[4][1], vt2[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-            builder.vertex(vt2[7][0], vt2[7][1], vt2[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[3][0], vt1[3][1], vt1[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[0][0], vt1[0][1], vt1[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[4][0], vt1[4][1], vt1[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+            builder.vertex(vt1[7][0], vt1[7][1], vt1[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
+
+            // draw
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
         }
-
-        // crane head - face: front
-        builder.vertex(vt1[3][0], vt1[3][1], vt1[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[2][0], vt1[2][1], vt1[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[1][0], vt1[1][1], vt1[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[0][0], vt1[0][1], vt1[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-
-        // face: right
-        builder.vertex(vt1[0][0], vt1[0][1], vt1[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[1][0], vt1[1][1], vt1[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[5][0], vt1[5][1], vt1[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[4][0], vt1[4][1], vt1[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-
-        // face: back
-        builder.vertex(vt1[4][0], vt1[4][1], vt1[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[5][0], vt1[5][1], vt1[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[6][0], vt1[6][1], vt1[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[7][0], vt1[7][1], vt1[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-
-        // face: left
-        builder.vertex(vt1[7][0], vt1[7][1], vt1[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[6][0], vt1[6][1], vt1[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[2][0], vt1[2][1], vt1[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[3][0], vt1[3][1], vt1[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-
-        // face: top
-        builder.vertex(vt1[1][0], vt1[1][1], vt1[1][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[2][0], vt1[2][1], vt1[2][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[6][0], vt1[6][1], vt1[6][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[5][0], vt1[5][1], vt1[5][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-
-        // face: bottom
-        builder.vertex(vt1[3][0], vt1[3][1], vt1[3][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[0][0], vt1[0][1], vt1[0][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[4][0], vt1[4][1], vt1[4][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-        builder.vertex(vt1[7][0], vt1[7][1], vt1[7][2]).color(this.rCol, this.gCol, this.bCol, 1F).endVertex();
-
-        // draw
-        tesselator.end();
-
-        RenderSystem.depthMask(false);
-        RenderSystem.disableBlend();
     }
 
     @Override

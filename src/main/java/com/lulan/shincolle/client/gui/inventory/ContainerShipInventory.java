@@ -1,6 +1,7 @@
 package com.lulan.shincolle.client.gui.inventory;
 
 import com.lulan.shincolle.capability.CapaShipInventory;
+import com.lulan.shincolle.equip.ShipEquipSlots;
 import com.lulan.shincolle.equip.ShipEquipmentResolver;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.equip.curios.ShipCuriosIntegration;
@@ -8,6 +9,7 @@ import com.lulan.shincolle.init.ModMenuTypes;
 import com.lulan.shincolle.utility.TeamHelper;
 import com.lulan.shincolle.utility.ShipInventoryAccess;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,7 +18,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
 
 /**
  * Container/Menu for ship entity inventory.
@@ -91,7 +92,7 @@ public class ContainerShipInventory extends AbstractContainerMenu {
 
         // Third-party equipment slots (Curios-backed), appended past the player
         // inventory slots so ShinColle's own slot-index math above is untouched.
-        if (ModList.get().isLoaded("curios")) {
+        if (ShipEquipSlots.stripVisible()) {
             for (Slot equipSlot : ShipCuriosIntegration.buildEquipSlots(ship)) {
                 addSlot(equipSlot);
             }
@@ -122,6 +123,7 @@ public class ContainerShipInventory extends AbstractContainerMenu {
         return ship != null
                 && ShipInventoryAccess.isAvailable(ship)
                 && ship.isAlive()
+                && !ship.isRemoved()
                 && player.level() == ship.level()
                 && player.distanceToSqr(ship) <= maxDistanceSqr
                 && (TeamHelper.checkSameOwner(player, ship) || ship.isOwnedBy(player));
@@ -141,7 +143,7 @@ public class ContainerShipInventory extends AbstractContainerMenu {
         // Third-party equipment slots aren't covered by the index math below
         // (that only knows ShinColle's own slots); block shift-clicking them
         // rather than mishandling the transfer. Drag instead.
-        if (ModList.get().isLoaded("curios") && ShipCuriosIntegration.isCuriosSlot(slot)) {
+        if (ShipEquipSlots.stripVisible() && ShipCuriosIntegration.isCuriosSlot(slot)) {
             return ItemStack.EMPTY;
         }
 
@@ -207,11 +209,13 @@ public class ContainerShipInventory extends AbstractContainerMenu {
     }
 
     /**
-     * Set the inventory page and force resync all slots
+     * Set the inventory page and force resync all slots.
+     * Pages the ship has not unlocked (one page per drum) are unreachable, so the
+     * request is clamped there rather than trusted.
      */
     public void setInventoryPage(int page) {
-        if (page < 0 || page >= INV_PAGES) return;
-        this.shipInv.setPage(page);
+        int maxPage = ship != null ? Math.max(0, ship.getInventoryPageSize()) : 0;
+        this.shipInv.setPage(Mth.clamp(page, 0, maxPage));
         // force resync all inventory slots
         this.broadcastFullState();
     }
@@ -289,7 +293,10 @@ public class ContainerShipInventory extends AbstractContainerMenu {
                 inv.setStackInSlot(mapped, ItemStack.EMPTY);
                 return result;
             } else {
+                // Split through the canonical setter: it is what triggers the
+                // equipment recalculation for an equip slot.
                 ItemStack result = stack.split(amount);
+                inv.setStackInSlot(mapped, stack);
                 return result;
             }
         }

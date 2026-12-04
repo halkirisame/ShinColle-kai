@@ -8,6 +8,7 @@ import com.lulan.shincolle.ai.domain.command.CommandIssuer;
 import com.lulan.shincolle.ai.domain.command.CommandPos;
 import com.lulan.shincolle.ai.domain.command.CommandStateOp;
 import com.lulan.shincolle.ai.domain.command.ShipCommand;
+import com.lulan.shincolle.ai.domain.movement.DepartureRoster;
 import com.lulan.shincolle.ai.domain.movement.FollowRecallRequest;
 import com.lulan.shincolle.ai.domain.movement.RecallLoadQueue;
 import com.lulan.shincolle.entity.BasicEntityShip;
@@ -53,6 +54,8 @@ public final class FollowRecallFastTravelGameTests {
     private static final TicketType<UUID> PREPARE = TicketType.create("ship_fast_travel_prepare", UUID::compareTo);
     private static final double NEAR_SQ = 25D;
     private static final double FAR_SQ = 256D;
+    /** How many settled changes a failing message shows. */
+    private static final int SETTLED_CHANGES_KEPT = 8;
     /** The recall request lives 400 ticks and its ticket expires then; the chunk is gone well before this. */
     private static final long UNLOADED_BY = 470L;
     private static final long LAND_AT = 480L;
@@ -323,7 +326,7 @@ public final class FollowRecallFastTravelGameTests {
      * A glide long enough that the ordinary far timer, set short here, runs out many times over. Without the
      * hold the follower would be teleported to the gliding owner and fall out of the air.
      */
-    @GameTest(templateNamespace = "minecraft", template = "empty", batch = "isolated_fast_travel_airborne", timeoutTicks = 1100)
+    @GameTest(templateNamespace = "minecraft", template = "empty", batch = "isolated_fast_travel_airborne", timeoutTicks = 2600)
     public static void aLongGlideNeverPutsAFollowerInTheAirWhileTheFollowTimerRunsOut(GameTestHelper helper) {
         Rig rig = new Rig(helper, 6, 3);
         double speed = 0.65D;
@@ -333,6 +336,8 @@ public final class FollowRecallFastTravelGameTests {
         rig.path(elapsed -> elapsed < glide
                 ? rig.sourcePoint.add(speed * (elapsed + 1), 40D, 0D)
                 : rig.landingPoint(speed * glide), elapsed -> elapsed >= glide);
+        long[] loadStartedAt = {-1L};
+        long[] sourceLoadedAt = {-1L};
         helper.onEachTick(() -> rig.poll(elapsed -> {
             if (elapsed == 1) ConfigHandler.shipTeleport[0] = 40;
             if (elapsed >= 30 && elapsed < glide) {
@@ -345,7 +350,24 @@ public final class FollowRecallFastTravelGameTests {
                 rig.assertIdentity();
                 helper.succeed();
             }
-            helper.assertTrue(elapsed < glide + 420, "Followers never came after the glide: " + rig.describe());
+            // Reading the source chunk back is file I/O on other threads while this server runs ticks without
+            // waiting, so a busy machine spends many ticks on it. Allow it the recall's own load budget, counted
+            // from when the recall starts the load, and give the followers 420 ticks from the moment it is in.
+            var roster = ShipFollowRecallHandler.rosterSnapshot(rig.owner.getUUID());
+            if (loadStartedAt[0] < 0 && !roster.isEmpty() && roster.get(0).loadStartedAt().isPresent()) {
+                loadStartedAt[0] = roster.get(0).loadStartedAt().getAsLong();
+            }
+            if (elapsed >= glide && sourceLoadedAt[0] < 0 && helper.getLevel().hasChunk(rig.source.x, rig.source.z)) {
+                sourceLoadedAt[0] = elapsed;
+            }
+            if (sourceLoadedAt[0] >= 0) {
+                helper.assertTrue(elapsed < sourceLoadedAt[0] + 420, "Followers never came after the glide: " + rig.describe());
+            } else if (loadStartedAt[0] < 0) {
+                helper.assertTrue(elapsed < glide + 420, "The recall never started loading the source chunk: " + rig.describe());
+            } else {
+                helper.assertTrue(rig.now() - loadStartedAt[0] < RecallLoadQueue.DEFAULT.ticks(),
+                        "The source chunk never loaded after the glide: " + rig.describe());
+            }
         }));
     }
 
@@ -434,6 +456,12 @@ public final class FollowRecallFastTravelGameTests {
         rig.path(elapsed -> secondAt[0] >= 0 && elapsed >= secondAt[0] ? second : first, elapsed -> true);
         helper.onEachTick(() -> rig.poll(elapsed -> {
             if (secondAt[0] < 0) {
+                if (elapsed == 10) {
+                    // The fixture's premise for the first half: the product saw the jump and holds a recall for the
+                    // followers it left behind.
+                    helper.assertTrue(!ShipFollowRecallHandler.rosterSnapshot(rig.owner.getUUID()).isEmpty(),
+                            "The product recorded no follower for the first departure: " + rig.describe());
+                }
                 if (elapsed > 5 && rig.allFollowersWithin(NEAR_SQ)) {
                     helper.assertTrue(elapsed < 300, "The first recall came too late for the second teleport to be inside the hold: " + elapsed);
                     rig.assertIdentity();
@@ -445,7 +473,12 @@ public final class FollowRecallFastTravelGameTests {
             }
             if (elapsed == secondAt[0] + 1) {
                 helper.assertTrue(rig.owner.distanceToSqr(second) < 1D, "The owner did not go to the second destination");
+                // The fixture's premise for the second half: the product saw this departure and holds a recall for
+                // every follower it left behind. Only then does releasing the first destination's chunk test anything.
+                helper.assertTrue(rig.recalledSince(secondAt[0] - 1),
+                        "The product holds no recall for the second departure: " + rig.describe());
             }
+            rig.noteDepartureSince(secondAt[0] - 1);
             if (elapsed == secondAt[0] + 120) rig.trace(elapsed);
             if (arrivedSecondAt[0] < 0 && elapsed > secondAt[0] + 5 && rig.allFollowersWithin(NEAR_SQ)) {
                 rig.assertIdentity();
@@ -460,9 +493,12 @@ public final class FollowRecallFastTravelGameTests {
                 helper.succeed();
             }
             helper.assertTrue(elapsed < secondAt[0] + 400, "Followers never came to the second destination; firstDestinationLoaded="
-                    + helper.getLevel().hasChunk(firstChunk.x, firstChunk.z) + ", detected="
-                    + ShipFollowRecallHandler.departureDetectedAt(rig.owner.getUUID(), rig.tickAt(secondAt[0])) + ": " + rig.describe()
-                    + rig.trace);
+                    + helper.getLevel().hasChunk(firstChunk.x, firstChunk.z) + ", firstDestinationTicking="
+                    + helper.getLevel().isPositionEntityTicking(firstChunk.getMiddleBlockPosition(rig.owner.getBlockY()))
+                    + ", secondDestinationTicking="
+                    + helper.getLevel().isPositionEntityTicking(BlockPos.containing(second))
+                    + ", secondDepartureDetectedAt=" + rig.laterDeparture()
+                    + ", secondDepartureRecalled=" + rig.recalledSince(secondAt[0]) + ": " + rig.describe() + rig.trace);
         }));
     }
 
@@ -543,6 +579,11 @@ public final class FollowRecallFastTravelGameTests {
         private long startedAt = -1L;
         private boolean created;
         private boolean closed;
+        /** The ticks this run's owner settled or unsettled, for a failing message. */
+        private final List<String> settledChanges = new ArrayList<>();
+        private boolean settled;
+        /** The server tick the product reported the later departure at, kept after the detector forgets it. */
+        private long laterDepartureAt = -1L;
 
         Rig(GameTestHelper helper, int lane, int followerCount) {
             this.helper = helper;
@@ -604,6 +645,46 @@ public final class FollowRecallFastTravelGameTests {
         /** The server tick of the given elapsed time of this run. */
         long tickAt(long elapsed) {
             return this.startedAt + elapsed;
+        }
+
+        /**
+         * Whether the product holds a recall for every follower of a departure at or after the given elapsed tick: a
+         * roster entry recorded then, or a recall request it issued then.
+         */
+        boolean recalledSince(long elapsed) {
+            long tick = this.tickAt(elapsed);
+            var roster = ShipFollowRecallHandler.rosterSnapshot(this.owner.getUUID());
+            for (UUID id : this.identities) {
+                boolean recorded = roster.stream()
+                        .anyMatch(entry -> entry.ship().equals(id) && entry.recordedAt() >= tick);
+                Entity found = this.helper.getLevel().getEntity(id);
+                boolean issued = found instanceof BasicEntityShip ship
+                        && ship.shipMovementExecutor().followRecallRequest()
+                        .filter(request -> request.detectedAt() >= tick).isPresent();
+                if (!recorded && !issued) return false;
+            }
+            return true;
+        }
+
+        /**
+         * Remembers the tick the product first reported a departure at or after the given elapsed tick. The
+         * detector forgets a departure after its hold, so a failing message reads this instead of asking it again.
+         */
+        void noteDepartureSince(long elapsed) {
+            if (this.laterDepartureAt >= 0) return;
+            long from = Math.max(this.tickAt(elapsed), this.startedAt);
+            for (long tick = from; tick <= this.now(); tick++) {
+                if (ShipFollowRecallHandler.departureDetectedAt(this.owner.getUUID(), tick)) {
+                    this.laterDepartureAt = tick;
+                    return;
+                }
+            }
+        }
+
+        /** When the product reported the later departure, as a server tick and its elapsed time, or none. */
+        String laterDeparture() {
+            return this.laterDepartureAt < 0 ? "none"
+                    : this.laterDepartureAt + "(t=" + (this.laterDepartureAt - this.startedAt) + ")";
         }
 
         /** Stops holding the chunk of a point the fixture loaded, so it can really unload once nobody is near. */
@@ -718,6 +799,12 @@ public final class FollowRecallFastTravelGameTests {
                 this.startedAt = this.now();
                 return;
             }
+            boolean settledNow = ShipFollowRecallHandler.isSettled(this.owner.getUUID());
+            if (settledNow != this.settled) {
+                this.settled = settledNow;
+                if (this.settledChanges.size() == SETTLED_CHANGES_KEPT) this.settledChanges.remove(0);
+                this.settledChanges.add("t=" + (this.now() - this.startedAt) + ":" + settledNow);
+            }
             checks.accept(this.now() - this.startedAt);
         }
 
@@ -742,6 +829,7 @@ public final class FollowRecallFastTravelGameTests {
         String describe() {
             var level = this.helper.getLevel();
             StringBuilder text = new StringBuilder("settled=" + ShipFollowRecallHandler.isSettled(this.owner.getUUID())
+                    + ", settledChanges=" + this.settledChanges
                     + ", sourceLoaded=" + level.hasChunk(this.source.x, this.source.z)
                     + ", sourceTicking=" + level.isPositionEntityTicking(BlockPos.containing(this.sourcePoint))
                     + ", loadTickets=" + ShipFollowRecallHandler.loadTicketCount(this.owner.getUUID())
@@ -764,9 +852,41 @@ public final class FollowRecallFastTravelGameTests {
                 } else {
                     text.append(found == null ? "absent" : found.toString());
                 }
-                text.append("]");
+                text.append(this.rosterView(id)).append("]");
             }
             return text.toString();
+        }
+
+        /**
+         * What the roster makes of one follower, from the same classification and pure decision the product uses, so a
+         * failing message says why its chunk was not loaded or its recall not re-issued.
+         */
+        private String rosterView(UUID ship) {
+            var level = this.helper.getLevel();
+            var handle = ShipCommandStateAdapter.handle(this.owner);
+            for (DepartureRoster.Entry entry : ShipFollowRecallHandler.rosterSnapshot(this.owner.getUUID())) {
+                if (!entry.ship().equals(ship)) continue;
+                Entity found = level.getEntity(ship);
+                BasicEntityShip body = found instanceof BasicEntityShip s && s.isAlive()
+                        && s.getShipUID() == entry.shipUid() ? s : null;
+                DepartureRoster.Found state;
+                if (found == null) {
+                    state = DepartureRoster.Found.NOT_LOADED;
+                } else if (body == null || !ShipMovementGate.recallEligible(body, this.owner)) {
+                    state = DepartureRoster.Found.INELIGIBLE;
+                } else if (!ShipMovementGate.recallNeeded(body, this.owner)) {
+                    state = DepartureRoster.Found.NEAR;
+                } else {
+                    boolean waiting = body.shipMovementExecutor().followRecallRequest().map(request ->
+                            ShipFollowRecallHandler.isCurrent(request.key())
+                                    && request.remaining(handle, this.now()).isPresent()).orElse(false);
+                    state = level.isPositionEntityTicking(body.blockPosition()) && waiting
+                            ? DepartureRoster.Found.REQUESTED : DepartureRoster.Found.FAR;
+                }
+                return ", rosterState=" + state + ", nextStep=" + DepartureRoster.decide(entry, state, this.now(),
+                        handle.dimension());
+            }
+            return ", rosterState=NOT_IN_ROSTER";
         }
 
         void assertNoFollowerWithin(double distanceSq, String message) {

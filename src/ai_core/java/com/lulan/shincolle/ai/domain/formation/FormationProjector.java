@@ -1,9 +1,7 @@
 package com.lulan.shincolle.ai.domain.formation;
 
 import com.lulan.shincolle.ai.domain.movement.FormationSlot;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import static com.lulan.shincolle.ai.domain.formation.FormationProjection.Reason.LOAD_PREPARATION;
 import static com.lulan.shincolle.ai.domain.formation.FormationProjection.Reason.OWNER_UNAVAILABLE;
 import static com.lulan.shincolle.ai.domain.formation.FormationProjection.Reason.MEMBERSHIP_UNAVAILABLE;
@@ -34,22 +32,46 @@ public final class FormationProjector {
         if (facts.teamFormat() == 0) return new FormationProjection.Inactive(FORMATION_DISABLED);
         var pattern = FormationPattern.fromLegacy(facts.teamFormat());
         if (pattern.isEmpty()) return new FormationProjection.Pending(INVALID_OBSERVATION);
-        Set<Integer> uids = new HashSet<>();
-        Set<FormationSlot> slots = new HashSet<>();
+        List<Member> members = facts.members();
+        if (members.size() > FormationSlot.LAST + 1) {
+            return new FormationProjection.Pending(INVALID_OBSERVATION);
+        }
+        int slotMask = 0;
+        int seenCount = 0;
+        int uid0 = 0, uid1 = 0, uid2 = 0, uid3 = 0, uid4 = 0;
         int alive = 0, compacted = -1;
         boolean unresolved = false;
         float minMovement = 10F;
         Member host = null;
-        for (Member member : facts.members()) {
-            if (member.uid() <= 0 || !uids.add(member.uid()) || !slots.add(member.slot())
-                    || !Float.isFinite(member.movement()))
+        for (int i = 0, size = members.size(); i < size; i++) {
+            Member member = members.get(i);
+            int uid = member.uid();
+            float movement = member.movement();
+            int slotBit = 1 << member.slot().index();
+            if (uid <= 0 || (slotMask & slotBit) != 0 || !Float.isFinite(movement) || movement < 0F) {
                 return new FormationProjection.Pending(INVALID_OBSERVATION);
-            if (member.uid() == facts.hostUid()) host = member;
-            if (member.resolution() == Resolution.UNRESOLVED) unresolved = true;
-            if (member.resolution() == Resolution.ALIVE) {
-                if (member.uid() == facts.hostUid()) compacted = alive;
+            }
+            if ((seenCount > 0 && uid == uid0) || (seenCount > 1 && uid == uid1)
+                    || (seenCount > 2 && uid == uid2) || (seenCount > 3 && uid == uid3)
+                    || (seenCount > 4 && uid == uid4)) {
+                return new FormationProjection.Pending(INVALID_OBSERVATION);
+            }
+            switch (seenCount++) {
+                case 0 -> uid0 = uid;
+                case 1 -> uid1 = uid;
+                case 2 -> uid2 = uid;
+                case 3 -> uid3 = uid;
+                case 4 -> uid4 = uid;
+                default -> { }
+            }
+            slotMask |= slotBit;
+            if (uid == facts.hostUid()) host = member;
+            Resolution res = member.resolution();
+            if (res == Resolution.UNRESOLVED) unresolved = true;
+            else if (res == Resolution.ALIVE) {
+                if (uid == facts.hostUid()) compacted = alive;
                 alive++;
-                minMovement = Math.min(minMovement, member.movement());
+                if (movement < minMovement) minMovement = movement;
             }
         }
         if (host == null) return new FormationProjection.Pending(INVALID_OBSERVATION);

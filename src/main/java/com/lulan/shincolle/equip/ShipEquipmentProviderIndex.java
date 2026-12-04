@@ -90,13 +90,15 @@ public final class ShipEquipmentProviderIndex {
     /**
      * Returns only the first provider whose predicate matches. A failed predicate is skipped;
      * a later resolve failure must not fall back to a lower-priority provider.
+     * <p>The caller's stack is handed to the predicates as-is: {@link ShipEquipmentProvider#matches}
+     * must not mutate it, which keeps the all-{@code ItemStack}-creation path free of defensive copies.</p>
      */
     public Optional<Match> find(ItemStack stack) {
         Objects.requireNonNull(stack, "stack");
         for (Entry registered : this.ordered) {
             boolean matched;
             try {
-                matched = registered.provider().matches(stack.copy());
+                matched = registered.provider().matches(stack);
             } catch (RuntimeException error) {
                 reportMatchFailure(registered.id(), stack, error);
                 continue;
@@ -112,24 +114,42 @@ public final class ShipEquipmentProviderIndex {
      * Holds an index over a growing set of providers. Until {@link #seal()} every {@link #current()} builds a
      * fresh index from the set as it is now and keeps nothing; after it, the index built at that moment is fixed.
      * A supplier may return null while nothing exists yet, which counts as an empty set.
+     * <p>Once sealed, {@link #current()} answers from a volatile reference without taking a monitor:
+     * {@link #seal()} publishes the index before the flag, so the two writes establish the happens-before
+     * edge a reader needs. This path runs for every {@code ItemStack} the Curios attachment event sees.</p>
      * Public so that tests can drive the lifecycle with their own set.
      */
     public static final class Source {
 
         private final Supplier<Map<ResourceLocation, ShipEquipmentProvider>> providers;
-        private ShipEquipmentProviderIndex sealed;
+        /** Written before {@link #sealed}; a reader that sees the flag is guaranteed to see this index. */
+        private volatile ShipEquipmentProviderIndex sealedIndex;
+        private volatile boolean sealed;
 
         public Source(Supplier<Map<ResourceLocation, ShipEquipmentProvider>> providers) {
             this.providers = Objects.requireNonNull(providers, "providers");
         }
 
-        public synchronized ShipEquipmentProviderIndex current() {
-            return this.sealed != null ? this.sealed : build();
+        public ShipEquipmentProviderIndex current() {
+            if (this.sealed) {
+                return this.sealedIndex;
+            }
+            synchronized (this) {
+                // Seal may have finished between the check above and this monitor.
+                if (this.sealed) {
+                    return this.sealedIndex;
+                }
+                return build();
+            }
         }
 
-        public synchronized void seal() {
-            if (this.sealed == null) {
-                this.sealed = build();
+        public void seal() {
+            synchronized (this) {
+                if (this.sealed) {
+                    return;
+                }
+                this.sealedIndex = build();
+                this.sealed = true;
             }
         }
 

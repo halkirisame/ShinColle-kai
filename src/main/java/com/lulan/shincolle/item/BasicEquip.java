@@ -9,7 +9,6 @@ import com.lulan.shincolle.equipdata.EquipDefinition;
 import com.lulan.shincolle.equipdata.EquipTier;
 import com.lulan.shincolle.reference.Enums.EnumEquipEffectSP;
 import com.lulan.shincolle.reference.unitclass.ResourceAmount;
-import com.lulan.shincolle.utility.ClientRuntimeHelper;
 import com.lulan.shincolle.utility.EnchantHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.locale.Language;
@@ -20,6 +19,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 import java.util.List;
 import java.util.Random;
@@ -96,8 +97,12 @@ public abstract class BasicEquip extends BasicItem implements IShipResourceItem 
             return null;
         }
         int variant = getEquipMeta(stack);
-        EquipDefinition definition = EquipDataRegistry.client().byItemVariant(itemId, variant);
-        return definition != null ? definition : EquipDataRegistry.server().byItemVariant(itemId, variant);
+        // Each physical side resolves from its own snapshot only. Falling back to the server
+        // index on a client hid a missing client definition behind stale server data, and the
+        // display-only client index must never answer a server-side lookup.
+        return FMLEnvironment.dist == Dist.CLIENT
+                ? EquipDataRegistry.client().byItemVariant(itemId, variant)
+                : EquipDataRegistry.server().byItemVariant(itemId, variant);
     }
 
     /**
@@ -230,15 +235,6 @@ public abstract class BasicEquip extends BasicItem implements IShipResourceItem 
 
     @Override
     public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-        // Toggle enchantment visibility with Ctrl key
-        if (stack.hasTag()) {
-            CompoundTag nbt = stack.getTag();
-            if (nbt != null) {
-                int hideFlag = ClientRuntimeHelper.isControlDown() ? 0 : 1;
-                nbt.putInt("HideFlags", hideFlag);
-            }
-        }
-
         EquipDefinition def = getClientDefinition(stack);
 
         if (def != null) {

@@ -2,13 +2,14 @@ package com.lulan.shincolle.item;
 
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
-import com.lulan.shincolle.network.C2SInputPacket;
-import com.lulan.shincolle.network.ModNetworking;
 import com.lulan.shincolle.tileentity.ITileWaypoint;
+import com.lulan.shincolle.tileentity.TileEntityCrane;
+import com.lulan.shincolle.utility.TileEntityHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -89,8 +90,10 @@ public class TargetWrench extends BasicItem {
 
     /**
      * Right-click on block: pair Crane, Chest, and Waypoint.
-     * This pairing is handled on the CLIENT side, then a packet
-     * is sent to the server to finalize.
+     * <p>
+     * The selection lives in the stack's NBT, so it must be written on the server: a client-side
+     * write is overwritten by the next inventory sync and would also disagree with the pairing
+     * the server performs. The client only reports success and waits for the sync.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
@@ -99,32 +102,30 @@ public class TargetWrench extends BasicItem {
         BlockPos pos = context.getClickedPos();
         ItemStack stack = context.getItemInHand();
 
-        if (player == null)
+        if (player == null || !player.isShiftKeyDown())
             return InteractionResult.PASS;
 
-        // client side only for pairing selection
-        if (level.isClientSide()) {
-            if (player.isShiftKeyDown()) {
-                BlockEntity tile = level.getBlockEntity(pos);
+        if (level.isClientSide())
+            return InteractionResult.SUCCESS;
 
-                if (tile instanceof com.lulan.shincolle.tileentity.TileEntityCrane
-                        || tile instanceof net.minecraft.world.Container
-                        || tile instanceof ITileWaypoint) {
-                    setTilePoint(stack, getPointID(stack), pos);
-                    switchPoint(stack);
-                    setPair(stack, player);
+        if (!(player instanceof ServerPlayer serverPlayer))
+            return InteractionResult.PASS;
 
-                    return InteractionResult.FAIL; // return fail to prevent item swing
-                } else {
-                    // wrong tile entity
-                    player.displayClientMessage(
-                            Component.translatable("chat.shincolle_kai.wrench.wrongtile"), false);
-                    resetPos(stack);
-                }
-            }
+        BlockEntity tile = level.getBlockEntity(pos);
+        if (!(tile instanceof TileEntityCrane)
+                && !(tile instanceof net.minecraft.world.Container)
+                && !(tile instanceof ITileWaypoint)) {
+            // wrong tile entity
+            player.displayClientMessage(
+                    Component.translatable("chat.shincolle_kai.wrench.wrongtile"), false);
+            resetPos(stack);
+            return InteractionResult.PASS;
         }
 
-        return InteractionResult.PASS;
+        setTilePoint(stack, getPointID(stack), pos);
+        switchPoint(stack);
+        setPair(stack, serverPlayer);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -146,10 +147,9 @@ public class TargetWrench extends BasicItem {
     }
 
     /**
-     * Crane/Waypoint/Chest pairing logic (CLIENT SIDE ONLY).
-     * Sends packet to server when both points are selected.
+     * Crane/Waypoint/Chest pairing logic (SERVER SIDE ONLY).
      */
-    private boolean setPair(ItemStack stack, Player player) {
+    private boolean setPair(ItemStack stack, ServerPlayer player) {
         BlockPos point0 = getTilePoint(stack, 0);
         BlockPos point1 = getTilePoint(stack, 1);
 
@@ -165,10 +165,12 @@ public class TargetWrench extends BasicItem {
         if (uid <= 0)
             return false;
 
+        Level level = player.level();
+
         // get tile entities
         BlockEntity[] tiles = new BlockEntity[2];
-        tiles[0] = player.level().getBlockEntity(point0);
-        tiles[1] = player.level().getBlockEntity(point1);
+        tiles[0] = level.getBlockEntity(point0);
+        tiles[1] = level.getBlockEntity(point1);
 
         // same point check
         if (point0.equals(point1)) {
@@ -194,9 +196,7 @@ public class TargetWrench extends BasicItem {
                 chestPos = point0;
             }
 
-            ModNetworking.sendToServer(new C2SInputPacket(C2SInputPacket.Request_ChestSet,
-                    uid, wpPos.getX(), wpPos.getY(), wpPos.getZ(),
-                    chestPos.getX(), chestPos.getY(), chestPos.getZ()));
+            TileEntityHelper.pairingWaypointAndChest(player, uid, level, wpPos, chestPos);
 
             resetPos(stack);
             return true;
@@ -208,9 +208,7 @@ public class TargetWrench extends BasicItem {
             pid = getPointID(stack);
             BlockPos posT = pid == 0 ? point0 : point1;
 
-            ModNetworking.sendToServer(new C2SInputPacket(C2SInputPacket.Request_WpSet,
-                    uid, posF.getX(), posF.getY(), posF.getZ(),
-                    posT.getX(), posT.getY(), posT.getZ()));
+            TileEntityHelper.pairingWaypoints(player, uid, level, posF, posT);
 
             resetPos(stack);
             return true;

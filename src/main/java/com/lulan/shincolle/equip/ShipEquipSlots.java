@@ -1,10 +1,14 @@
 package com.lulan.shincolle.equip;
 
+import com.lulan.shincolle.api.equipment.IShipEquipment;
 import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.handler.ConfigHandler;
 
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.Slot;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Layout of the third-party equipment strip appended to ShinColle's ship
@@ -12,8 +16,9 @@ import net.minecraft.world.item.ItemStack;
  * built-in equip slots.
  *
  * <p>Deliberately holds no reference to Curios types: this class is safe to
- * load even when Curios is absent, since only geometry and the config value
- * live here. The actual slot contents are only ever touched from
+ * load even when Curios is absent, since only geometry, the config value and
+ * the optional-source check live here. The actual slot contents are only
+ * ever touched from
  * {@code com.lulan.shincolle.equip.curios}, which is loaded solely behind a
  * {@code ModList.get().isLoaded("curios")} guard.
  *
@@ -44,6 +49,38 @@ public final class ShipEquipSlots {
 
     public static int slotCount() {
         return Math.min(ConfigHandler.shipEquipSlotsCurios(), MAX_SLOTS);
+    }
+
+    /**
+     * Whether the appended strip should be shown at all. Curios supplies the
+     * storage, but with no third-party equipment source every configured slot
+     * would be a dead well, so the strip - and the hints that explain it -
+     * stays hidden until something can actually go in it. Both sides compute
+     * this from the same mod list and registries, so the slot counts agree.
+     */
+    public static boolean stripVisible() {
+        return ModList.get().isLoaded("curios") && slotCount() > 0 && ThirdPartySource.PRESENT;
+    }
+
+    /**
+     * Lazily evaluated once, on the first {@link #stripVisible()} call: the
+     * provider and item registries are frozen by the time any menu or screen
+     * asks.
+     */
+    private static final class ThirdPartySource {
+        private static final boolean PRESENT = computePresent();
+    }
+
+    private static boolean computePresent() {
+        if (!ShipEquipmentProviderIndex.global().ids().isEmpty()) {
+            return true;
+        }
+        for (Item item : ForgeRegistries.ITEMS.getValues()) {
+            if (item instanceof IShipEquipment) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static int slotX() {

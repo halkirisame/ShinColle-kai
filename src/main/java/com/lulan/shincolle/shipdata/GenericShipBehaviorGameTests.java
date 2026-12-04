@@ -23,6 +23,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -104,6 +105,32 @@ public final class GenericShipBehaviorGameTests {
                                 == (channel == WeaponChannel.MELEE), "Melee goal disagrees with selected attacks");
                     }
                 }
+            } finally {
+                registry.reload(() -> original);
+            }
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void unknownAttackIdIsSkippedInsteadOfFailingInstall(GameTestHelper helper) {
+        fixture(helper, entities -> {
+            var registry = ShipDefinitionRegistry.server();
+            var original = registry.all();
+            var id = ShipDefinitionId.parse("shincolle_test:unknown_attack");
+            ShipDefinition base = selected(id, "light_cannon");
+            ShipDefinition unknown = new ShipDefinition(base.id(), base.schema(), base.displayName(),
+                    base.shipType(), base.visual(), base.baseStats(), base.growth(), base.equipment(),
+                    base.construction(), base.spawn(),
+                    new ShipDefinition.Behavior(base.behavior().ai(),
+                            List.of(ResourceLocation.fromNamespaceAndPath("shincolle_test", "missing_attack"))),
+                    base.dimensions(), base.mountOffset(), base.equipType(), base.attackProfile(),
+                    base.hostileModifiers(), base.hostileVariants(), base.appearanceStates());
+            publish(original, unknown);
+            try {
+                GenericShipEntity ally = friendly(helper, entities, id);
+                rebuild(ally);
+                helper.assertTrue(weapons(ally).isEmpty(),
+                        "An unknown attack id still installed a weapon channel: " + weapons(ally));
             } finally {
                 registry.reload(() -> original);
             }

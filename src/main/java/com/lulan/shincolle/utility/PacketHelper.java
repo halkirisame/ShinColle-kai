@@ -1,5 +1,6 @@
 package com.lulan.shincolle.utility;
 
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
@@ -13,6 +14,35 @@ import java.util.Map;
  * used by ShinColle network packets.
  */
 public class PacketHelper {
+
+    /** Largest element count accepted for a length-prefixed array or int list. */
+    public static final int MAX_ARRAY_LENGTH = 4096;
+    /** Largest entry count accepted for a length-prefixed int map. */
+    public static final int MAX_MAP_SIZE = 1024;
+    /** Largest element count accepted for a length-prefixed string list. */
+    public static final int MAX_STRING_LIST_SIZE = 512;
+    /** Largest character count accepted for one string in a string list. */
+    public static final int MAX_STRING_LENGTH = 32767;
+
+    /**
+     * Read a collection length and reject a negative, oversized, or truncated
+     * declaration before it reaches any allocation.
+     *
+     * @param minBytesPerElement bytes one element cannot be smaller than on the
+     *                           wire, or 0 when the element size cannot be bounded
+     * @throws DecoderException if the declaration cannot fit the remaining bytes
+     */
+    private static int readCheckedLength(FriendlyByteBuf buf, int maxLength, int minBytesPerElement) {
+        int len = buf.readVarInt();
+        if (len < 0 || len > maxLength) {
+            throw new DecoderException("Invalid packet collection length: " + len + " (max " + maxLength + ")");
+        }
+        if (minBytesPerElement > 0 && (long) len * minBytesPerElement > buf.readableBytes()) {
+            throw new DecoderException("Truncated packet collection: len=" + len
+                    + ", readableBytes=" + buf.readableBytes());
+        }
+        return len;
+    }
 
     // ========== Array Serialization ==========
 
@@ -34,7 +64,7 @@ public class PacketHelper {
      * Read an int array prefixed by its length.
      */
     public static int[] readIntArray(FriendlyByteBuf buf) {
-        return readIntArray(buf, Integer.MAX_VALUE);
+        return readIntArray(buf, MAX_ARRAY_LENGTH);
     }
 
     /**
@@ -42,19 +72,14 @@ public class PacketHelper {
      *
      * @param buf       source buffer
      * @param maxLength largest accepted element count
-     * @throws IllegalArgumentException if the declared length is invalid
+     * @throws IllegalArgumentException if maxLength is negative
+     * @throws DecoderException         if the wire declaration is invalid or truncated
      */
     public static int[] readIntArray(FriendlyByteBuf buf, int maxLength) {
         if (maxLength < 0) {
             throw new IllegalArgumentException("maxLength must be non-negative");
         }
-        int len = buf.readVarInt();
-        if (len < 0 || len > maxLength) {
-            throw new IllegalArgumentException("Invalid int array length: " + len);
-        }
-        if (len > buf.readableBytes() / Integer.BYTES) {
-            throw new IllegalArgumentException("Truncated int array payload");
-        }
+        int len = readCheckedLength(buf, maxLength, Integer.BYTES);
         int[] arr = new int[len];
         for (int i = 0; i < len; i++) {
             arr[i] = buf.readInt();
@@ -78,9 +103,11 @@ public class PacketHelper {
 
     /**
      * Read a float array prefixed by its length.
+     *
+     * @throws DecoderException if the wire declaration is invalid or truncated
      */
     public static float[] readFloatArray(FriendlyByteBuf buf) {
-        int len = buf.readVarInt();
+        int len = readCheckedLength(buf, MAX_ARRAY_LENGTH, Float.BYTES);
         float[] arr = new float[len];
         for (int i = 0; i < len; i++) {
             arr[i] = buf.readFloat();
@@ -104,9 +131,11 @@ public class PacketHelper {
 
     /**
      * Read a boolean array prefixed by its length.
+     *
+     * @throws DecoderException if the wire declaration is invalid or truncated
      */
     public static boolean[] readBooleanArray(FriendlyByteBuf buf) {
-        int len = buf.readVarInt();
+        int len = readCheckedLength(buf, MAX_ARRAY_LENGTH, 1);
         boolean[] arr = new boolean[len];
         for (int i = 0; i < len; i++) {
             arr[i] = buf.readBoolean();
@@ -129,10 +158,25 @@ public class PacketHelper {
 
     /**
      * Read a byte array prefixed by its length.
+     * <p>
+     * The writer stores the element count and then hands the payload to
+     * {@link FriendlyByteBuf#writeByteArray}, which prefixes the bytes with a second
+     * length. Both declarations are validated here: an unchecked inner length would
+     * still allocate (or throw a bare {@link NegativeArraySizeException}) on a
+     * hostile packet.
+     *
+     * @throws DecoderException if either declaration is invalid or truncated
      */
     public static byte[] readByteArray(FriendlyByteBuf buf) {
-        int len = buf.readVarInt();
-        return buf.readByteArray(len);
+        int len = readCheckedLength(buf, MAX_ARRAY_LENGTH, 1);
+        int payloadLength = buf.readVarInt();
+        if (payloadLength < 0 || payloadLength > len || payloadLength > buf.readableBytes()) {
+            throw new DecoderException("Invalid byte array payload length: " + payloadLength
+                    + " (declared " + len + ", readableBytes=" + buf.readableBytes() + ")");
+        }
+        byte[] arr = new byte[payloadLength];
+        buf.readBytes(arr);
+        return arr;
     }
 
     // ========== Map Serialization ==========
@@ -154,9 +198,11 @@ public class PacketHelper {
 
     /**
      * Read a Map of Integer to Integer, prefixed by entry count.
+     *
+     * @throws DecoderException if the wire declaration is invalid or truncated
      */
     public static Map<Integer, Integer> readIntMap(FriendlyByteBuf buf) {
-        int size = buf.readVarInt();
+        int size = readCheckedLength(buf, MAX_MAP_SIZE, 2 * Integer.BYTES);
         Map<Integer, Integer> map = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
             int key = buf.readInt();
@@ -184,9 +230,11 @@ public class PacketHelper {
 
     /**
      * Read a List of Integers, prefixed by entry count.
+     *
+     * @throws DecoderException if the wire declaration is invalid or truncated
      */
     public static List<Integer> readIntList(FriendlyByteBuf buf) {
-        int size = buf.readVarInt();
+        int size = readCheckedLength(buf, MAX_ARRAY_LENGTH, Integer.BYTES);
         List<Integer> list = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             list.add(buf.readInt());
@@ -211,12 +259,15 @@ public class PacketHelper {
 
     /**
      * Read a List of Strings, prefixed by entry count.
+     * Each string is read with the same character limit the writer uses.
+     *
+     * @throws DecoderException if the wire declaration is invalid or truncated
      */
     public static List<String> readStringList(FriendlyByteBuf buf) {
-        int size = buf.readVarInt();
+        int size = readCheckedLength(buf, MAX_STRING_LIST_SIZE, 1);
         List<String> list = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            list.add(buf.readUtf());
+            list.add(buf.readUtf(MAX_STRING_LENGTH));
         }
         return list;
     }

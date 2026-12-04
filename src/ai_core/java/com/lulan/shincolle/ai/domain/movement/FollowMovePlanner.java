@@ -2,7 +2,6 @@ package com.lulan.shincolle.ai.domain.movement;
 
 import com.lulan.shincolle.ai.domain.DimensionKey;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -73,7 +72,11 @@ public final class FollowMovePlanner {
      * the ship is not getting anywhere. Getting anywhere starts the stuck time over.
      */
     public static MovementState.Follow count(MovementState.Follow state, boolean stuck) {
-        return new MovementState.Follow(state.repathIn() - 1, stuck ? state.timeTimer() + 1 : 0, state.farTimer(),
+        int nextRepath = state.repathIn() == Integer.MIN_VALUE ? Integer.MIN_VALUE : state.repathIn() - 1;
+        int nextTime = stuck
+                ? (state.timeTimer() == Integer.MAX_VALUE ? Integer.MAX_VALUE : state.timeTimer() + 1)
+                : 0;
+        return new MovementState.Follow(nextRepath, nextTime, state.farTimer(),
                 state.ownerResolveAt(), state.destination(), state.anchorMemory(),
                 state.destinationKind(), state.pathedDestination());
     }
@@ -175,50 +178,75 @@ public final class FollowMovePlanner {
      * is planned and both timers keep counting, so the one that is due goes the tick the owner has landed.
      */
     public static PlannedMove<MovementState.Follow> move(MovementState.Follow state, Facts facts) {
-        List<MovementStep> steps = new ArrayList<>();
+        MovementStep step0 = null;
+        MovementStep step1 = null;
+        MovementStep step2 = null;
+        int stepCount = 0;
         if (facts.distanceSq() <= facts.range().minSq()) {
-            steps.add(new MovementStep.Stop(MovementBody.SELF, MovementReason.FOLLOW_ARRIVED));
+            step0 = new MovementStep.Stop(MovementBody.SELF, MovementReason.FOLLOW_ARRIVED);
+            stepCount = 1;
         }
         int repathIn = state.repathIn();
+        MovementPoint destination = state.destination();
         MovementPoint pathedDestination = state.pathedDestination();
-        Optional<MovementStep.PathTo> recovery = StuckDetector.recovery(facts.stuck(), MovementBody.SELF,
-                new MovementTarget.Point(state.destination()), state.destination(), 1D, Optional.empty());
-        if (recovery.isPresent()) {
+        MovementStep.PathTo recovery = facts.stuck().due() == StuckStage.NONE ? null
+                : StuckDetector.recovery(facts.stuck(), MovementBody.SELF,
+                        new MovementTarget.Point(destination), destination, 1D, Optional.empty()).orElse(null);
+        if (recovery != null) {
             repathIn = REPATH;
-            pathedDestination = state.destination();
-            steps.add(recovery.get());
-        } else if (repathIn <= 0 || state.destination().distanceSq(pathedDestination) >= DESTINATION_MOVED_SQ) {
+            pathedDestination = destination;
+            if (stepCount == 0) step0 = recovery;
+            else step1 = recovery;
+            stepCount++;
+        } else if (repathIn <= 0 || destination.distanceSq(pathedDestination) >= DESTINATION_MOVED_SQ) {
             repathIn = REPATH;
-            pathedDestination = state.destination();
-            steps.add(new MovementStep.PathTo(MovementBody.SELF, new MovementTarget.Point(state.destination()), 1D,
-                    MovementReason.FOLLOW_OWNER));
+            pathedDestination = destination;
+            MovementStep.PathTo pathStep = new MovementStep.PathTo(MovementBody.SELF,
+                    new MovementTarget.Point(destination), 1D, MovementReason.FOLLOW_OWNER);
+            if (stepCount == 0) step0 = pathStep;
+            else step1 = pathStep;
+            stepCount++;
         }
         int timeTimer = state.timeTimer();
         int farTimer = state.farTimer();
         TeleportRule rule = facts.teleport();
         if (rule.enabled() && facts.owner().isPresent()) {
-            MovementPoint owner = facts.owner().get();
-            MovementPoint landing = new MovementPoint(owner.x(), owner.y() + TELEPORT_Y_OFFSET, owner.z());
             boolean far = false;
+            MovementStep.Teleport tp = null;
             if (facts.distanceSq() > rule.distanceSq()) {
-                farTimer++;
+                if (farTimer < Integer.MAX_VALUE) farTimer++;
                 if (farTimer > rule.cooldown() && !facts.ownerAirborne()) {
                     farTimer = 0;
                     far = true;
-                    steps.add(new MovementStep.Teleport(MovementBody.SELF, landing, MovementReason.TELEPORT_FAR,
-                            facts.dimension()));
+                    MovementPoint owner = facts.owner().get();
+                    MovementPoint landing = new MovementPoint(owner.x(), owner.y() + TELEPORT_Y_OFFSET, owner.z());
+                    tp = new MovementStep.Teleport(MovementBody.SELF, landing, MovementReason.TELEPORT_FAR,
+                            facts.dimension());
                 }
             }
             if (!far && timeTimer > rule.cooldown() && !facts.ownerAirborne()) {
                 timeTimer = 0;
                 if (!ownerAlreadyArrivedAt(state, facts)) {
-                    steps.add(new MovementStep.Teleport(MovementBody.SELF, landing, MovementReason.TELEPORT_TIME,
-                            facts.dimension()));
+                    MovementPoint owner = facts.owner().get();
+                    MovementPoint landing = new MovementPoint(owner.x(), owner.y() + TELEPORT_Y_OFFSET, owner.z());
+                    tp = new MovementStep.Teleport(MovementBody.SELF, landing, MovementReason.TELEPORT_TIME,
+                            facts.dimension());
                 }
             }
+            if (tp != null) {
+                if (stepCount == 0) step0 = tp;
+                else if (stepCount == 1) step1 = tp;
+                else step2 = tp;
+                stepCount++;
+            }
         }
+        MovementPlan plan = switch (stepCount) {
+            case 0 -> MovementPlan.NONE;
+            case 1 -> new MovementPlan(List.of(step0));
+            case 2 -> new MovementPlan(List.of(step0, step1));
+            default -> new MovementPlan(List.of(step0, step1, step2));
+        };
         return new PlannedMove<>(new MovementState.Follow(repathIn, timeTimer, farTimer, state.ownerResolveAt(),
-                state.destination(), state.anchorMemory(), state.destinationKind(), pathedDestination),
-                new MovementPlan(steps));
+                destination, state.anchorMemory(), state.destinationKind(), pathedDestination), plan);
     }
 }

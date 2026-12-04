@@ -2,6 +2,7 @@ package com.lulan.shincolle.entity;
 
 import com.lulan.shincolle.api.equipment.ShipAttackEffect;
 import com.lulan.shincolle.ai.*;
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.ai.diag.TickStallProbe;
 import com.lulan.shincolle.ai.observation.MinecraftTargetResolver;
 import com.lulan.shincolle.ai.domain.TargetLock;
@@ -53,6 +54,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.NotNull;
 
@@ -400,7 +403,7 @@ public abstract class BasicEntityShipHostile extends Mob
     @Override
     protected void tickDeath() {
         if (this.level().isClientSide()) {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.death(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.hostileAmbientDeath(this));
         }
         super.tickDeath();
     }
@@ -678,7 +681,7 @@ public abstract class BasicEntityShipHostile extends Mob
         }
         // client side
         else {
-            com.lulan.shincolle.client.particle.ShipAmbientVisuals.tick(this);
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.hostileAmbientTick(this));
             ShipSkillAttackGate.clientTick(this);
             if (StateTimer[ID.T.AttackTime] > 0) {
                 StateTimer[ID.T.AttackTime]--;
@@ -1050,7 +1053,7 @@ public abstract class BasicEntityShipHostile extends Mob
                     new byte[]{(byte) (((int) (h * 100)) >> 8), (byte) ((int) (h * 100) & 0xFF), 0, (byte) type});
             ModNetworking.sendToAllTracking(packet, this);
         } else {
-            ParticleHelper.spawnEmotionParticle(this, type);
+            ParticleHelper.spawnEmotionParticle(this, h, 0, type);
         }
     }
 
@@ -1623,20 +1626,25 @@ public abstract class BasicEntityShipHostile extends Mob
                 || this.tickCount % Math.max(1, ConfigHandler.cdSearchLight()) != 0) {
             return;
         }
-        if (this.getStateMinor(ID.M.LevelSearchlight) <= 0)
+        if (!this.hasSearchlight())
             return;
         if (this.getStateFlag(ID.F.NoFuel))
             return;
         if (!this.isAlive())
             return;
 
-        // [PORT] 1.10.2 -> 1.20.1: keep night-time searchlight behavior using dayTime
-        // window.
-        int time = (int) (this.level().getDayTime() % 24000L);
-        if (time < 12500 || time > 23500)
-            return;
+        BlockPos pos = this.blockPosition();
+        if (this.level().getMaxLocalRawBrightness(pos) < 11)
+            BlockHelper.placeLightBlock(this.level(), pos);
+        else
+            BlockHelper.updateNearbyLightBlock(this.level(), pos);
+    }
 
-        BlockPos pos = this.blockPosition().above(2);
-        BlockHelper.placeSearchlight(this.level(), pos);
+    /**
+     * Whether this ship places a searchlight light block. Invisible-target detection still reads
+     * {@link ID.M#LevelSearchlight}.
+     */
+    protected boolean hasSearchlight() {
+        return this.getStateMinor(ID.M.LevelSearchlight) > 0;
     }
 }

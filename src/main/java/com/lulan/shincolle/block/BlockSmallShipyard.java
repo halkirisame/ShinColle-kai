@@ -25,10 +25,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 public class BlockSmallShipyard extends BasicBlockFacingContainer {
 
@@ -87,41 +90,58 @@ public class BlockSmallShipyard extends BasicBlockFacingContainer {
                 : createTickerHelper(type, ModBlockEntities.SMALL_SHIPYARD.get(), TileEntitySmallShipyard::serverTick);
     }
 
-    @SuppressWarnings("deprecation")
+    /**
+     * The block item with its saved contents. Removal by any non-player path (command, piston,
+     * explosion) yields this through {@link #getDrops}, so the block never spawns its own copy
+     * of the item on top of the vanilla drop path.
+     */
+    private ItemStack createSavedStack(TileEntitySmallShipyard tile) {
+        int[] mats = new int[4];
+        boolean hasMats = false;
+        for (int i = 0; i < mats.length; i++) {
+            mats[i] = tile.getMatStock(i);
+            hasMats |= mats[i] != 0;
+        }
+        int fuel = tile.getPowerRemained();
+        CompoundTag fuelFluid = tile.writeFuelFluid();
+
+        ItemStack dropStack = new ItemStack(this);
+        if (hasMats || fuel != 0 || !fuelFluid.isEmpty()) {
+            CompoundTag tag = dropStack.getOrCreateTag();
+            tag.putIntArray("Mats", mats);
+            tag.putInt("Fuel", fuel);
+            tag.put("FuelFluid", fuelFluid);
+        }
+        return dropStack;
+    }
+
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock())) {
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof TileEntitySmallShipyard tile && !level.isClientSide()) {
-                int[] mats = new int[4];
-                boolean hasMats = false;
-                for (int i = 0; i < mats.length; i++) {
-                    mats[i] = tile.getMatStock(i);
-                    hasMats |= mats[i] != 0;
-                }
-                int fuel = tile.getPowerRemained();
-                CompoundTag fuelFluid = tile.writeFuelFluid();
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+        BlockEntity be = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+        if (be instanceof TileEntitySmallShipyard tile) {
+            return List.of(createSavedStack(tile));
+        }
+        return List.of(new ItemStack(this));
+    }
 
-                ItemStack dropStack = new ItemStack(this);
-                if (hasMats || fuel != 0 || !fuelFluid.isEmpty()) {
-                    CompoundTag tag = dropStack.getOrCreateTag();
-                    tag.putIntArray("Mats", mats);
-                    tag.putInt("Fuel", fuel);
-                    tag.put("FuelFluid", fuelFluid);
-                }
-
-                BasicEntityItem dropEntity = new BasicEntityItem(
+    @Override
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // Creative breaks skip the drop path, so an otherwise non-empty shipyard would lose its
+        // materials. Mirror vanilla's shulker box: drop the saved stack only when there is one.
+        if (!level.isClientSide() && player.isCreative()
+                && level.getBlockEntity(pos) instanceof TileEntitySmallShipyard tile) {
+            ItemStack dropStack = createSavedStack(tile);
+            if (dropStack.hasTag()) {
+                level.addFreshEntity(new BasicEntityItem(
                         ModEntities.BASIC_ENTITY_ITEM.get(),
                         level,
                         pos.getX() + 0.5D,
                         pos.getY() + 0.25D,
                         pos.getZ() + 0.5D,
-                        dropStack);
-                level.addFreshEntity(dropEntity);
+                        dropStack));
             }
         }
-
-        super.onRemove(state, level, pos, newState, isMoving);
+        super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override

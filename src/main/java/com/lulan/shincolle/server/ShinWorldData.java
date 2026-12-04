@@ -13,9 +13,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Server-side persistent world data for ShinColle.
@@ -53,6 +55,7 @@ public class ShinWorldData extends SavedData {
     private static final String TAG_SHIP_CID = "sCID";
     private static final String TAG_SHIP_DEAD = "sDead";
     private static final String TAG_SHIP_GONE = "sGone";
+    private static final String TAG_SHIP_POS_VERIFIED = "sPosVerified";
     private static final String TAG_SHIP_POS = "sPOS";
     private static final String TAG_SHIP_NBT = "sNBT";
     private static final String TAG_SHIP_SUNK = "sSunk";
@@ -155,7 +158,14 @@ public class ShinWorldData extends SavedData {
             int[] pos = tag.getIntArray(TAG_SHIP_POS);
             CompoundTag sTag = tag.getCompound(TAG_SHIP_NBT);
 
-            ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(dimStr));
+            // An empty string parses to the meaningless key "minecraft:", so it is unreadable too.
+            ResourceLocation dimId = dimStr.isEmpty() ? null : ResourceLocation.tryParse(dimStr);
+            if (dimId == null) {
+                // A damaged dimension string must drop only its own entry, never the whole world data.
+                LogHelper.warn("skip ship data with unreadable dimension '" + dimStr + "', uid " + uid);
+                continue;
+            }
+            ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, dimId);
             boolean sunk = tag.getBoolean(TAG_SHIP_SUNK);
             ResourceKey<Level> sunkDim = null;
             String sunkDimStr = tag.getString(TAG_SHIP_SUNK_DIM);
@@ -175,6 +185,7 @@ public class ShinWorldData extends SavedData {
                     sunkPos.length >= 3 ? sunkPos[2] : 0);
 
             sData.gone = tag.getBoolean(TAG_SHIP_GONE);
+            sData.posVerified = tag.getBoolean(TAG_SHIP_POS_VERIFIED);
             LogHelper.debug("load ship data: UID " + uid);
             data.shipMap.put(uid, sData);
         }
@@ -204,6 +215,12 @@ public class ShinWorldData extends SavedData {
         return arr;
     }
 
+    @Override
+    public void save(File file) {
+        ServerDataManager.prepareForWorldDataSave(this);
+        super.save(file);
+    }
+
     /**
      * Save to NBT
      */
@@ -217,30 +234,47 @@ public class ShinWorldData extends SavedData {
         // Save unattackable list
         ListTag unatkList = new ListTag();
         if (unattackableTargetClass != null) {
-            unattackableTargetClass.forEach((key, str) -> unatkList.add(StringTag.valueOf(str)));
+            for (String str : unattackableTargetClass.values()) {
+                if (str != null) {
+                    unatkList.add(StringTag.valueOf(str));
+                }
+            }
         }
         nbt.put(TAG_UNATK_TARGET, unatkList);
 
         // Save player custom target data
         ListTag playerDataList = new ListTag();
         if (customTargetClass != null) {
-            customTargetClass.forEach((uid, targetMap) -> {
+            for (Map.Entry<Integer, HashMap<Integer, String>> entry : customTargetClass.entrySet()) {
+                HashMap<Integer, String> targetMap = entry.getValue();
+                if (targetMap == null) {
+                    continue;
+                }
                 CompoundTag tag = new CompoundTag();
-                tag.putInt(TAG_PUID, uid);
+                tag.putInt(TAG_PUID, entry.getKey());
 
                 ListTag tagList = new ListTag();
-                targetMap.forEach((key, str) -> tagList.add(StringTag.valueOf(str)));
+                for (String str : targetMap.values()) {
+                    if (str != null) {
+                        tagList.add(StringTag.valueOf(str));
+                    }
+                }
                 tag.put(TAG_CUSTOM_TARGET, tagList);
 
                 playerDataList.add(tag);
-            });
+            }
         }
         nbt.put(TAG_PLAYER_DATA, playerDataList);
 
         // Save team data
         ListTag teamDataList = new ListTag();
         if (teamMap != null) {
-            teamMap.forEach((uid, tData) -> {
+            for (Map.Entry<Integer, TeamData> entry : teamMap.entrySet()) {
+                int uid = entry.getKey();
+                TeamData tData = entry.getValue();
+                if (tData == null) {
+                    continue;
+                }
                 LogHelper.debug("save team data: tid: " + uid);
 
                 CompoundTag tag = new CompoundTag();
@@ -256,13 +290,20 @@ public class ShinWorldData extends SavedData {
                 tag.putIntArray(TAG_TALLY, listToIntArray(tData.getTeamAllyList()));
 
                 teamDataList.add(tag);
-            });
+            }
         }
         nbt.put(TAG_TEAM_DATA, teamDataList);
 
         ListTag shipDataList = new ListTag();
         if (shipMap != null) {
-            shipMap.forEach((uid, sData) -> {
+            for (Map.Entry<Integer, CacheDataShip> entry : shipMap.entrySet()) {
+                int uid = entry.getKey();
+                CacheDataShip sData = entry.getValue();
+                if (sData == null || sData.dimension == null) {
+                    // One unusable cache entry must not abort the save of every other ship.
+                    LogHelper.warn("skip unreadable ship data entry, uid " + uid);
+                    continue;
+                }
                 LogHelper.debug("save ship data: sid: " + uid + " cid: " + sData.classID);
 
                 CompoundTag tag = new CompoundTag();
@@ -272,6 +313,7 @@ public class ShinWorldData extends SavedData {
                 tag.putInt(TAG_SHIP_CID, sData.classID);
                 tag.putBoolean(TAG_SHIP_DEAD, sData.isDead);
                 tag.putBoolean(TAG_SHIP_GONE, sData.gone);
+                tag.putBoolean(TAG_SHIP_POS_VERIFIED, sData.posVerified);
                 tag.putIntArray(TAG_SHIP_POS, new int[]{sData.posX, sData.posY, sData.posZ});
                 tag.put(TAG_SHIP_NBT, sData.entityNBT != null ? sData.entityNBT : new CompoundTag());
                 tag.putBoolean(TAG_SHIP_SUNK, sData.sunk);
@@ -281,7 +323,7 @@ public class ShinWorldData extends SavedData {
                         new int[]{sData.sunkX, sData.sunkY, sData.sunkZ});
 
                 shipDataList.add(tag);
-            });
+            }
         }
         nbt.put(TAG_SHIP_DATA, shipDataList);
 

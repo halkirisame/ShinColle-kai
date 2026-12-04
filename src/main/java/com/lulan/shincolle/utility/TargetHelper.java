@@ -6,7 +6,6 @@ import com.lulan.shincolle.ai.domain.command.ShipTransitionReason;
 
 import com.lulan.shincolle.ai.observation.MinecraftTargetClassificationAdapter;
 import com.lulan.shincolle.ai.domain.PlayerRetaliationRule;
-import com.lulan.shincolle.ai.domain.TargetObservationProfiler;
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.ai.domain.TargetPredicateEvaluator;
@@ -36,6 +35,18 @@ import java.util.function.Predicate;
  * IShipOwner.getPlayerUID() for ownership checks.
  */
 public class TargetHelper {
+
+    private static final ClassValue<Integer> SIMPLE_NAME_HASH = new ClassValue<>() {
+        @Override
+        protected Integer computeValue(Class<?> type) {
+            return type.getSimpleName().hashCode();
+        }
+    };
+
+    /** Cached {@code target.getClass().getSimpleName().hashCode()} avoiding per-call reflection string work. */
+    public static int simpleNameHash(Entity target) {
+        return SIMPLE_NAME_HASH.get(target.getClass());
+    }
 
     // ========== Sorter ==========
 
@@ -214,12 +225,11 @@ public class TargetHelper {
         }
 
         java.util.HashMap<Integer, String> unattackable = ServerDataManager.getUnattackableTargetClass();
-        if (unattackable == null) {
+        if (unattackable == null || unattackable.isEmpty()) {
             return false;
         }
 
-        String targetClass = target.getClass().getSimpleName();
-        return unattackable.containsKey(targetClass.hashCode());
+        return unattackable.containsKey(simpleNameHash(target));
     }
 
     // ========== updateTarget ==========
@@ -303,11 +313,10 @@ public class TargetHelper {
         }
         java.util.HashMap<Integer, String> targetList =
                 ServerDataManager.getPlayerTargetClass(attackHost.getPlayerUID());
-        if (targetList == null) {
+        if (targetList == null || targetList.isEmpty()) {
             return false;
         }
-        String targetClass = target.getClass().getSimpleName();
-        return targetList.containsKey(targetClass.hashCode());
+        return targetList.containsKey(simpleNameHash(target));
     }
 
     /**
@@ -343,11 +352,8 @@ public class TargetHelper {
         if (target == null) {
             return false;
         }
-        long observedAtTick = host == null ? target.tickCount : host.tickCount;
         return TargetPredicateEvaluator.test(kind,
-                MinecraftTargetClassificationAdapter.classify(
-                        host, target, kind, policy, observedAtTick,
-                        TargetObservationProfiler.NOOP).classification().value(),
+                MinecraftTargetClassificationAdapter.classifyDirect(host, target, kind, policy),
                 policy);
     }
 

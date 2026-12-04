@@ -86,84 +86,87 @@ public class ParticleSweep extends Particle {
         float maxU = minU + 0.24975F;
         float minV = (float) (i / 4) * 0.5F;
         float maxV = minV + 0.4995F;
-        // Use camera entity's width for offset calculation
-        float entityWidth; // default player-like width
-
-        entityWidth = camera.getEntity().getBbWidth();
+        // Prefer the host ship's width; fall back to the camera entity, then a player-like width
+        Entity hostOrCam = this.host != null ? this.host : camera.getEntity();
+        float entityWidth = hostOrCam != null ? hostOrCam.getBbWidth() : 1.0F;
 
         float[] pos1 = CalcHelper.rotateXZByAxis(entityWidth * 0.35F, 0F, this.swpAngle * Values.N.DIV_PI_180, 1F);
 
-        RenderSystem.setShaderTexture(0, TEXTURE1);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE1);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // front face
-        builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
-                        z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * pos1[1]).uv(minU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
-                        z + pos1[0] - this.swpScale3 * pos1[1]).uv(minU, maxV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // back face
-        builder.vertex(x + pos1[1] + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
-                        z + pos1[0] - this.swpScale3 * pos1[1]).uv(minU, maxV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
-                        z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * pos1[1]).uv(minU, minV)
-                .color(this.rCol, this.gCol, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // front face
+            builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
+                            z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * pos1[1]).uv(minU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
+                            z + pos1[0] - this.swpScale3 * pos1[1]).uv(minU, maxV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // back face
+            builder.vertex(x + pos1[1] + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
+                            z + pos1[0] - this.swpScale3 * pos1[1]).uv(minU, maxV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * pos1[0], y + this.swpScale1 * 0.8F,
+                            z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * pos1[1]).uv(minU, minV)
+                    .color(this.rCol, this.gCol, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
 
-        pos1 = CalcHelper.rotateXZByAxis(entityWidth * 0.3F, 0F, this.swpAngle * Values.N.DIV_PI_180 - 0.001F, 1F);
+            pos1 = CalcHelper.rotateXZByAxis(entityWidth * 0.3F, 0F, this.swpAngle * Values.N.DIV_PI_180 - 0.001F, 1F);
 
-        // front face (darker layer)
-        builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
-                .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
-                .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * 1.25F * pos1[0],
-                        y + this.swpScale1 * 0.8F, z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * 1.25F * pos1[1])
-                .uv(minU, minV).color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] + this.swpScale3 * 1.25F * pos1[0], y + this.swpScale1 * 0.8F,
-                        z + pos1[0] - this.swpScale3 * 1.25F * pos1[1]).uv(minU, maxV)
-                .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        // back face (darker layer)
-        builder.vertex(x + pos1[1] + this.swpScale3 * 1.25F * pos1[0], y + this.swpScale1 * 0.8F,
-                        z + pos1[0] - this.swpScale3 * 1.25F * pos1[1]).uv(minU, maxV)
-                .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * 1.25F * pos1[0],
-                        y + this.swpScale1 * 0.8F, z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * 1.25F * pos1[1])
-                .uv(minU, minV).color(this.rCol, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
-                .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
-        builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
-                        z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
-                .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            // front face (darker layer)
+            builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
+                    .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
+                    .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * 1.25F * pos1[0],
+                            y + this.swpScale1 * 0.8F, z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * 1.25F * pos1[1])
+                    .uv(minU, minV).color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] + this.swpScale3 * 1.25F * pos1[0], y + this.swpScale1 * 0.8F,
+                            z + pos1[0] - this.swpScale3 * 1.25F * pos1[1]).uv(minU, maxV)
+                    .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            // back face (darker layer)
+            builder.vertex(x + pos1[1] + this.swpScale3 * 1.25F * pos1[0], y + this.swpScale1 * 0.8F,
+                            z + pos1[0] - this.swpScale3 * 1.25F * pos1[1]).uv(minU, maxV)
+                    .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 * 1.25F + this.swpScale3 * 1.25F * pos1[0],
+                            y + this.swpScale1 * 0.8F, z + pos1[0] * this.swpScale2 * 1.25F - this.swpScale3 * 1.25F * pos1[1])
+                    .uv(minU, minV).color(this.rCol, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] * this.swpScale2 - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] * this.swpScale2 + this.swpScale3 * pos1[1]).uv(maxU, minV)
+                    .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
+            builder.vertex(x + pos1[1] - this.swpScale3 * pos1[0], y - this.swpScale1 * 0.5F,
+                            z + pos1[0] + this.swpScale3 * pos1[1]).uv(maxU, maxV)
+                    .color(this.rCol * 0.5F, this.gCol * 0.5F, this.bCol * 0.5F, this.alpha).endVertex();
 
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

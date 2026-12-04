@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
@@ -195,11 +196,13 @@ public class ContainerCrane extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (tile == null)
+        if (tile == null || !tile.canUse(player))
+            return false;
+        Level tileLevel = tile.getLevel();
+        if (tile.isRemoved() || tileLevel == null || tileLevel != player.level())
             return false;
         BlockPos pos = tile.getBlockPos();
-        return tile.canUse(player)
-                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
     @Override

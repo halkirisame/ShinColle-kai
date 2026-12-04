@@ -83,40 +83,44 @@ public class ParticleLaser extends Particle {
         float minV = this.age % 12 / 12F;
         float maxV = minV + 0.08333333F;
 
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // Note: only one side of a quad face is visible, so draw both front and back (8
-        // vertices total)
-        // For front face, vertices must be in order: bottom-right -> top-right ->
-        // top-left -> bottom-left
-        // add front plane
-        builder.vertex(f21, f22, f23).uv(maxU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f21, f22 + particleScale * 0.3D, f23).uv(maxU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 + particleScale * 0.3D, f13).uv(minU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12, f13).uv(minU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        // add back plane
-        builder.vertex(f11, f12, f13).uv(minU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f11, f12 + particleScale * 0.3D, f13).uv(minU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f21, f22 + particleScale * 0.3D, f23).uv(maxU, minV)
-                .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
-        builder.vertex(f21, f22, f23).uv(maxU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // Note: only one side of a quad face is visible, so draw both front and back (8
+            // vertices total)
+            // For front face, vertices must be in order: bottom-right -> top-right ->
+            // top-left -> bottom-left
+            // add front plane
+            builder.vertex(f21, f22, f23).uv(maxU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f21, f22 + particleScale * 0.3D, f23).uv(maxU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 + particleScale * 0.3D, f13).uv(minU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12, f13).uv(minU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            // add back plane
+            builder.vertex(f11, f12, f13).uv(minU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f11, f12 + particleScale * 0.3D, f13).uv(minU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f21, f22 + particleScale * 0.3D, f23).uv(maxU, minV)
+                    .color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
+            builder.vertex(f21, f22, f23).uv(maxU, maxV).color(this.rCol, this.gCol, this.bCol, this.alpha).endVertex();
 
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+        }
     }
 
     @Override

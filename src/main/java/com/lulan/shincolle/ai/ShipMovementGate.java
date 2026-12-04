@@ -2,6 +2,8 @@ package com.lulan.shincolle.ai;
 
 import com.lulan.shincolle.ai.domain.movement.MovementInhibitReason;
 import com.lulan.shincolle.ai.domain.movement.MovementBody;
+import com.lulan.shincolle.ai.domain.movement.MountedGuardPermission;
+import com.lulan.shincolle.ai.domain.movement.FleeStay;
 import com.lulan.shincolle.ai.domain.movement.MovementPermission;
 import com.lulan.shincolle.ai.domain.task.TaskMovePermissions;
 import com.lulan.shincolle.ai.domain.task.TaskMoveRequest;
@@ -42,6 +44,9 @@ import java.util.OptionalLong;
  * them on every call, so a command applied earlier in the same tick is already seen.
  */
 public final class ShipMovementGate {
+    private static final MovementPermission RIDING_INHIBITED =
+            MovementPermission.inhibited(EnumSet.of(MovementInhibitReason.RIDING));
+
     private ShipMovementGate() { }
 
     public static boolean active() {
@@ -102,9 +107,18 @@ public final class ShipMovementGate {
         if (ship == null || !(host instanceof IShipAttackBase base)) return null;
         MovementDecision standing = MovementIntentResolver.resolve(facts(host, base, ship));
         MovementIntent craneStanding = host instanceof BasicEntityMount
-                ? MovementIntentResolver.resolve(facts(ship, ship, ship)).intent() : standing.intent();
-        return ShipCraneStateAdapter.motion(host, craneStanding)
+                ? MovementIntentResolver.intent(facts(ship, ship, ship)) : standing.intent();
+        MovementDecision result = ShipCraneStateAdapter.motion(host, craneStanding)
                 .map(intent -> new MovementDecision(intent, standing.permissions())).orElse(standing);
+        return MountedGuardPermission.compose(result,
+                host instanceof BasicEntityMount mount && MountedMovementHandle.matches(ship, mount), craneStanding);
+    }
+
+    /** Uses the existing intent and stay rule, including all non-HP release conditions. */
+    static boolean mountedFleeWalking(BasicEntityShip ship) {
+        LivingEntity owner = resolveOwner(ship);
+        return intent(ship) instanceof MovementIntent.Flee && owner != null && owner.level() == ship.level()
+                && FleeStay.shouldWalk(true, ship.distanceToSqr(owner));
     }
 
     public static Optional<MovementIntent.CranePosition> cranePosition(Entity host) {
@@ -144,7 +158,7 @@ public final class ShipMovementGate {
     public static MovementPermission taskMove(Entity host, TaskMoveRequest request) {
         BasicEntityShip ship = host instanceof BasicEntityShip s ? s : null;
         if (ship == null) {
-            return MovementPermission.inhibited(EnumSet.of(MovementInhibitReason.RIDING));
+            return RIDING_INHIBITED;
         }
         Entity body = taskBody(ship);
         return TaskMovePermissions.of(facts(host, ship, ship, body != ship && engaged(body)), region(host, ship, ship), request,
@@ -166,7 +180,7 @@ public final class ShipMovementGate {
 
     /** The region the host's current intent lets it move in. */
     private static MovementConstraint region(Entity host, IShipAttackBase base, BasicEntityShip ship) {
-        MovementIntent intent = MovementIntentResolver.resolve(facts(host, base, ship)).intent();
+        MovementIntent intent = MovementIntentResolver.intent(facts(host, base, ship));
         LivingEntity owner = resolveOwner(ship);
         Optional<MovementPoint> ownerPosition = owner != null && owner.isAlive() && owner.level() == host.level()
                 ? Optional.of(point(owner)) : Optional.empty();
@@ -240,7 +254,7 @@ public final class ShipMovementGate {
                 base.getIsLeashed(),
                 craneBusy(base),
                 ship.fishHook != null,
-                settings(ship).pickItem(),
+                ship.getStateFlag(ID.F.PickItem),
                 engaged(host) || bodyEngaged);
     }
 

@@ -252,6 +252,9 @@ class TargetPredicateEvaluatorTest {
         TargetPredicateFacts player = facts()
                 .player(true)
                 .hostileShip(true)
+                .build();
+        TargetPredicateFacts invisible = facts()
+                .player(true)
                 .invisible(true)
                 .build();
         TargetPredicateFacts invulnerable = facts()
@@ -264,7 +267,32 @@ class TargetPredicateEvaluatorTest {
         assertFalse(test(TargetPredicateKind.HOSTILE_AUTOMATIC,
                 player, NEUTRAL, new TargetPredicatePolicy(false, false, false, 0, false)));
         assertFalse(test(TargetPredicateKind.HOSTILE_AUTOMATIC,
+                invisible, NEUTRAL, new TargetPredicatePolicy(false, false, false, 0, true)));
+        assertFalse(test(TargetPredicateKind.HOSTILE_AUTOMATIC,
                 invulnerable, NEUTRAL, new TargetPredicatePolicy(false, false, false, 0, true)));
+    }
+
+    @Test
+    void invisiblePlayerStaysAutomaticFalseButRevengeTrue() {
+        TargetPredicateFacts invisible = facts()
+                .player(true)
+                .invisible(true)
+                .build();
+
+        assertFalse(test(TargetPredicateKind.HOSTILE_AUTOMATIC,
+                invisible, NEUTRAL, new TargetPredicatePolicy(false, false, false, 0, true)));
+        assertTrue(test(TargetPredicateKind.HOSTILE_REVENGE,
+                invisible, NEUTRAL, policy()));
+    }
+
+    @Test
+    void visiblePlayerRemainsHostileAutomaticTarget() {
+        TargetPredicateFacts player = facts()
+                .player(true)
+                .build();
+
+        assertTrue(test(TargetPredicateKind.HOSTILE_AUTOMATIC,
+                player, NEUTRAL, new TargetPredicatePolicy(false, false, false, 0, true)));
     }
 
     @Test

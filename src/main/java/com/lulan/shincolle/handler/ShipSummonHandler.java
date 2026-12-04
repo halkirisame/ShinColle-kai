@@ -220,15 +220,17 @@ public final class ShipSummonHandler {
         ship.setEntityTarget(null);
         ServerDataManager.updateShipID(ship);
         CapaTeitoku capa = ServerDataManager.getTeitokuCapability(owner);
-        for (int team = 0; team < CapaTeitoku.TEAM_NUM; team++) {
-            boolean changed = false;
-            for (int slot = 0; slot < CapaTeitoku.SLOT_NUM; slot++) {
-                if (capa.getTeamMember(team, slot) == uid) {
-                    capa.setTeamSID(team, slot, ship.getId());
-                    changed = true;
+        if (capa != null) {
+            for (int team = 0; team < CapaTeitoku.TEAM_NUM; team++) {
+                boolean changed = false;
+                for (int slot = 0; slot < CapaTeitoku.SLOT_NUM; slot++) {
+                    if (capa.getTeamMember(team, slot) == uid) {
+                        capa.setTeamSID(team, slot, ship.getId());
+                        changed = true;
+                    }
                 }
+                if (changed) ModNetworking.sendToPlayer(S2CGUISyncPacket.syncShipsInTeam(capa, team), owner);
             }
-            if (changed) ModNetworking.sendToPlayer(S2CGUISyncPacket.syncShipsInTeam(capa, team), owner);
         }
         return Optional.empty();
     }

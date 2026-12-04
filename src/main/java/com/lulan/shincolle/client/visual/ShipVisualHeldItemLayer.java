@@ -6,17 +6,18 @@ import com.lulan.shincolle.visualdata.ShipHeldItemKind;
 import com.lulan.shincolle.visualdata.ShipVisualDefinition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.SwordItem;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoRenderer;
@@ -29,6 +30,7 @@ public final class ShipVisualHeldItemLayer extends GeoRenderLayer<ShipVisualAnim
     private final Matrix4f modelBasis = new Matrix4f();
     private final Matrix4f inverseBasis = new Matrix4f();
     private final Vector3f displacement = new Vector3f();
+    private final Quaternionf rotTmp = new Quaternionf();
     private float modelScale = 1;
 
     public ShipVisualHeldItemLayer(GeoRenderer<ShipVisualAnimatable> renderer, ShipVisuals.Loaded visual) {
@@ -59,7 +61,7 @@ public final class ShipVisualHeldItemLayer extends GeoRenderLayer<ShipVisualAnim
                     (float) ConfigHandler.scaleHeldItem[3] / modelScale);
             inverseBasis.transformDirection(displacement);
             poses.translate(displacement.x, displacement.y, displacement.z);
-            attach(poses, bone, visual.definition().heldItem(), left);
+            attach(poses, bone, visual.definition().heldItem(), left, rotTmp);
             applyItemScale(poses, stack.getItem().getClass(), ConfigHandler.scaleHeldItem[0]);
             Minecraft.getInstance().getItemRenderer().renderStatic(ship, stack,
                     left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -89,14 +91,19 @@ public final class ShipVisualHeldItemLayer extends GeoRenderLayer<ShipVisualAnim
     }
 
     static void attach(PoseStack poses, GeoBone bone, ShipVisualDefinition.HeldItem settings, boolean left) {
+        attach(poses, bone, settings, left, new Quaternionf());
+    }
+
+    private static void attach(PoseStack poses, GeoBone bone, ShipVisualDefinition.HeldItem settings,
+                               boolean left, Quaternionf rotTmp) {
         // The callback already includes this bone's rotation and scale; only restore its pivot, not its rotation.
         RenderUtils.translateToPivotPoint(poses, bone);
         var offset = settings.offset();
         poses.translate(offset.x() * (left ? -1 : 1), offset.y(), offset.z());
         var rotate = settings.rotate();
-        poses.mulPose(Axis.XP.rotationDegrees(-90F + (float) (rotate.x() % 360)));
-        poses.mulPose(Axis.YP.rotationDegrees(180F + (float) (rotate.y() % 360)));
-        poses.mulPose(Axis.ZP.rotationDegrees((float) (rotate.z() % 360)));
+        poses.mulPose(rotTmp.rotationX((-90F + (float) (rotate.x() % 360)) * Mth.DEG_TO_RAD));
+        poses.mulPose(rotTmp.rotationY((180F + (float) (rotate.y() % 360)) * Mth.DEG_TO_RAD));
+        poses.mulPose(rotTmp.rotationZ((float) (rotate.z() % 360) * Mth.DEG_TO_RAD));
         poses.translate((left ? -1 : 1) / 16F, 0.125F, -0.625F);
     }
 }

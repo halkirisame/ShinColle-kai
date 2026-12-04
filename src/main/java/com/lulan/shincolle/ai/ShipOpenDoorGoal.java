@@ -3,9 +3,11 @@ package com.lulan.shincolle.ai;
 import com.lulan.shincolle.ai.domain.action.ActionKind;
 import com.lulan.shincolle.entity.IShipNavigator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,6 +26,7 @@ public class ShipOpenDoorGoal extends Goal {
     private final Mob entity;
     private final boolean closeDoor;
     private final List<BlockPos> doorPositions = new ArrayList<>();
+    private ResourceKey<Level> doorDimension;
     private int waitTimer;
 
     public ShipOpenDoorGoal(IShipNavigator host, boolean closeDoor) {
@@ -43,6 +46,7 @@ public class ShipOpenDoorGoal extends Goal {
             BlockPos min = BlockPos.containing(search.minX, search.minY, search.minZ);
             BlockPos max = BlockPos.containing(search.maxX, search.maxY, search.maxZ);
             for (BlockPos checkPos : BlockPos.betweenClosed(min, max)) {
+                if (!this.entity.level().hasChunkAt(checkPos)) continue;
                 BlockState state = this.entity.level().getBlockState(checkPos);
                 if (state.is(BlockTags.WOODEN_DOORS) || state.getBlock() instanceof FenceGateBlock) {
                     this.doorPositions.add(checkPos.immutable());
@@ -62,7 +66,9 @@ public class ShipOpenDoorGoal extends Goal {
     @Override
     public void start() {
         this.waitTimer = 20;
+        this.doorDimension = this.entity.level().dimension();
         for (BlockPos doorPos : this.doorPositions) {
+            if (!this.entity.level().hasChunkAt(doorPos)) continue;
             BlockState state = this.entity.level().getBlockState(doorPos);
             if (state.getBlock() instanceof DoorBlock door) {
                 door.setOpen(this.entity, this.entity.level(), state, doorPos, true);
@@ -74,8 +80,12 @@ public class ShipOpenDoorGoal extends Goal {
 
     @Override
     public void stop() {
-        if (this.closeDoor) {
+        // A door is only closed in the dimension and position it was opened in: after a
+        // teleport the same coordinates name a different door in the new dimension.
+        if (this.closeDoor && this.doorDimension != null
+                && this.doorDimension.equals(this.entity.level().dimension())) {
             for (BlockPos doorPos : this.doorPositions) {
+                if (!this.entity.level().hasChunkAt(doorPos)) continue;
                 BlockState state = this.entity.level().getBlockState(doorPos);
                 if (state.getBlock() instanceof DoorBlock door) {
                     door.setOpen(this.entity, this.entity.level(), state, doorPos, false);
@@ -84,6 +94,7 @@ public class ShipOpenDoorGoal extends Goal {
                 }
             }
         }
+        this.doorDimension = null;
         this.doorPositions.clear();
     }
 

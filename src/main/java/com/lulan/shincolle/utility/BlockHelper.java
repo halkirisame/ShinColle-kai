@@ -444,12 +444,17 @@ public class BlockHelper {
             for (int j = 1; j <= 2; j++) {
                 for (int k = -1; k <= 1; k++) {
                     BlockPos pos2 = pos.offset(i, j, k);
-                    Block block = level.getBlockState(pos2).getBlock();
+                    BlockEntity existing = level.getBlockEntity(pos2);
+                    if (existing instanceof TileEntityLightBlock lightTile) {
+                        lightTile.setTicksRemaining(200);
+                        return;
+                    }
 
-                    if (block == Blocks.AIR) {
-                        level.setBlock(pos2, ModBlocks.LIGHT_AIR.get().defaultBlockState(), 1);
-                    } else if (block == Blocks.WATER) {
-                        level.setBlock(pos2, ModBlocks.LIGHT_LIQUID.get().defaultBlockState(), 1);
+                    BlockState state = level.getBlockState(pos2);
+                    if (state.isAir()) {
+                        level.setBlockAndUpdate(pos2, ModBlocks.LIGHT_AIR.get().defaultBlockState());
+                    } else if (state.is(Blocks.WATER) && state.getFluidState().isSource()) {
+                        level.setBlockAndUpdate(pos2, ModBlocks.LIGHT_LIQUID.get().defaultBlockState());
                     } else {
                         continue;
                     }
@@ -568,7 +573,7 @@ public class BlockHelper {
         if (entity instanceof Player player) {
             var capa = ServerDataManager.getTeitokuCapability(player);
 
-            return capa.getPlayerUID();
+            return capa != null ? capa.getPlayerUID() : -1;
         }
         if (entity instanceof IShipOwner owner) {
             return owner.getPlayerUID();
@@ -690,18 +695,6 @@ public class BlockHelper {
             observed.add(matches);
         }
         return java.util.List.copyOf(observed);
-    }
-
-    /**
-     * Place searchlight (light air block) at position if the position is air.
-     * Used by ship entities to illuminate nearby area at night.
-     */
-    public static void placeSearchlight(Level level, BlockPos pos) {
-        if (level.isClientSide()) return;
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir()) {
-            level.setBlockAndUpdate(pos, ModBlocks.LIGHT_AIR.get().defaultBlockState());
-        }
     }
 
     /**

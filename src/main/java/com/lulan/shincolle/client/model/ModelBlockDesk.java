@@ -8,8 +8,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -40,31 +38,11 @@ public class ModelBlockDesk extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        partdefinition.addOrReplaceChild("shape3",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 1.0F, 15.0F, 15.0F),
-                PartPose.offset(-8.0F, 9.0F, -8.0F));
-
-        partdefinition.addOrReplaceChild("shape6",
-                CubeListBuilder.create().texOffs(0, 30)
-                        .addBox(0.0F, 0.0F, 0.0F, 16.0F, 1.0F, 16.0F),
-                PartPose.offset(-8.0F, 8.0F, -8.0F));
-
-        partdefinition.addOrReplaceChild("shape1",
-                CubeListBuilder.create().texOffs(34, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 14.0F, 6.0F, 1.0F),
-                PartPose.offset(-7.0F, 9.0F, -8.0F));
-
-        partdefinition.addOrReplaceChild("shape2",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 16.0F, 15.0F, 1.0F),
-                PartPose.offset(-8.0F, 9.0F, 7.0F));
-
-        partdefinition.addOrReplaceChild("shape4",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(0.0F, 0.0F, 0.0F, 1.0F, 15.0F, 15.0F),
-                PartPose.offset(7.0F, 9.0F, -8.0F));
+        addBox(partdefinition, "shape3", 0, 0, 0.0F, 0.0F, 0.0F, 1.0F, 15.0F, 15.0F, -8.0F, 9.0F, -8.0F);
+        addBox(partdefinition, "shape6", 0, 30, 0.0F, 0.0F, 0.0F, 16.0F, 1.0F, 16.0F, -8.0F, 8.0F, -8.0F);
+        addBox(partdefinition, "shape1", 34, 0, 0.0F, 0.0F, 0.0F, 14.0F, 6.0F, 1.0F, -7.0F, 9.0F, -8.0F);
+        addBox(partdefinition, "shape2", 0, 0, 0.0F, 0.0F, 0.0F, 16.0F, 15.0F, 1.0F, -8.0F, 9.0F, 7.0F);
+        addBox(partdefinition, "shape4", 0, 0, 0.0F, 0.0F, 0.0F, 1.0F, 15.0F, 15.0F, 7.0F, 9.0F, -8.0F);
 
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
@@ -87,11 +65,11 @@ public class ModelBlockDesk extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        this.shape3.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape6.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape1.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape2.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape4.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape3, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape6, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape1, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape2, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape4, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 
     @Override

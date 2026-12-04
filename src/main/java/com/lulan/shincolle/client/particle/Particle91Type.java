@@ -68,53 +68,57 @@ public class Particle91Type extends Particle {
         float pitch = camera.getXRot() * Mth.DEG_TO_RAD;
         float cosPitch = Mth.cos(pitch);
 
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShaderTexture(0, TEXTURE);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableCull();
 
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Tesselator tesselator = Tesselator.getInstance();
+            BufferBuilder builder = tesselator.getBuilder();
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
-        // Draw 6 characters, each offset by 8 ticks
-        for (int i = 0; i < 6; ++i) {
-            partAge = this.age - i * 8;
+            // Draw 6 characters, each offset by 8 ticks
+            for (int i = 0; i < 6; ++i) {
+                partAge = this.age - i * 8;
 
-            if (partAge > -1 && partAge < totalTime) {
-                minu = 1F / 6F * i;
-                maxu = 1F / 6F * (i + 1);
+                if (partAge > -1 && partAge < totalTime) {
+                    minu = 1F / 6F * i;
+                    maxu = 1F / 6F * (i + 1);
 
-                // Each character is offset horizontally along the camera's X axis
-                cx = px - (i - 2.5F) * this.pScale * 2F * cosYaw;
-                cy = py;
-                cz = pz - (i - 2.5F) * this.pScale * 2F * sinYaw;
+                    // Each character is offset horizontally along the camera's X axis
+                    cx = px - (i - 2.5F) * this.pScale * 2F * cosYaw;
+                    cy = py;
+                    cz = pz - (i - 2.5F) * this.pScale * 2F * sinYaw;
 
-                if (partAge < fadeTime) {
-                    // Fade in: scale shrinks from 3x to 1x, alpha rises from 0 to 1
-                    charScale = this.pScale * (3F - 2F * fadeCoef * partAge);
-                    charAlpha = fadeCoef * partAge;
-                } else if (partAge >= (fadeTime + middTime)) {
-                    // Fade out: scale grows from 1x to 3x, alpha drops from 1 to 0
-                    int fadeAge = partAge - (fadeTime + middTime);
-                    charScale = this.pScale * (1F + 2F * fadeCoef * fadeAge);
-                    charAlpha = 1F - fadeCoef * fadeAge;
-                } else {
-                    // Stable
-                    charScale = this.pScale;
-                    charAlpha = 1F;
+                    if (partAge < fadeTime) {
+                        // Fade in: scale shrinks from 3x to 1x, alpha rises from 0 to 1
+                        charScale = this.pScale * (3F - 2F * fadeCoef * partAge);
+                        charAlpha = fadeCoef * partAge;
+                    } else if (partAge >= (fadeTime + middTime)) {
+                        // Fade out: scale grows from 1x to 3x, alpha drops from 1 to 0
+                        int fadeAge = partAge - (fadeTime + middTime);
+                        charScale = this.pScale * (1F + 2F * fadeCoef * fadeAge);
+                        charAlpha = 1F - fadeCoef * fadeAge;
+                    } else {
+                        // Stable
+                        charScale = this.pScale;
+                        charAlpha = 1F;
+                    }
+
+                    addQuad(builder, charScale, cx, cy, cz, cosYaw, cosPitch, sinYaw, minu, maxu, 0F, 1F);
                 }
-
-                addQuad(builder, charScale, cx, cy, cz, cosYaw, cosPitch, sinYaw, minu, maxu, 0F, 1F);
             }
+
+            tesselator.end();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
-
-        tesselator.end();
-
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
     }
 
     /**

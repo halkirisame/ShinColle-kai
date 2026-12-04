@@ -108,15 +108,9 @@ public class GuiCrane extends AbstractContainerScreen<ContainerCrane> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         // Draw wait mode display (centered at top, original: 57-len, 9)
-        int craneMode = this.menu.getCraneMode();
-        String modeStr;
-        if (craneMode >= 0 && craneMode < TileEntityCrane.MODE_NAMES.length) {
-            modeStr = TileEntityCrane.MODE_NAMES[craneMode];
-        } else {
-            modeStr = "Unknown";
-        }
-        int modeLen = this.font.width(modeStr) / 2;
-        graphics.drawString(this.font, modeStr, 57 - modeLen, 9, 0xFFFF00, true);
+        Component modeLabel = TileEntityCrane.getModeLabel(this.menu.getCraneMode());
+        int modeLen = this.font.width(modeLabel) / 2;
+        graphics.drawString(this.font, modeLabel, 57 - modeLen, 9, 0xFFFF00, true);
 
         // Draw section labels (original positions)
         String loadLabel = tr("gui.shincolle_kai.crane.toship", "To Ship");
@@ -163,7 +157,7 @@ public class GuiCrane extends AbstractContainerScreen<ContainerCrane> {
                         break;
                     case ID.B.Crane_Mode:
                         int currentMode = this.menu.getCraneMode();
-                        int maxMode = TileEntityCrane.MODE_NAMES.length - 1;
+                        int maxMode = TileEntityCrane.MODE_COUNT - 1;
                         value = button == 1
                                 ? Math.max(0, currentMode - 1)
                                 : Math.min(maxMode, currentMode + 1);

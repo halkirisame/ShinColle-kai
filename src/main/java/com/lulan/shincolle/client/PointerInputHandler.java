@@ -70,6 +70,12 @@ public class PointerInputHandler {
     private PointerInputHandler() {
     }
 
+    /** Drops the marker cadence and queued guard orders held across a connection or level. */
+    public static void reset() {
+        markerTick = 0;
+        PENDING_GUARD_ORDERS.flush(false, false, () -> false);
+    }
+
     @SubscribeEvent
     public static void onAttackMousePress(InputEvent.MouseButton.Pre event) {
         if (event.getAction() == GLFW.GLFW_PRESS

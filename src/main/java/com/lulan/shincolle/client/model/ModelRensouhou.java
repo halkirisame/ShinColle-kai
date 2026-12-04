@@ -7,8 +7,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -58,119 +56,64 @@ public class ModelRensouhou extends ShipModelBaseAdv<Entity> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
-
-        PartDefinition bodyMain = partdefinition.addOrReplaceChild("BodyMain",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-5.0F, -6.0F, -5.0F, 10, 11, 10),
-                PartPose.offset(0.0F, 7.0F, 0.0F));
+        PartDefinition bodyMain = addBox(partdefinition, "BodyMain", 0, 0,
+                -5.0F, -6.0F, -5.0F, 10, 11, 10, 0.0F, 7.0F, 0.0F);
 
         // ArmLeft (child of BodyMain)
-        bodyMain.addOrReplaceChild("ArmLeft",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.5F, 0.0F, -8.0F, 5, 2, 8),
-                PartPose.offsetAndRotation(5.0F, -4.0F, -4.0F, 1.0472F, -0.5236F, 0.0F));
+        addBox(bodyMain, "ArmLeft", 0, 0, -2.5F, 0.0F, -8.0F, 5, 2, 8, 5.0F, -4.0F, -4.0F, 1.0472F, -0.5236F, 0.0F);
 
         // ArmRight (child of BodyMain)
-        bodyMain.addOrReplaceChild("ArmRight",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.5F, 0.0F, -8.0F, 5, 2, 8),
-                PartPose.offsetAndRotation(-5.0F, -4.0F, -4.0F, 1.0472F, 0.5236F, 0.0F));
+        addBox(bodyMain, "ArmRight", 0, 0, -2.5F, 0.0F, -8.0F, 5, 2, 8, -5.0F, -4.0F, -4.0F, 1.0472F, 0.5236F, 0.0F);
 
         // SwimRing (child of BodyMain)
-        PartDefinition swimRing = bodyMain.addOrReplaceChild("SwimRing",
-                CubeListBuilder.create().texOffs(0, 29)
-                        .addBox(-9.0F, 0.0F, -9.0F, 18, 7, 18),
-                PartPose.offset(0.0F, 5.0F, 0.0F));
+        PartDefinition swimRing = addBox(bodyMain, "SwimRing", 0, 29, -9.0F, 0.0F, -9.0F, 18, 7, 18, 0.0F, 5.0F, 0.0F);
 
         // Propeller (child of SwimRing)
-        swimRing.addOrReplaceChild("Propeller",
-                CubeListBuilder.create().texOffs(0, 24)
-                        .addBox(-2.5F, -2.5F, 0.0F, 5, 5, 2),
-                PartPose.offset(0.0F, 4.0F, 9.0F));
+        addBox(swimRing, "Propeller", 0, 24, -2.5F, -2.5F, 0.0F, 5, 5, 2, 0.0F, 4.0F, 9.0F);
 
         // LegRight (child of SwimRing)
-        swimRing.addOrReplaceChild("LegRight",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.5F, 0.0F, -7.0F, 5, 2, 7),
-                PartPose.offsetAndRotation(-4.0F, 6.0F, 0.0F, 0.5236F, 0.3491F, 0.0F));
+        addBox(swimRing, "LegRight", 0, 0, -2.5F, 0.0F, -7.0F, 5, 2, 7, -4.0F, 6.0F, 0.0F, 0.5236F, 0.3491F, 0.0F);
 
         // LegLeft (child of SwimRing)
-        swimRing.addOrReplaceChild("LegLeft",
-                CubeListBuilder.create().texOffs(0, 0)
-                        .addBox(-2.5F, 0.0F, -7.0F, 5, 2, 7),
-                PartPose.offsetAndRotation(4.0F, 6.0F, 0.0F, 0.5236F, -0.3491F, 0.0F));
+        addBox(swimRing, "LegLeft", 0, 0, -2.5F, 0.0F, -7.0F, 5, 2, 7, 4.0F, 6.0F, 0.0F, 0.5236F, -0.3491F, 0.0F);
 
         // Head (child of BodyMain)
-        PartDefinition head = bodyMain.addOrReplaceChild("Head",
-                CubeListBuilder.create().texOffs(56, 37)
-                        .addBox(-9.0F, -8.0F, -9.0F, 18, 9, 18),
-                PartPose.offset(0.0F, -7.0F, 0.0F));
+        PartDefinition head = addBox(bodyMain, "Head", 56, 37, -9.0F, -8.0F, -9.0F, 18, 9, 18, 0.0F, -7.0F, 0.0F);
 
         // EarL (child of Head)
-        head.addOrReplaceChild("EarL",
-                CubeListBuilder.create().texOffs(55, 20)
-                        .addBox(-2.0F, 0.0F, 0.0F, 4, 3, 7),
-                PartPose.offset(7.0F, -11.0F, -9.0F));
+        addBox(head, "EarL", 55, 20, -2.0F, 0.0F, 0.0F, 4, 3, 7, 7.0F, -11.0F, -9.0F);
 
         // EarR (child of Head, mirrored)
-        head.addOrReplaceChild("EarR",
-                CubeListBuilder.create().texOffs(55, 20).mirror()
-                        .addBox(-2.0F, 0.0F, 0.0F, 4, 3, 7),
-                PartPose.offset(-7.0F, -11.0F, -9.0F));
+        addMirroredBox(head, "EarR", 55, 20, -2.0F, 0.0F, 0.0F, 4, 3, 7, -7.0F, -11.0F, -9.0F);
 
         // HeadBack (child of Head)
-        head.addOrReplaceChild("HeadBack",
-                CubeListBuilder.create().texOffs(70, 22)
-                        .addBox(-9.0F, 0.0F, 0.0F, 18, 4, 11),
-                PartPose.offset(0.0F, -12.0F, -2.0F));
+        addBox(head, "HeadBack", 70, 22, -9.0F, 0.0F, 0.0F, 18, 4, 11, 0.0F, -12.0F, -2.0F);
 
         // Radar (child of Head)
-        head.addOrReplaceChild("Radar",
-                CubeListBuilder.create().texOffs(0, 37)
-                        .addBox(0.0F, 0.0F, 0.0F, 4, 4, 5),
-                PartPose.offset(5.0F, -15.0F, -5.0F));
+        addBox(head, "Radar", 0, 37, 0.0F, 0.0F, 0.0F, 4, 4, 5, 5.0F, -15.0F, -5.0F);
 
         // CannonL01 (child of Head)
-        PartDefinition cannonL01 = head.addOrReplaceChild("CannonL01",
-                CubeListBuilder.create().texOffs(54, 36)
-                        .addBox(-2.0F, -2.0F, -6.0F, 4, 4, 6),
-                PartPose.offsetAndRotation(2.5F, -9.0F, -2.0F, -0.5236F, -0.0349F, 0.0F));
+        PartDefinition cannonL01 = addBox(head, "CannonL01", 54, 36,
+                -2.0F, -2.0F, -6.0F, 4, 4, 6, 2.5F, -9.0F, -2.0F, -0.5236F, -0.0349F, 0.0F);
 
         // CannonL02 (child of CannonL01)
-        cannonL01.addOrReplaceChild("CannonL02",
-                CubeListBuilder.create().texOffs(0, 1)
-                        .addBox(-1.5F, -1.5F, -26.0F, 3, 3, 20),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        addBox(cannonL01, "CannonL02", 0, 1, -1.5F, -1.5F, -26.0F, 3, 3, 20, 0.0F, 0.0F, 0.0F);
 
         // CannonR01 (child of Head)
-        PartDefinition cannonR01 = head.addOrReplaceChild("CannonR01",
-                CubeListBuilder.create().texOffs(54, 36)
-                        .addBox(-2.0F, -2.0F, -6.0F, 4, 4, 6),
-                PartPose.offsetAndRotation(-2.5F, -9.0F, -2.0F, -0.5236F, 0.0349F, 0.0F));
+        PartDefinition cannonR01 = addBox(head, "CannonR01", 54, 36,
+                -2.0F, -2.0F, -6.0F, 4, 4, 6, -2.5F, -9.0F, -2.0F, -0.5236F, 0.0349F, 0.0F);
 
         // CannonR02 (child of CannonR01)
-        cannonR01.addOrReplaceChild("CannonR02",
-                CubeListBuilder.create().texOffs(0, 1)
-                        .addBox(-1.5F, -1.5F, -26.0F, 3, 3, 20),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
+        addBox(cannonR01, "CannonR02", 0, 1, -1.5F, -1.5F, -26.0F, 3, 3, 20, 0.0F, 0.0F, 0.0F);
 
         // Face0 (child of Head)
-        head.addOrReplaceChild("Face0",
-                CubeListBuilder.create().texOffs(54, 0)
-                        .addBox(-8.5F, 0.0F, 0.0F, 17, 9, 0),
-                PartPose.offset(0.0F, -8.0F, -9.1F));
+        addBox(head, "Face0", 54, 0, -8.5F, 0.0F, 0.0F, 17, 9, 0, 0.0F, -8.0F, -9.1F);
 
         // Face1 (child of Head)
-        head.addOrReplaceChild("Face1",
-                CubeListBuilder.create().texOffs(54, 9)
-                        .addBox(-8.5F, 0.0F, 0.0F, 17, 9, 0),
-                PartPose.offset(0.0F, -8.0F, -9.1F));
+        addBox(head, "Face1", 54, 9, -8.5F, 0.0F, 0.0F, 17, 9, 0, 0.0F, -8.0F, -9.1F);
 
         // Face2 (child of Head)
-        head.addOrReplaceChild("Face2",
-                CubeListBuilder.create().texOffs(88, 0)
-                        .addBox(-8.5F, 0.0F, 0.0F, 17, 9, 0),
-                PartPose.offset(0.0F, -8.0F, -9.1F));
+        addBox(head, "Face2", 88, 0, -8.5F, 0.0F, 0.0F, 17, 9, 0, 0.0F, -8.0F, -9.1F);
 
         return LayerDefinition.create(meshdefinition, 128, 64);
     }
@@ -256,14 +199,8 @@ public class ModelRensouhou extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(offsetX, offsetY, offsetZ);
-
-        // Main body (no separate glow tree for this model)
-        this.BodyMain.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-
-        poseStack.popPose();
+        this.renderScaledModel(poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, this.BodyMain, null);
     }
 
     // Custom 3-state face system (Face0/1/2)

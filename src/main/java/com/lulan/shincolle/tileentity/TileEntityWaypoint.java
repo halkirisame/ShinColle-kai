@@ -1,11 +1,14 @@
 package com.lulan.shincolle.tileentity;
 
+import com.lulan.shincolle.client.visual.ClientVisualDispatch;
 import com.lulan.shincolle.init.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import java.util.UUID;
 
@@ -37,7 +40,7 @@ public class TileEntityWaypoint extends BasicTileEntity implements ITileWaypoint
 
     public static void clientTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state,
                                   TileEntityWaypoint tile) {
-        com.lulan.shincolle.client.particle.BlockWaypointVisuals.tick(level, pos, tile);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientVisualDispatch.waypointTick(level, pos, tile));
     }
 
     @Override

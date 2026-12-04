@@ -8,6 +8,7 @@ import com.lulan.shincolle.entity.BasicEntityShipHostile;
 import com.lulan.shincolle.entity.IShipAttackBase;
 import com.lulan.shincolle.entity.ShipLevelCapSummary;
 import com.lulan.shincolle.entity.other.EntityAbyssMissile;
+import com.lulan.shincolle.equipdata.EquipDataLoader;
 import com.lulan.shincolle.init.ModItems;
 import com.lulan.shincolle.item.MarriageRing;
 import com.lulan.shincolle.network.ModNetworking;
@@ -18,6 +19,7 @@ import com.lulan.shincolle.network.S2CShipLevelCapPacket;
 import com.lulan.shincolle.equipdata.EquipDataRegistry;
 import com.lulan.shincolle.reference.Reference;
 import com.lulan.shincolle.server.ServerDataManager;
+import com.lulan.shincolle.shipdata.ShipDefinitionRegistry;
 import com.lulan.shincolle.utility.EntityHelper;
 import com.lulan.shincolle.utility.LogHelper;
 import com.lulan.shincolle.utility.TeamHelper;
@@ -38,6 +40,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -99,11 +102,30 @@ public class ServerEventHandler {
     }
 
     /**
-     * Save and reset ServerDataManager when the server stops.
+     * Save the world data while the server is still fully loaded. Player logout events fire after
+     * this point, so the maps must stay alive: clearing them here re-inserted the old world's fleet
+     * into the next world and dropped the last ship cache save.
      */
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
-        ServerDataManager.reset();
+        ServerDataManager.save();
+    }
+
+    /**
+     * Release every server-scoped static once the server has fully stopped. Each clear runs even if
+     * another throws, so one failure cannot leave the rest of the previous world's data behind.
+     */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        try {
+            ServerDataManager.reset();
+        } finally {
+            try {
+                EquipDataLoader.clearServerSnapshot();
+            } finally {
+                ShipDefinitionRegistry.clearServerSnapshot();
+            }
+        }
     }
 
     /**

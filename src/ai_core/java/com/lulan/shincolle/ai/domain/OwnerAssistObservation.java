@@ -22,14 +22,26 @@ public record OwnerAssistObservation(
         if (!this.ownerAvailable) reasons.add(OwnerAssistRejection.OWNER_UNAVAILABLE);
         if (!this.sameDimension) reasons.add(OwnerAssistRejection.DIMENSION);
         if (!this.targetEligible) reasons.add(OwnerAssistRejection.TARGET_INELIGIBLE);
-        double radius = Math.max(64D, this.retentionRange);
-        if (!Double.isFinite(this.distanceSquared) || this.distanceSquared < 0D
-                || this.distanceSquared > radius * radius) reasons.add(OwnerAssistRejection.DISTANCE);
+        if (!withinDistance()) reasons.add(OwnerAssistRejection.DISTANCE);
         if (!this.actionAllowed) reasons.add(OwnerAssistRejection.ACTION_BLOCKED);
-        return Set.copyOf(reasons);
+        return reasons.isEmpty() ? Set.of() : Set.copyOf(reasons);
     }
 
     public boolean valid() {
-        return rejections().isEmpty();
+        return this.attack.currentAt(this.observedAt)
+                && this.ownerAvailable
+                && this.sameDimension
+                && this.targetEligible
+                && withinDistance()
+                && this.actionAllowed;
+    }
+
+    private boolean withinDistance() {
+        if (!Double.isFinite(this.distanceSquared) || this.distanceSquared < 0D
+                || !Double.isFinite(this.retentionRange)) {
+            return false;
+        }
+        double radius = Math.max(64D, this.retentionRange);
+        return this.distanceSquared <= radius * radius;
     }
 }

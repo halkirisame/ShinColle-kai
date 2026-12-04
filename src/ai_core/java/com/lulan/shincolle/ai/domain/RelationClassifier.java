@@ -29,11 +29,11 @@ public final class RelationClassifier {
 
         if (self.kind() == RelationIdentity.Kind.HOSTILE
                 && target.kind() == RelationIdentity.Kind.HOSTILE) {
-            return new RelationClassification(sameOwner, true, false);
+            return RelationClassification.of(sameOwner, true, false);
         }
 
         if (isPlayerHostilePair(self, target)) {
-            return new RelationClassification(false, false, true);
+            return RelationClassification.of(false, false, true);
         }
 
         if (self.kind() == RelationIdentity.Kind.PLAYER
@@ -49,10 +49,10 @@ public final class RelationClassifier {
                 allied |= selfTeam.orElseThrow().alliedTeamIds().contains(targetTeamId);
                 banned = selfTeam.orElseThrow().bannedTeamIds().contains(targetTeamId);
             }
-            return new RelationClassification(sameOwner, allied, banned);
+            return RelationClassification.of(sameOwner, allied, banned);
         }
 
-        return new RelationClassification(false, false, false);
+        return RelationClassification.of(false, false, false);
     }
 
     private static boolean hasOwnerIdentity(RelationIdentity identity) {

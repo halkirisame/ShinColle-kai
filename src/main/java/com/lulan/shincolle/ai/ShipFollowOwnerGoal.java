@@ -53,6 +53,8 @@ public class ShipFollowOwnerGoal extends Goal {
     private double minDistSq;
     private double distSq;
     private int nextParticleTick;
+    /** Formation slots can sit 15 blocks from the anchor; the safe-spot search reads 3 more. */
+    private static final int FORMATION_READ_RADIUS = 18;
     /** The timers and places planned by the follow authority. */
     private MovementState.Follow move;
     /** NEW: whether the ship is getting anywhere on its way. */
@@ -237,7 +239,7 @@ public class ShipFollowOwnerGoal extends Goal {
         MovementPoint ownerPoint = ShipMovementGate.point(owner);
         if (formation) {
             // if owner moved significantly, recalculate formation position
-            if (FollowMovePlanner.formationStale(this.move, ownerPoint)) {
+            if (FollowMovePlanner.formationStale(this.move, ownerPoint) && formationChunksLoaded(this.owner)) {
                 double[] place = FormationHelper.getFormationGuardingPos(host, owner,
                         this.move.anchorMemory().x(), this.move.anchorMemory().z());
                 this.move = FollowMovePlanner.formationPlace(this.move,
@@ -296,6 +298,26 @@ public class ShipFollowOwnerGoal extends Goal {
         double[] place = FormationHelper.getFormationGuardingPos(host, owner,
                 this.move.anchorMemory().x(), this.move.anchorMemory().z());
         return new MovementPoint(place[0], place[1], place[2]).distanceSq(ShipMovementGate.point(this.hostEntity));
+    }
+
+    /**
+     * True when every chunk the formation safe-spot search can read around {@code target} is already loaded.
+     * The search loads chunks otherwise, which a goal tick must never do for an owner elsewhere.
+     */
+    private boolean formationChunksLoaded(LivingEntity target) {
+        BlockPos at = target.blockPosition();
+        int minX = (at.getX() - FORMATION_READ_RADIUS) >> 4;
+        int maxX = (at.getX() + FORMATION_READ_RADIUS) >> 4;
+        int minZ = (at.getZ() - FORMATION_READ_RADIUS) >> 4;
+        int maxZ = (at.getZ() + FORMATION_READ_RADIUS) >> 4;
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
+                if (!this.hostEntity.level().hasChunkAt(new BlockPos(cx << 4, at.getY(), cz << 4))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** The team circle at the formation place, while the owner holds a pointer or the config says always. */

@@ -14,9 +14,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -120,6 +122,69 @@ public final class ShipyardWaypointPermissionGameTests {
                     "Unowned waypoints must remain removable by anyone.");
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void waypointDeniedBreakKeepsToolDurabilityAndOwnerCanRemove(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var level = helper.getLevel();
+        var block = ModBlocks.WAYPOINT.get();
+        var state = block.defaultBlockState();
+        try (GameTestEntities entities = GameTestEntities.open(helper)) {
+            PermissionPlayer owner = entities.add(new PermissionPlayer(level, false));
+            PermissionPlayer stranger = entities.add(new PermissionPlayer(level, false));
+            PermissionPlayer operator = entities.add(new PermissionPlayer(level, true));
+            for (PermissionPlayer player : new PermissionPlayer[] {owner, stranger, operator}) {
+                player.moveTo(Vec3.atCenterOf(pos));
+                player.setGameMode(GameType.SURVIVAL);
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+            }
+            helper.assertTrue(stranger.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                            && stranger.getMainHandItem().is(Items.NETHERITE_PICKAXE),
+                    "The fixture must mine in survival with a durable pickaxe.");
+            level.setBlock(pos, state, 3);
+            TileEntityWaypoint waypoint = (TileEntityWaypoint) level.getBlockEntity(pos);
+            waypoint.setOwnerUUID(owner.getUUID());
+            helper.assertTrue(level.getBlockState(pos).is(block) && owner.getUUID().equals(waypoint.getOwnerUUID()),
+                    "The fixture waypoint must exist and be owned by the owner.");
+
+            swingAt(helper, stranger, pos);
+            helper.assertTrue(level.getBlockState(pos).is(block), "A denied break must leave the waypoint in place.");
+            int deniedDamage = stranger.getMainHandItem().getDamageValue();
+            helper.assertTrue(deniedDamage == 0, "A denied break must not spend tool durability, damage=" + deniedDamage);
+            helper.assertTrue(state.getDestroyProgress(stranger, level, pos) == 0.0F
+                            && state.getDestroyProgress(owner, level, pos) > 0.0F
+                            && state.getDestroyProgress(operator, level, pos) > 0.0F,
+                    "Only the owner and operators may make progress on an owned waypoint.");
+
+            swingAt(helper, owner, pos);
+            helper.assertTrue(level.getBlockState(pos).isAir(), "The owner's break must remove the waypoint.");
+            int ownerDamage = owner.getMainHandItem().getDamageValue();
+            helper.assertTrue(ownerDamage == 1, "A completed break must still spend one tool durability, damage="
+                    + ownerDamage);
+
+            level.setBlock(pos, state, 3);
+            helper.assertTrue(state.getDestroyProgress(stranger, level, pos) > 0.0F,
+                    "An unowned waypoint must stay minable by anyone.");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Mine through the server's own block-break entry point, as a survival client does: start, hold, stop.
+     * The fixture player hovers, so vanilla divides its dig speed by 5 to 0.2, and the waypoint does not
+     * require a correct tool, so progress is 0.2 / 1.0 / 30 = 0.0067 per tick. The stop check needs 104
+     * held ticks to reach its 0.7 threshold; 200 leaves margin.
+     */
+    private static void swingAt(GameTestHelper helper, PermissionPlayer player, BlockPos pos) {
+        int maxBuildHeight = helper.getLevel().getMaxBuildHeight();
+        player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                Direction.UP, maxBuildHeight, 0);
+        for (int tick = 0; tick < 200; tick++) {
+            player.gameMode.tick();
+        }
+        player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
+                Direction.UP, maxBuildHeight, 0);
     }
 
     private static final class PermissionPlayer extends FakePlayer {

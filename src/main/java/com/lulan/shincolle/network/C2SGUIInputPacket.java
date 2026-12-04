@@ -6,6 +6,7 @@ import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.client.gui.inventory.ContainerFormation;
 import com.lulan.shincolle.client.gui.inventory.ContainerCrane;
+import com.lulan.shincolle.client.gui.inventory.ContainerDesk;
 import com.lulan.shincolle.client.gui.inventory.ContainerLargeShipyard;
 import com.lulan.shincolle.client.gui.inventory.ContainerShipInventory;
 import com.lulan.shincolle.client.gui.inventory.ContainerSmallShipyard;
@@ -60,6 +61,12 @@ public class C2SGUIInputPacket {
     // because they hand the packet object straight to the handler without serializing it.
     private static final int MAX_VALUES = 8;
     private static final int MAX_STRING_LENGTH = 128;
+    // Desk GUI value ranges. The chapter page caps mirror the client book's page
+    // table (GuiBook.PageLimit); the server must not open a page the book cannot show.
+    private static final int MAX_DESK_GUI_FUNC = 4;
+    private static final int MAX_DESK_CHAPTER = 6;
+    private static final int MAX_DESK_RADAR_ZOOM = 2;
+    private static final int[] DESK_BOOK_PAGE_LIMITS = {14, 28, 6, 19, 26, 19, 4};
     // simple GUI button clicks
     public static final byte ShipBtn = 0;
 
@@ -292,8 +299,9 @@ public class C2SGUIInputPacket {
                 ship.setStateFlag(ID.F.TimeKeeper, boolVal);
                 break;
             case ID.B.ShipInv_InvPage:
+                // Only the pages the ship has unlocked are reachable.
                 ship.getCapaShipInventory().setInventoryPage(
-                        Mth.clamp(value, 0, ContainerShipInventory.INV_PAGES - 1));
+                        Mth.clamp(value, 0, ship.getInventoryPageSize()));
                 break;
             case ID.B.ShipInv_PickitemAI:
                 ship.setStateFlag(ID.F.PickItem, boolVal);
@@ -639,19 +647,35 @@ public class C2SGUIInputPacket {
 
     // ========== Pointer GUI Command Handlers ==========
 
+    /**
+     * Whether the sender currently has the desk menu open and still valid.
+     * Team and desk-state commands are only reachable through that GUI, so a
+     * packet without it did not come from a player looking at a desk.
+     */
+    private static boolean isDeskOpen(ServerPlayer sender) {
+        return sender.containerMenu instanceof ContainerDesk desk && desk.stillValid(sender);
+    }
+
     private void handleDeskStateSync(ServerPlayer sender) {
-        if (values.length != 7 || values[3] < 0 || values[3] > 4
-                || values[4] < 0 || values[4] > 6 || values[5] < 0 || values[6] < 0 || values[6] > 2) return;
-        BlockPos pos = new BlockPos(values[0], values[1], values[2]);
-        if (!sender.serverLevel().hasChunkAt(pos)
-                || sender.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 64) return;
-        if (sender.serverLevel().getBlockEntity(pos) instanceof TileEntityDesk tile) {
-            tile.setGuiFunc(values[3]);
-            tile.setBookChap(values[4]);
-            tile.setBookPage(values[5]);
-            tile.setRadarZoomLv(values[6]);
-            tile.setChanged();
+        if (values.length != 7
+                || !(sender.containerMenu instanceof ContainerDesk desk) || !desk.stillValid(sender)) {
+            return;
         }
+        // The open desk owns the state; coordinates in the packet cannot name another
+        // tile, and an item desk (no tile) has no block state to write.
+        TileEntityDesk tile = desk.getTile();
+        if (tile == null) {
+            return;
+        }
+        int guiFunc = Mth.clamp(values[3], 0, MAX_DESK_GUI_FUNC);
+        int bookChap = Mth.clamp(values[4], 0, MAX_DESK_CHAPTER);
+        int bookPage = Mth.clamp(values[5], 0, DESK_BOOK_PAGE_LIMITS[bookChap]);
+        int radarZoom = Mth.clamp(values[6], 0, MAX_DESK_RADAR_ZOOM);
+        tile.setGuiFunc(guiFunc);
+        tile.setBookChap(bookChap);
+        tile.setBookPage(bookPage);
+        tile.setRadarZoomLv(radarZoom);
+        tile.setChanged();
     }
 
     /**
@@ -893,6 +917,7 @@ public class C2SGUIInputPacket {
         int teamId = values[1];
         if (teamId < 0 || teamId >= CapaTeitoku.TEAM_NUM) return;
         CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
+        if (capa == null) return;
         List<Integer> members = new ArrayList<>();
         for (int slot = 0; slot < CapaTeitoku.SLOT_NUM; slot++) {
             int uid = capa.getTeamMember(teamId, slot);
@@ -1104,14 +1129,13 @@ public class C2SGUIInputPacket {
             }
         }
         capa.setFormatID(teamId, formationId);
-        // Update all ships in team
+        // Update all ships in team. Resolve from the persistent ship UID: the cached
+        // entity ID may name an unrelated entity after reload or ID reuse, and a
+        // ship that changed owner must keep its formation.
         for (int i = 0; i < CapaTeitoku.SLOT_NUM; i++) {
-            int sid = capa.getTeamSID(teamId, i);
-            if (sid > 0) {
-                Entity shipEnt = player.serverLevel().getEntity(sid);
-                if (shipEnt instanceof BasicEntityShip ship) {
-                    ship.setStateMinor(ID.M.FormatType, formationId);
-                }
+            BasicEntityShip ship = resolveTeamShip(player.serverLevel(), capa, teamId, i);
+            if (ship != null && TeamHelper.checkSameOwner(player, ship)) {
+                ship.setStateMinor(ID.M.FormatType, formationId);
             }
         }
         ModNetworking.sendToPlayer(S2CGUISyncPacket.syncFormation(capa), player);
@@ -1172,6 +1196,8 @@ public class C2SGUIInputPacket {
         if (values.length < 4)
             return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null)
+            return;
 
         int teamId = capa.getSelectTeam();
         int slot1 = values[2];
@@ -1328,7 +1354,7 @@ public class C2SGUIInputPacket {
      * stringData: the team name
      */
     private void handleDeskCreate(ServerPlayer player) {
-        if (stringData == null || stringData.isEmpty())
+        if (!isDeskOpen(player) || stringData == null || stringData.isEmpty())
             return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
         if (capa == null) {
@@ -1346,10 +1372,11 @@ public class C2SGUIInputPacket {
      * stringData: the new team name
      */
     private void handleDeskRename(ServerPlayer player) {
-        if (!ServerDataManager.authorizeTeam(player)) return;
+        if (!isDeskOpen(player) || !ServerDataManager.authorizeTeam(player)) return;
         if (stringData == null || stringData.isEmpty())
             return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null) return;
 
         ServerDataManager.teamRename(capa.getPlayerUID(), stringData);
         syncDeskTeamData(player, capa);
@@ -1360,8 +1387,9 @@ public class C2SGUIInputPacket {
      * stringData: the target team leader's name
      */
     private void handleDeskAlly(ServerPlayer player) {
-        if (!ServerDataManager.authorizeTeam(player)) return;
+        if (!isDeskOpen(player) || !ServerDataManager.authorizeTeam(player)) return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null) return;
 
         int myTid = capa.getPlayerUID();
         int otherTid = resolveDeskTargetTeamId();
@@ -1376,8 +1404,9 @@ public class C2SGUIInputPacket {
      * stringData: the target team leader's name
      */
     private void handleDeskBreak(ServerPlayer player) {
-        if (!ServerDataManager.authorizeTeam(player)) return;
+        if (!isDeskOpen(player) || !ServerDataManager.authorizeTeam(player)) return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null) return;
 
         int myTid = capa.getPlayerUID();
         int otherTid = resolveDeskTargetTeamId();
@@ -1392,8 +1421,9 @@ public class C2SGUIInputPacket {
      * stringData: the target team leader's name
      */
     private void handleDeskBan(ServerPlayer player) {
-        if (!ServerDataManager.authorizeTeam(player)) return;
+        if (!isDeskOpen(player) || !ServerDataManager.authorizeTeam(player)) return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null) return;
 
         int myTid = capa.getPlayerUID();
         int otherTid = resolveDeskTargetTeamId();
@@ -1410,8 +1440,9 @@ public class C2SGUIInputPacket {
      * stringData: the target team leader's name
      */
     private void handleDeskUnban(ServerPlayer player) {
-        if (!ServerDataManager.authorizeTeam(player)) return;
+        if (!isDeskOpen(player) || !ServerDataManager.authorizeTeam(player)) return;
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null) return;
 
         int myTid = capa.getPlayerUID();
         int otherTid = resolveDeskTargetTeamId();
@@ -1435,6 +1466,9 @@ public class C2SGUIInputPacket {
      * Disband the player's own team.
      */
     private void handleDeskDisband(ServerPlayer player) {
+        if (!isDeskOpen(player)) {
+            return;
+        }
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
         if (capa == null) {
             return;
@@ -1450,7 +1484,13 @@ public class C2SGUIInputPacket {
      * Full player data sync requested from desk GUI.
      */
     private void handleDeskFuncSync(ServerPlayer player) {
+        if (!isDeskOpen(player)) {
+            return;
+        }
         CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa == null) {
+            return;
+        }
 
         ModNetworking.sendToPlayer(S2CGUISyncPacket.syncPlayerFull(capa), player);
         ModNetworking.sendToPlayer(S2CGUISyncPacket.syncTargetClasses(

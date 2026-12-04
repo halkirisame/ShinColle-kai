@@ -28,6 +28,18 @@ public final class ShipDefinitionRegistry {
         return snapshot.generation();
     }
 
+    /**
+     * Releases the server-side definitions once the server stops. The generation keeps increasing so a
+     * cached generation never matches an empty snapshot.
+     */
+    public static void clearServerSnapshot() {
+        SERVER.clear();
+    }
+
+    private synchronized void clear() {
+        this.snapshot = new ShipDefinitionSnapshot(Math.incrementExact(this.snapshot.generation()), Map.of());
+    }
+
     synchronized void reload(Supplier<Map<ShipDefinitionId, ShipDefinition>> prepare) {
         Map<ShipDefinitionId, ShipDefinition> candidate = prepare.get();
         ShipDefinitionSnapshot next = new ShipDefinitionSnapshot(Math.incrementExact(snapshot.generation()), candidate);

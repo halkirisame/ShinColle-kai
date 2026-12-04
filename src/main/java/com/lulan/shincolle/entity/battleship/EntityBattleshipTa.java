@@ -17,7 +17,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * Battleship Ta-class entity (full-size base, summon attack).
- * model state: 0:rensouhou type, 1:cape, 2:armor
+ * model state: 0:unused (always summons the abyssal rensouhou), 1:cape, 2:armor
  */
 public class EntityBattleshipTa extends BasicEntityShip implements IShipSummonAttack {
 
@@ -99,8 +99,9 @@ public class EntityBattleshipTa extends BasicEntityShip implements IShipSummonAt
 
     @Override
     public boolean attackEntityWithAmmo(Entity target) {
-        if (!decrAmmoNum(0, 4 * this.getAmmoConsumption())) return false;
+        // A turret slot is required before any ammo is spent; at zero slots the shot never fires.
         if (this.numRensouhou <= 0) return false;
+        if (!decrAmmoNum(0, 4 * this.getAmmoConsumption())) return false;
         this.numRensouhou--;
 
         if (this.random.nextInt(10) > 7) {
@@ -121,9 +122,12 @@ public class EntityBattleshipTa extends BasicEntityShip implements IShipSummonAt
     }
 
     private EntityRensouhou createRensouhou() {
-        return (getStateEmotion(ID.S.State) & 1) != 0
-                ? new EntityRensouhou(ModEntities.RENSOUHOU.get(), this.level())
-                : new EntityRensouhouS(ModEntities.RENSOUHOU_S.get(), this.level());
+        return new EntityRensouhouS(ModEntities.RENSOUHOU_S.get(), this.level());
+    }
+
+    @Override
+    public int getHiddenAppearanceBits() {
+        return 1;
     }
 
     @Override

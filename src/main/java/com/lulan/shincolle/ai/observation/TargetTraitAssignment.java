@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraftforge.registries.IForgeRegistry;
 
-import java.util.EnumSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -31,9 +30,10 @@ public final class TargetTraitAssignment {
         Set<TargetTraitKind> kindsFor(EntityType<?> type);
     }
 
-    private static final Map<ResourceLocation, TargetTraitKind> BUILT_IN = Map.of(
-            CoreTargetTraits.ANTI_AIR_ELIGIBLE, TargetTraitKind.ANTI_AIR_ELIGIBLE,
-            CoreTargetTraits.ANTI_SUBMARINE_ELIGIBLE, TargetTraitKind.ANTI_SUBMARINE_ELIGIBLE);
+    private static final Set<TargetTraitKind> AA_ONLY = Set.of(TargetTraitKind.ANTI_AIR_ELIGIBLE);
+    private static final Set<TargetTraitKind> ASW_ONLY = Set.of(TargetTraitKind.ANTI_SUBMARINE_ELIGIBLE);
+    private static final Set<TargetTraitKind> AA_AND_ASW = Set.of(
+            TargetTraitKind.ANTI_AIR_ELIGIBLE, TargetTraitKind.ANTI_SUBMARINE_ELIGIBLE);
 
     private static final Assignment TAGGED =
             type -> assignedKinds(ModTargetTraits.REGISTRY, trait -> type.is(trait.tag()));
@@ -60,20 +60,42 @@ public final class TargetTraitAssignment {
         if (registry == null) {
             return Set.of();
         }
-        return kindsOfEntries(registry.getEntries(), carries);
+        TargetTrait aa = registry.getValue(CoreTargetTraits.ANTI_AIR_ELIGIBLE);
+        TargetTrait asw = registry.getValue(CoreTargetTraits.ANTI_SUBMARINE_ELIGIBLE);
+        return fromFlags(aa != null && carries.test(aa), asw != null && carries.test(asw));
     }
 
     /** Maps registered traits to kinds. Traits without a kind (those of addons) are not read. */
     public static Set<TargetTraitKind> kindsOfEntries(
             Iterable<Map.Entry<ResourceKey<TargetTrait>, TargetTrait>> entries, Predicate<TargetTrait> carries) {
-        EnumSet<TargetTraitKind> kinds = EnumSet.noneOf(TargetTraitKind.class);
+        boolean hasAa = false;
+        boolean hasAsw = false;
+        boolean seenAa = false;
+        boolean seenAsw = false;
         for (Map.Entry<ResourceKey<TargetTrait>, TargetTrait> entry : entries) {
-            TargetTraitKind kind = BUILT_IN.get(entry.getKey().location());
-            if (kind != null && carries.test(entry.getValue())) {
-                kinds.add(kind);
+            ResourceLocation loc = entry.getKey().location();
+            if (!seenAa && CoreTargetTraits.ANTI_AIR_ELIGIBLE.equals(loc)) {
+                seenAa = true;
+                hasAa = carries.test(entry.getValue());
+                if (seenAsw) {
+                    break;
+                }
+            } else if (!seenAsw && CoreTargetTraits.ANTI_SUBMARINE_ELIGIBLE.equals(loc)) {
+                seenAsw = true;
+                hasAsw = carries.test(entry.getValue());
+                if (seenAa) {
+                    break;
+                }
             }
         }
-        return kinds.isEmpty() ? Set.of() : Set.copyOf(kinds);
+        return fromFlags(hasAa, hasAsw);
+    }
+
+    private static Set<TargetTraitKind> fromFlags(boolean hasAa, boolean hasAsw) {
+        if (hasAa) {
+            return hasAsw ? AA_AND_ASW : AA_ONLY;
+        }
+        return hasAsw ? ASW_ONLY : Set.of();
     }
 
     /** Replaces the tag lookup until the returned handle is closed. Tests only; not re-entrant. */

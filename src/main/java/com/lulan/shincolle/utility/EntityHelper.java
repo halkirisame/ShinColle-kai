@@ -92,8 +92,11 @@ public class EntityHelper {
      * - Custom move helper ticking (Y-axis movement)
      */
     public static void updateShipNavigator(BasicEntityShip ship) {
-        updateShipDepth(ship);
-        updateShipFloating(ship);
+        int feetX = Mth.floor(ship.getX());
+        int feetY = Mth.floor(ship.getBoundingBox().minY);
+        int feetZ = Mth.floor(ship.getZ());
+        int surfaceY = updateShipDepthAndFindSurfaceY(ship, ship, feetX, feetY, feetZ);
+        updateShipFloatingWithHint(ship, feetX, feetY, feetZ, surfaceY);
     }
 
     /**
@@ -101,8 +104,11 @@ public class EntityHelper {
      */
     public static void updateShipNavigator(Mob ship) {
         if (ship instanceof IShipFloating floating) {
-            updateShipDepth(floating);
-            updateShipFloatingGeneric(ship, floating);
+            int feetX = Mth.floor(ship.getX());
+            int feetY = Mth.floor(ship.getBoundingBox().minY);
+            int feetZ = Mth.floor(ship.getZ());
+            int surfaceY = updateShipDepthAndFindSurfaceY(ship, floating, feetX, feetY, feetZ);
+            updateShipFloatingGenericWithHint(ship, floating, feetX, feetY, feetZ, surfaceY);
         }
     }
 
@@ -286,26 +292,55 @@ public class EntityHelper {
         if (!(ship instanceof LivingEntity entity))
             return;
 
+        updateShipDepthAndFindSurfaceY(entity, ship,
+                Mth.floor(entity.getX()),
+                Mth.floor(entity.getBoundingBox().minY),
+                Mth.floor(entity.getZ()));
+    }
+
+    private static int updateShipDepthAndFindSurfaceY(
+            LivingEntity entity, IShipFloating ship, int feetX, int feetY, int feetZ) {
         Level level = entity.level();
-        BlockPos pos = getEntityFeetBlockPos(entity);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(feetX, feetY, feetZ);
         // [PORT] 1.10.2 -> 1.20.1: restore legacy depth contract used by
         // ShipFloatingGoal
         // (single-column liquid depth + CanFloatUp flag from top block material).
-        BlockState state = level.getBlockState(pos);
+        BlockState state = level.getBlockState(cursor);
+        FluidState baseFluid = state.getFluidState();
         double depth = 0D;
+        int surfaceY = feetY;
 
-        if (BlockHelper.checkBlockIsLiquid(state)) {
+        if (!baseFluid.isEmpty()) {
             depth = 1D;
             ship.setStateFlag(ID.F.CanFloatUp, true);
+            boolean sameFluid = true;
+            int maxBuildHeight = level.getMaxBuildHeight();
 
-            for (int y = pos.getY() + 1; y < level.getMaxBuildHeight(); y++) {
-                BlockState upState = level.getBlockState(new BlockPos(pos.getX(), y, pos.getZ()));
+            for (int y = feetY + 1; y < maxBuildHeight; y++) {
+                cursor.setY(y);
+                BlockState upState = level.getBlockState(cursor);
+                FluidState upFluid = upState.getFluidState();
 
-                if (BlockHelper.checkBlockIsLiquid(upState)) {
+                if (sameFluid) {
+                    if (baseFluid.getType().isSame(upFluid.getType())) {
+                        surfaceY = y;
+                    } else {
+                        sameFluid = false;
+                    }
+                }
+
+                if (!upFluid.isEmpty()) {
                     depth++;
                 } else {
                     ship.setStateFlag(ID.F.CanFloatUp, upState.isAir());
                     break;
+                }
+            }
+
+            if (sameFluid && surfaceY < maxBuildHeight) {
+                cursor.setY(surfaceY + 1);
+                if (baseFluid.getType().isSame(level.getFluidState(cursor).getType())) {
+                    surfaceY++;
                 }
             }
 
@@ -315,6 +350,7 @@ public class EntityHelper {
         }
 
         ship.setShipDepth(depth);
+        return surfaceY;
     }
 
     /**
@@ -326,7 +362,6 @@ public class EntityHelper {
             return;
 
         double depth = ship.getShipDepth();
-        double floatingDepth = ship.getShipFloatingDepth();
 
         // not in water, no floating needed
         if (depth <= 0D) {
@@ -351,6 +386,23 @@ public class EntityHelper {
         // do not set motion here directly, just update floating depth
         // the actual movement is handled by the ship's travel() method and gravity
         ship.setShipFloatingDepth(targetY - currentY);
+    }
+
+    private static void updateShipFloatingWithHint(
+            BasicEntityShip ship, int feetX, int feetY, int feetZ, int hintedSurfaceY) {
+        if (ship.level().isClientSide())
+            return;
+
+        if (ship.getShipDepth() <= 0D || ship.isOrderedToSit()) {
+            ship.setShipFloatingDepth(0D);
+            return;
+        }
+
+        BlockPos pos = ship.blockPosition();
+        double targetY = (pos.getX() == feetX && pos.getY() == feetY && pos.getZ() == feetZ)
+                ? hintedSurfaceY + SURFACE_Y_OFFSET
+                : findWaterSurfaceY(ship.level(), pos);
+        ship.setShipFloatingDepth(targetY - ship.getY());
     }
 
     /**
@@ -403,9 +455,11 @@ public class EntityHelper {
         }
 
         // [PORT] 1.10.2 -> 1.20.1: keep the classic "bump up" when colliding in water.
-        FluidState above = ship.level().getFluidState(ship.blockPosition().above());
-        if (ship.horizontalCollision && (above.is(FluidTags.WATER) || above.is(FluidTags.LAVA))) {
-            vy = Math.max(vy, COLLISION_BUMP_UP_VELOCITY);
+        if (ship.horizontalCollision) {
+            FluidState above = ship.level().getFluidState(ship.blockPosition().above());
+            if (above.is(FluidTags.WATER) || above.is(FluidTags.LAVA)) {
+                vy = Math.max(vy, COLLISION_BUMP_UP_VELOCITY);
+            }
         }
 
         // apply drag in water
@@ -438,6 +492,23 @@ public class EntityHelper {
         double targetY = findWaterSurfaceY(level, pos);
         double currentY = entity.getY();
         floating.setShipFloatingDepth(targetY - currentY);
+    }
+
+    private static void updateShipFloatingGenericWithHint(
+            LivingEntity entity, IShipFloating floating, int feetX, int feetY, int feetZ, int hintedSurfaceY) {
+        if (entity.level().isClientSide())
+            return;
+
+        if (floating.getShipDepth() <= 0D) {
+            floating.setShipFloatingDepth(0D);
+            return;
+        }
+
+        BlockPos pos = entity.blockPosition();
+        double targetY = (pos.getX() == feetX && pos.getY() == feetY && pos.getZ() == feetZ)
+                ? hintedSurfaceY + SURFACE_Y_OFFSET
+                : findWaterSurfaceY(entity.level(), pos);
+        floating.setShipFloatingDepth(targetY - entity.getY());
     }
 
     /**
@@ -506,17 +577,24 @@ public class EntityHelper {
     }
 
     private static double findWaterSurfaceY(Level level, BlockPos origin) {
-        BlockPos surfacePos = origin;
+        int x = origin.getX();
+        int surfaceY = origin.getY();
+        int z = origin.getZ();
         FluidState fluid = level.getFluidState(origin);
-        while (surfacePos.getY() < level.getMaxBuildHeight()) {
-            FluidState above = level.getFluidState(surfacePos.above());
-            if (fluid.isEmpty() || !fluid.getType().isSame(above.getType())) {
-                break;
+        if (!fluid.isEmpty()) {
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, surfaceY, z);
+            int maxBuildHeight = level.getMaxBuildHeight();
+            while (surfaceY < maxBuildHeight) {
+                cursor.setY(surfaceY + 1);
+                FluidState above = level.getFluidState(cursor);
+                if (!fluid.getType().isSame(above.getType())) {
+                    break;
+                }
+                surfaceY++;
             }
-            surfacePos = surfacePos.above();
         }
 
-        return surfacePos.getY() + SURFACE_Y_OFFSET;
+        return surfaceY + SURFACE_Y_OFFSET;
     }
 
     /**
@@ -827,12 +905,16 @@ public class EntityHelper {
     }
 
     private static int findTopWaterHeight(Level level, int x, int startY, int z) {
-        int y = Mth.clamp(startY, level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
-        BlockPos pos = new BlockPos(x, y, z);
+        int maxY = level.getMaxBuildHeight() - 1;
+        int y = Mth.clamp(startY, level.getMinBuildHeight(), maxY);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, y, z);
 
-        while (y < level.getMaxBuildHeight() - 1 && level.getFluidState(pos.above()).is(FluidTags.WATER)) {
+        while (y < maxY) {
+            cursor.setY(y + 1);
+            if (!level.getFluidState(cursor).is(FluidTags.WATER)) {
+                break;
+            }
             y++;
-            pos = pos.above();
         }
 
         return y;

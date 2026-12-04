@@ -6,8 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
@@ -51,70 +49,37 @@ public class ModelSmallShipyard extends ShipModelBaseAdv<Entity> {
         PartDefinition partdefinition = meshdefinition.getRoot();
 
         // Shape1: base platform 16x1x16
-        partdefinition.addOrReplaceChild("shape1",
-                CubeListBuilder.create().texOffs(0, 0).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 16.0F, 1.0F, 16.0F),
-                PartPose.offset(-8.0F, 23.0F, -8.0F));
+        addMirroredBox(partdefinition, "shape1", 0, 0, 0.0F, 0.0F, 0.0F, 16.0F, 1.0F, 16.0F, -8.0F, 23.0F, -8.0F);
 
         // Shape2: crane structure 14x3x10
-        partdefinition.addOrReplaceChild("shape2",
-                CubeListBuilder.create().texOffs(0, 19).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 14.0F, 3.0F, 10.0F),
-                PartPose.offset(-7.0F, 20.0F, -3.0F));
+        addMirroredBox(partdefinition, "shape2", 0, 19, 0.0F, 0.0F, 0.0F, 14.0F, 3.0F, 10.0F, -7.0F, 20.0F, -3.0F);
 
         // Shape3: crane housing 6x4x6
-        partdefinition.addOrReplaceChild("shape3",
-                CubeListBuilder.create().texOffs(0, 0).mirror()
-                        .addBox(-5.0F, 0.0F, 0.0F, 6.0F, 4.0F, 6.0F),
-                PartPose.offset(-1.0F, 17.0F, -1.5F));
+        addMirroredBox(partdefinition, "shape3", 0, 0, -5.0F, 0.0F, 0.0F, 6.0F, 4.0F, 6.0F, -1.0F, 17.0F, -1.5F);
 
         // Shape4: crane pillar 4x6x4
-        partdefinition.addOrReplaceChild("shape4",
-                CubeListBuilder.create().texOffs(0, 0).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 4.0F, 6.0F, 4.0F),
-                PartPose.offset(-5.0F, 11.0F, -1.0F));
+        addMirroredBox(partdefinition, "shape4", 0, 0, 0.0F, 0.0F, 0.0F, 4.0F, 6.0F, 4.0F, -5.0F, 11.0F, -1.0F);
 
         // Shape5: crane top 3x3x3
-        partdefinition.addOrReplaceChild("shape5",
-                CubeListBuilder.create().texOffs(48, 6).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 3.0F, 3.0F, 3.0F),
-                PartPose.offset(-4.5F, 8.0F, -0.5F));
+        addMirroredBox(partdefinition, "shape5", 48, 6, 0.0F, 0.0F, 0.0F, 3.0F, 3.0F, 3.0F, -4.5F, 8.0F, -0.5F);
 
         // Shape6: platform extension 10x3x6
-        partdefinition.addOrReplaceChild("shape6",
-                CubeListBuilder.create().texOffs(32, 20).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 10.0F, 3.0F, 6.0F),
-                PartPose.offset(-3.5F, 18.0F, 0.0F));
+        addMirroredBox(partdefinition, "shape6", 32, 20, 0.0F, 0.0F, 0.0F, 10.0F, 3.0F, 6.0F, -3.5F, 18.0F, 0.0F);
 
         // Shape7: right pillar 4x3x4
-        partdefinition.addOrReplaceChild("shape7",
-                CubeListBuilder.create().texOffs(0, 10).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 4.0F, 3.0F, 4.0F),
-                PartPose.offset(2.0F, 15.0F, 1.5F));
+        addMirroredBox(partdefinition, "shape7", 0, 10, 0.0F, 0.0F, 0.0F, 4.0F, 3.0F, 4.0F, 2.0F, 15.0F, 1.5F);
 
         // Shape8: right top 3x3x3
-        partdefinition.addOrReplaceChild("shape8",
-                CubeListBuilder.create().texOffs(48, 12).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 3.0F, 3.0F, 3.0F),
-                PartPose.offset(2.5F, 12.5F, 2.0F));
+        addMirroredBox(partdefinition, "shape8", 48, 12, 0.0F, 0.0F, 0.0F, 3.0F, 3.0F, 3.0F, 2.5F, 12.5F, 2.0F);
 
         // Shape9: front ledge 11x2x4
-        partdefinition.addOrReplaceChild("shape9",
-                CubeListBuilder.create().texOffs(0, 17).mirror()
-                        .addBox(0.0F, 1.0F, 0.0F, 11.0F, 2.0F, 4.0F),
-                PartPose.offset(-5.0F, 20.0F, -7.0F));
+        addMirroredBox(partdefinition, "shape9", 0, 17, 0.0F, 1.0F, 0.0F, 11.0F, 2.0F, 4.0F, -5.0F, 20.0F, -7.0F);
 
         // Shape10: front detail 4x2x4
-        partdefinition.addOrReplaceChild("shape10",
-                CubeListBuilder.create().texOffs(0, 10).mirror()
-                        .addBox(-2.0F, 0.0F, 0.0F, 4.0F, 2.0F, 4.0F),
-                PartPose.offset(1.0F, 19.0F, -6.5F));
+        addMirroredBox(partdefinition, "shape10", 0, 10, -2.0F, 0.0F, 0.0F, 4.0F, 2.0F, 4.0F, 1.0F, 19.0F, -6.5F);
 
         // Shape11: front equipment 3x3x3
-        partdefinition.addOrReplaceChild("shape11",
-                CubeListBuilder.create().texOffs(48, 0).mirror()
-                        .addBox(0.0F, 0.0F, 0.0F, 3.0F, 3.0F, 3.0F),
-                PartPose.offset(-0.5F, 16.01333F, -6.0F));
+        addMirroredBox(partdefinition, "shape11", 48, 0, 0.0F, 0.0F, 0.0F, 3.0F, 3.0F, 3.0F, -0.5F, 16.01333F, -6.0F);
 
         return LayerDefinition.create(meshdefinition, 64, 32);
     }
@@ -127,17 +92,17 @@ public class ModelSmallShipyard extends ShipModelBaseAdv<Entity> {
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
-        this.shape1.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape2.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape3.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape4.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape5.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape6.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape7.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape8.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape9.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape10.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        this.shape11.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape1, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape2, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape3, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape4, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape5, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape6, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape7, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape8, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape9, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape10, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        this.renderCompiled(this.shape11, poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 
     @Override

@@ -21,6 +21,7 @@ import com.lulan.shincolle.shipdata.DefinitionBackedShip;
 import com.lulan.shincolle.reference.Values;
 import com.lulan.shincolle.server.ServerDataManager;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -129,6 +130,12 @@ public class InteractHelper {
      * wedding ring interact method
      */
     public static boolean interactWeddingRing(BasicEntityShip ship, Player player, ItemStack stack) {
+        // Resolve the admiral data first: a player without the capability must not have the
+        // ring consumed for a marriage that cannot be recorded.
+        CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
+        if (capa == null)
+            return false;
+
         // stack-1 in non-creative mode
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
@@ -138,8 +145,6 @@ public class InteractHelper {
         ship.setStateFlag(ID.F.IsMarried, true);
 
         // player marriage num +1
-        CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
-
         capa.setMarriageNum(capa.getMarriageNum() + 1);
 
         if (player instanceof ServerPlayer serverPlayer) {
@@ -483,10 +488,21 @@ public class InteractHelper {
             // item--
             if (player != null && !player.getAbilities().instabuild) {
                 ItemStack container = itemstack.getCraftingRemainingItem();
+                // Which hand actually held the food has to be recorded before shrinking:
+                // returning the container to the selected hotbar slot overwrote whatever
+                // the main hand held when the food came from the off hand.
+                boolean heldOffhand = itemstack == player.getOffhandItem();
+                boolean heldMainhand = itemstack == player.getMainHandItem();
                 itemstack.shrink(1);
                 if (!container.isEmpty()) {
                     if (itemstack.isEmpty()) {
-                        player.getInventory().setItem(player.getInventory().selected, container);
+                        if (heldOffhand) {
+                            player.setItemInHand(InteractionHand.OFF_HAND, container);
+                        } else if (heldMainhand) {
+                            player.setItemInHand(InteractionHand.MAIN_HAND, container);
+                        } else if (!player.getInventory().add(container)) {
+                            player.drop(container, false);
+                        }
                     } else if (!player.getInventory().add(container)) {
                         player.drop(container, false);
                     }

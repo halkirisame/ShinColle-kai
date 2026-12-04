@@ -22,8 +22,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -56,13 +54,6 @@ public class ShipPickItemGoal extends Goal {
     @Override
     public boolean canUse() {
         if (ShipActionGate.blocked(this.ship, ActionKind.MOVEMENT)) return false;
-        AABB box = this.ship.getBoundingBox().inflate(this.pickRange, this.pickRange * 0.5F + 1.0F, this.pickRange * 1.2F);
-        List<ItemEntity> items = this.ship.level().getEntitiesOfClass(ItemEntity.class, box);
-        items = items.stream().filter(this::choosable).toList();
-
-        if (items.isEmpty()) {
-            return false;
-        }
 
         // sitting, riding, disabled, no fuel, crane state active: skip
         // check Flag PickItem
@@ -71,7 +62,18 @@ public class ShipPickItemGoal extends Goal {
         }
 
         // check inventory space
-        return this.ship.getCapaShipInventory().getFirstSlotForItem() >= 0;
+        if (this.ship.getCapaShipInventory().getFirstSlotForItem() < 0) {
+            return false;
+        }
+
+        AABB box = this.ship.getBoundingBox().inflate(this.pickRange, this.pickRange * 0.5F + 1.0F, this.pickRange * 1.2F);
+        List<ItemEntity> items = this.ship.level().getEntitiesOfClass(ItemEntity.class, box);
+        for (int i = 0, n = items.size(); i < n; i++) {
+            if (choosable(items.get(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -207,13 +209,20 @@ public class ShipPickItemGoal extends Goal {
     private ItemEntity getNearbyItemEntity() {
         AABB box = this.ship.getBoundingBox().inflate(this.pickRange, this.pickRange * 0.5F + 1.0F, this.pickRange);
         List<ItemEntity> items = this.ship.level().getEntitiesOfClass(ItemEntity.class, box);
-        items = new ArrayList<>(items.stream().filter(this::choosable).toList());
-
-        if (!items.isEmpty()) {
-            items.sort(Comparator.comparingDouble(this.ship::distanceToSqr));
-            return items.get(0);
+        ItemEntity nearest = null;
+        double bestDistSq = Double.POSITIVE_INFINITY;
+        for (int i = 0, n = items.size(); i < n; i++) {
+            ItemEntity item = items.get(i);
+            if (!choosable(item)) {
+                continue;
+            }
+            double distSq = this.ship.distanceToSqr(item);
+            if (nearest == null || Double.compare(distSq, bestDistSq) < 0) {
+                nearest = item;
+                bestDistSq = distSq;
+            }
         }
-        return null;
+        return nearest;
     }
 
     private void updateShipParms() {
