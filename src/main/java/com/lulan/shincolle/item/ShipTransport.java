@@ -12,6 +12,7 @@ import com.lulan.shincolle.shipdata.ShipDefinitionId;
 import com.lulan.shincolle.utility.TeamHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -115,8 +116,12 @@ final class ShipTransport {
             for (String key : LOCATION_KEYS) data.remove(key);
             float health = data.getFloat("Health");
             ship.load(data);
-            if (ModList.get().isLoaded("curios") && stored.contains("CuriosEquipment", Tag.TAG_LIST)) {
-                ShipCuriosIntegration.loadEquipped(ship, stored.getList("CuriosEquipment", Tag.TAG_COMPOUND));
+            ListTag equipment = stored.getList("CuriosEquipment", Tag.TAG_COMPOUND);
+            if (!equipment.isEmpty() && (!ModList.get().isLoaded("curios")
+                    || equipment.stream().anyMatch(entry -> ItemStack.of((CompoundTag) entry).isEmpty())
+                    || !ShipCuriosIntegration.loadEquippedWithOverflow(ship, equipment).isEmpty())) {
+                ship.invalidateCaps();
+                return "release_failed";
             }
             ship.setUUID(UUID.randomUUID());
             // The first move precedes attribute calculation, just as for a single-net release.

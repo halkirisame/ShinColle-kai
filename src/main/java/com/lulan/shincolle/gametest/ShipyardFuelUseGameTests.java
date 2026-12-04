@@ -35,6 +35,33 @@ public final class ShipyardFuelUseGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = "config_consumers")
+    public static void buildingMarksChunkForSavingBetweenActivityChanges(GameTestHelper helper) {
+        withFuelUse(helper, 1.0, 1.0, () -> {
+            var small = small(helper, 10_000);
+            var large = large(helper, 10_000);
+            tick(helper, small);
+            tick(helper, large);
+            assertMarksChunkForSaving(helper, small.getBlockPos(), () -> tick(helper, small));
+            assertMarksChunkForSaving(helper, large.getBlockPos(), () -> tick(helper, large));
+            helper.assertTrue(small.getPowerConsumed() == 96 && large.getPowerConsumed() == 96,
+                    "Both shipyards must have advanced while already active");
+        });
+        helper.succeed();
+    }
+
+    private static void assertMarksChunkForSaving(GameTestHelper helper, BlockPos pos, Runnable tick) {
+        var chunk = helper.getLevel().getChunkAt(pos);
+        boolean previous = chunk.isUnsaved();
+        try {
+            chunk.setUnsaved(false);
+            tick.run();
+            helper.assertTrue(chunk.isUnsaved(), "A progress and fuel change must mark its chunk for saving");
+        } finally {
+            chunk.setUnsaved(previous);
+        }
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = "config_consumers")
     public static void smallFractionalFuelUseCarriesExactlyAcrossHundredTicks(GameTestHelper helper) {
         withFuelUse(helper, 0.0025, 1.0, () -> {
             var tile = small(helper, 10000);

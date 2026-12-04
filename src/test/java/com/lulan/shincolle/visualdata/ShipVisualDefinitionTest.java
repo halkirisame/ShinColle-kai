@@ -39,6 +39,29 @@ class ShipVisualDefinitionTest {
     }
 
     @Test
+    void appearanceBonesAreOptionalUniqueAndBoundedToSevenInRuntimeAndSchema() throws IOException {
+        var schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(
+                Files.readString(Path.of("docs/schemas/shincolle_kai-ship_visual.schema.json")));
+        var mapper = new ObjectMapper();
+        assertEquals(List.of(), validate(minimum()).appearanceBones());
+        for (String value : List.of("[]", "[\"Case\"]", "[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\"]",
+                "[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\"]", "[\"Case\",\"Case\"]",
+                "[\"\"]", "[1]", "null", "{}")) {
+            var json = minimum();
+            json.add("appearance_bones", JsonParser.parseString(value));
+            boolean valid = List.of("[]", "[\"Case\"]", "[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\"]").contains(value);
+            if (valid) {
+                var visual = validate(json);
+                assertEquals(json.getAsJsonArray("appearance_bones").size(), visual.appearanceBones().size());
+                assertThrows(UnsupportedOperationException.class, () -> visual.appearanceBones().add("bad"));
+            } else {
+                assertThrows(IllegalArgumentException.class, () -> validate(json), value);
+            }
+            assertEquals(valid, schema.validate(mapper.readTree(json.toString())).isEmpty(), value);
+        }
+    }
+
+    @Test
     void defaultsAndOverridesAreImmutableAndRoleBased() {
         var visual = validate(minimum());
         assertEquals(1, visual.scale());

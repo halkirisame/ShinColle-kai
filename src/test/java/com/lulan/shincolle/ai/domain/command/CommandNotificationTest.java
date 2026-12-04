@@ -35,7 +35,7 @@ class CommandNotificationTest {
     }
 
     @Test
-    void reasonsKeepExistingOrderAndAppendSunkWhileIgnoringFuel() {
+    void reasonsKeepExistingOrderAndAppendSunkThenFuel() {
         CommandDispatchResult result = result(
                 rejected(3, 13, CommandRejectReason.SUNK),
                 rejected(2, 12, CommandRejectReason.NOT_FOUND),
@@ -50,7 +50,8 @@ class CommandNotificationTest {
                 new CommandNotification.ReasonCount(CommandRejectReason.OUT_OF_RANGE, 1),
                 new CommandNotification.ReasonCount(CommandRejectReason.OTHER_DIMENSION, 1),
                 new CommandNotification.ReasonCount(CommandRejectReason.NOT_FOUND, 1),
-                new CommandNotification.ReasonCount(CommandRejectReason.SUNK, 1)), summary.reasons());
+                new CommandNotification.ReasonCount(CommandRejectReason.SUNK, 1),
+                new CommandNotification.ReasonCount(CommandRejectReason.NO_FUEL, 1)), summary.reasons());
         assertFalse(summary.noRecipient());
         assertFalse(summary.formationUnsatisfied());
         assertTrue(summary.sunk() != null);
@@ -69,6 +70,18 @@ class CommandNotificationTest {
         assertEquals(List.of(new CommandNotification.ReasonCount(CommandRejectReason.SUNK, 1)),
                 summary.reasons());
         assertEquals(1, summary.sunk().count());
+    }
+
+    @Test
+    void nonFormationCommandCountsOutOfFuelShips() {
+        CommandNotification.Summary summary = CommandNotification.summarize(result(
+                rejected(0, 10, CommandRejectReason.NO_FUEL),
+                rejected(1, 11, CommandRejectReason.NO_FUEL)), List.of());
+
+        assertEquals(List.of(new CommandNotification.ReasonCount(CommandRejectReason.NO_FUEL, 2)),
+                summary.reasons());
+        assertFalse(summary.noRecipient());
+        assertFalse(summary.formationUnsatisfied());
     }
 
     private static CommandDispatchResult result(RejectedEntry... entries) {

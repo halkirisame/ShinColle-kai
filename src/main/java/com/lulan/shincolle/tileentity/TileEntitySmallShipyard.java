@@ -622,6 +622,8 @@ public class TileEntitySmallShipyard extends BasicTileInventory implements MenuP
 
         decrFluidFuel();
 
+        int previousProgress = powerConsumed;
+        int previousFuel = powerRemained;
         // Process building
         if (canBuild()) {
             int instantSlot = findInstantConstructionSlot();
@@ -668,6 +670,8 @@ public class TileEntitySmallShipyard extends BasicTileInventory implements MenuP
         if (sendUpdate || syncTime > 12000) {
             syncTime = 0;
             setChanged();
+        } else if (powerConsumed != previousProgress || powerRemained != previousFuel) {
+            level.blockEntityChanged(worldPosition);
         }
     }
 
@@ -725,7 +729,7 @@ public class TileEntitySmallShipyard extends BasicTileInventory implements MenuP
 
     private boolean recycleShipSpawnEgg(ItemStack stack) {
         if (ShipSpawnEgg.isSavedEgg(stack)) return false;
-        ItemStack[] recycledItems = ShipCalc.getKaitaiItems(ShipSpawnEgg.getShipClass(stack));
+        ItemStack[] recycledItems = ShipCalc.getKaitaiItems(ShipSpawnEgg.getRecycleId(stack), level.random);
         ResourceAmount totalAmount = ResourceAmount.ZERO;
         try {
             for (ItemStack recycled : recycledItems) {

@@ -375,7 +375,15 @@ public final class ShipSupportAbilitiesGameTests {
     }
 
     private static void ready(GameTestHelper helper, Runnable verification) {
-        GameTestEntities.whenPositionsTicking(helper, verification, ORIGIN, new Vec3(-2, 3, -2), new Vec3(24, 3, 2));
+        GameTestEntities.whenPositionsTicking(helper, () -> {
+            double scale = ConfigHandler.grudgeConsumptionScale;
+            try {
+                ConfigHandler.grudgeConsumptionScale = 1D;
+                verification.run();
+            } finally {
+                ConfigHandler.grudgeConsumptionScale = scale;
+            }
+        }, ORIGIN, new Vec3(-2, 3, -2), new Vec3(24, 3, 2));
     }
 
     private static int period(HealingProfile profile) {

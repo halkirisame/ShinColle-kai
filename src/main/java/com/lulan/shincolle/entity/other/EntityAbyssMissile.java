@@ -11,20 +11,25 @@ import com.lulan.shincolle.equip.ShipOnHitEffects;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModSounds;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.reference.Reference;
 import com.lulan.shincolle.reference.unitclass.Attrs;
 import com.lulan.shincolle.utility.CombatHelper;
 import com.lulan.shincolle.utility.ParticleHelper;
 import com.lulan.shincolle.utility.TeamHelper;
+import com.lulan.shincolle.utility.TargetHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.ClipContext;
@@ -57,6 +62,8 @@ import java.util.List;
  */
 public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs, IShipCustomTexture,
         IShipFlyable, IShipProjectile, IEntityAdditionalSpawnData {
+    private static final ResourceKey<DamageType> SHIP_SPLASH = ResourceKey.create(Registries.DAMAGE_TYPE,
+            ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "ship_splash"));
 
     public int moveType;
     public int life;
@@ -74,6 +81,9 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
     protected Attrs attrs;
     protected int type;
     private boolean impacting;
+    private Vec3 launchAim = Vec3.ZERO;
+    private boolean torpedoEnteredLiquid;
+    private int torpedoStartDelay;
     private ProjectileTrailDelay trailDelay = ProjectileTrailDelay.NONE;
     private java.util.Optional<LaunchCombatSnapshot> launchCombat = java.util.Optional.empty();
 
@@ -181,6 +191,7 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
     }
 
     private void initTargetTrajectory(double tarX, float tarY, double tarZ, float addHeight) {
+        this.launchAim = new Vec3(tarX, tarY, tarZ);
         // calc direction vector to target
         double dx = tarX - this.getX();
         double dy = tarY - this.getY();
@@ -438,9 +449,29 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
                 }
                 break;
             case 2: // torpedo
-                this.velX *= 0.85D;
-                this.velY += this.accY1;
-                this.velZ *= 0.85D;
+                if (!this.level().isClientSide() && this.torpedoEnteredLiquid) {
+                    if (this.torpedoStartDelay >= 0) {
+                        if (--this.torpedoStartDelay < 0) {
+                            Vec3 velocity = this.launchAim.subtract(this.position()).normalize().scale(this.vel0 * 0.25D);
+                            this.velX = velocity.x;
+                            this.velY = Math.min(0.003D, velocity.y);
+                            this.velZ = velocity.z;
+                        }
+                    } else if (this.velX * this.velX + this.velY * this.velY + this.velZ * this.velZ < 2D) {
+                        this.velX *= this.accY2;
+                        this.velY *= this.accY2;
+                        this.velZ *= this.accY2;
+                    }
+                } else {
+                    this.velX *= 0.85D;
+                    this.velY += this.accY1;
+                    this.velZ *= 0.85D;
+                    if (!this.level().isClientSide() && com.lulan.shincolle.utility.BlockHelper.checkBlockIsLiquid(
+                            this.level().getBlockState(this.blockPosition()))) {
+                        this.torpedoEnteredLiquid = true;
+                        this.torpedoStartDelay = 3;
+                    }
+                }
                 break;
             case 3: // direct with gravity
                 this.velY += this.accY1;
@@ -475,7 +506,7 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
             List<Entity> hitList = this.level().getEntities(this, aoeBox);
 
             for (Entity ent : hitList) {
-                if (ent.isPickable() && isNotHost(ent)) {
+                if (ent.isPickable() && isNotHost(ent) && !TargetHelper.isEntityInvulnerable(ent)) {
                     // recompute from base each iteration, matching upstream
                     float dmg = this.attrs.getAttackDamage();
 
@@ -508,12 +539,15 @@ public class EntityAbyssMissile extends Entity implements IShipOwner, IShipAttrs
                     // they must NOT be applied again here.
                     if (this.hostEntity != null) {
                         boolean isTargetHurt = ent.hurt(
-                                new DamageSource(this.damageSources().mobAttack(this.hostEntity).typeHolder(),
+                                new DamageSource(this.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                                        .getHolderOrThrow(SHIP_SPLASH),
                                         this, this.hostEntity), dmg);
                         com.lulan.shincolle.utility.LogHelper.debug("DEBUG: heavy impact: " + this.hostEntity
                                 + " -> " + ent + " dmg=" + dmg + " hurtAccepted=" + isTargetHurt);
                         if (isTargetHurt && !isSameOwner(ent)) {
-                            ShipOnHitEffects.dispatch(this.hostEntity, ent, dmg, this.effectMap);
+                            LivingEntity effectHost = this.hostEntity instanceof BasicEntityAirplane airplane
+                                    && airplane.getHost() instanceof LivingEntity mother ? mother : this.hostEntity;
+                            ShipOnHitEffects.dispatch(effectHost, ent, dmg, this.effectMap);
                         }
                     }
                 }

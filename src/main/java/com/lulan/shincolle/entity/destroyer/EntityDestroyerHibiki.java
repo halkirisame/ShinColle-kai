@@ -8,6 +8,8 @@ import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
 
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -18,8 +20,6 @@ import net.minecraft.world.level.Level;
  * model state: 0:cannon, 1:armor, 2:hat1, 3:hat2, 4:hat3
  */
 public class EntityDestroyerHibiki extends BasicEntityShipSmall implements IShipRiderType {
-
-    private int riderType;
 
     public EntityDestroyerHibiki(EntityType<? extends EntityDestroyerHibiki> type, Level level) {
         super(type, level);
@@ -53,12 +53,40 @@ public class EntityDestroyerHibiki extends BasicEntityShipSmall implements IShip
 
     @Override
     public int getRiderType() {
-        return this.riderType;
+        return DivisionSixRiding.riderType(this);
     }
 
     @Override
     public void setRiderType(int type) {
-        this.riderType = type;
+    }
+
+    @Override
+    public int getRidingState() {
+        return getRiderType() > 1 ? 2 : getRiderType() == 1 ? 1 : 0;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        Entity vehicle = this.getVehicle();
+        boolean accepted = super.hurt(source, amount);
+        if (accepted && !this.level().isClientSide()) DivisionSixRiding.dismount(this, vehicle);
+        return accepted;
+    }
+
+    @Override
+    public void setStateFlag(int id, boolean value) {
+        super.setStateFlag(id, value);
+        if (id == ID.F.NoFuel && value && !this.level().isClientSide()) {
+            DivisionSixRiding.dismount(this, this.getVehicle());
+        }
+    }
+
+    @Override
+    public void setStateMinor(int id, int value) {
+        super.setStateMinor(id, value);
+        if (id == ID.M.CraneState && this.getStateMinor(id) > 0 && !this.level().isClientSide()) {
+            DivisionSixRiding.dismount(this, this.getVehicle());
+        }
     }
 
     @Override
@@ -81,6 +109,7 @@ public class EntityDestroyerHibiki extends BasicEntityShipSmall implements IShip
     @Override
     public void aiStep() {
         super.aiStep();
+        DivisionSixRiding.tick(this);
 
         if (!this.level().isClientSide()) {
             if (this.tickCount % 128 == 0) {

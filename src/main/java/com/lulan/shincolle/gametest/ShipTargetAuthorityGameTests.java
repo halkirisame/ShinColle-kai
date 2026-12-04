@@ -252,6 +252,8 @@ public final class ShipTargetAuthorityGameTests {
                 });
                 helper.runAfterDelay(88, () -> {
                     try {
+                        helper.assertTrue(ship.getAttrs().getAttackRange() == 32F,
+                                "Hostile range fixture must survive periodic attribute rebuilding");
                         helper.assertTrue(!missile.isAlive(), "Hostile did not shoot down the missile");
                         helper.assertTrue(ship.getEntityTarget() == survivor[0],
                                 "Hostile did not acquire another target after the missile was destroyed");
@@ -372,13 +374,15 @@ public final class ShipTargetAuthorityGameTests {
             try {
                 TestAuthorityCarrier carrier = entities.add(new TestAuthorityCarrier(
                         ModEntities.CV_AKAGI_MOB.get(), helper.getLevel()));
+                carrier.calcShipAttributes(31, false);
                 carrier.setNoAi(true);
                 carrier.setStateFlag(ID.F.NoFuel, false);
                 carrier.setStateFlag(ID.F.AtkType_AirLight, false);
                 carrier.setStateFlag(ID.F.AtkType_AirHeavy, true);
                 carrier.setStateFlag(ID.F.UseAirHeavy, true);
                 carrier.setAmmoHeavy(1000);
-                carrier.getAttrs().setAttrsBuffed(ID.Attrs.HIT, 32F);
+                carrier.getAttrs().setAttrsRaw(ID.Attrs.HIT, 32F);
+                carrier.calcShipAttributes(8, false);
                 add(helper, carrier, 1D);
                 EntityAbyssMissile missile = missile(helper, entities, carrier, 14D, 7114);
                 carrier.setNoAi(false);
@@ -387,6 +391,8 @@ public final class ShipTargetAuthorityGameTests {
                         "Carrier did not lock the missile"));
                 helper.runAfterDelay(42, () -> {
                     try {
+                        helper.assertTrue(carrier.getAttrs().getAttackRange() == 32F,
+                                "Carrier range fixture must survive periodic attribute rebuilding");
                         List<BasicEntityAirplane> planes = helper.getLevel().getEntitiesOfClass(
                                 BasicEntityAirplane.class, carrier.getBoundingBox().inflate(20D));
                         helper.assertTrue(!planes.isEmpty(), "Carrier did not launch aircraft for missile lock");
@@ -802,6 +808,7 @@ public final class ShipTargetAuthorityGameTests {
     }
 
     private static void prepareHostileAttacker(BasicEntityShipHostile ship) {
+        ship.calcShipAttributes(31, false);
         ship.setNoAi(true);
         ship.setStateFlag(ID.F.NoFuel, false);
         ship.setStateFlag(ID.F.AtkType_Light, true);
@@ -810,10 +817,11 @@ public final class ShipTargetAuthorityGameTests {
         ship.setStateFlag(ID.F.UseAmmoHeavy, false);
         ship.setStateMinor(ID.M.NumGrudge, 100_000);
         ship.setAmmoLight(1_000);
-        ship.getAttrs().setAttrsBuffed(ID.Attrs.ATK_L, 20F);
-        ship.getAttrs().setAttrsBuffed(ID.Attrs.HIT, 32F);
-        ship.getAttrs().setAttrsBuffed(ID.Attrs.MISS, 1F);
-        ship.getAttrs().setAttrsBuffed(ID.Attrs.MOV, 0F);
+        ship.getAttrs().setAttrsRaw(ID.Attrs.ATK_L, 20F);
+        ship.getAttrs().setAttrsRaw(ID.Attrs.HIT, 32F);
+        ship.getAttrs().setAttrsRaw(ID.Attrs.MISS, 1F);
+        ship.getAttrs().setAttrsRaw(ID.Attrs.MOV, 0F);
+        ship.calcShipAttributes(8, false);
     }
 
     private static void rebuildAuthority(Mob ship) {

@@ -1,5 +1,6 @@
 package com.lulan.shincolle.crafting;
 
+import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModItems;
 import com.lulan.shincolle.item.GenericShipSpawnEgg;
 import com.lulan.shincolle.reference.ID;
@@ -11,6 +12,7 @@ import com.lulan.shincolle.utility.LogHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -190,48 +192,58 @@ public class ShipCalc {
      * Get kaitai (disassembly) items for a ship class.
      * Returns 4 ItemStacks of resources based on ship type.
      */
-    public static ItemStack[] getKaitaiItems(int shipClass) {
-        RandomSource rand = RandomSource.create();
+    public static ItemStack[] getKaitaiItems(int recycleId, RandomSource random) {
         ItemStack[] amount = new ItemStack[4];
-
-        // base amounts vary by ship class rarity
-        int base;
-        if (shipClass <= 0) {
-            // special eggs
-            base = shipClass == -2 ? 10 : 90;
-        } else if (isLargeShip(shipClass)) {
-            base = 40;
-        } else {
-            base = 20;
+        int base = 12;
+        int spread = 8;
+        boolean compressed = false;
+        switch (recycleId) {
+            case -2 -> base = 10;
+            case -1 -> base = 90;
+            case ID.ShipClass.CVWO, ID.ShipClass.BBRU, ID.ShipClass.BBTA, ID.ShipClass.BBRE,
+                 ID.ShipClass.CVHime, ID.ShipClass.AirfieldHime, ID.ShipClass.ArmoredCVHime,
+                 ID.ShipClass.AnchorageHime, ID.ShipClass.HarbourWD, ID.ShipClass.AnchorageWD,
+                 ID.ShipClass.BBHime, ID.ShipClass.DDHime, ID.ShipClass.HarbourHime,
+                 ID.ShipClass.IsolatedHime, ID.ShipClass.MidwayHime, ID.ShipClass.NorthernHime,
+                 ID.ShipClass.SouthernHime, ID.ShipClass.CVWD, ID.ShipClass.CLDemon,
+                 ID.ShipClass.BBWD, ID.ShipClass.STHime, ID.ShipClass.AirdefenseHime,
+                 ID.ShipClass.PTImp, ID.ShipClass.CLHime, ID.ShipClass.SSHime, ID.ShipClass.DDWD,
+                 ID.ShipClass.CAHime, ID.ShipClass.SupplyDepotHime, ID.ShipClass.SSNH -> {
+                compressed = true;
+                base = ConfigHandler.easyMode() ? 1 : 10;
+                spread = ConfigHandler.easyMode() ? 0 : 3;
+            }
+            case ID.ShipClass.SSU511, ID.ShipClass.SSRo500, ID.ShipClass.DDAkatsuki,
+                 ID.ShipClass.DDHibiki, ID.ShipClass.DDIkazuchi, ID.ShipClass.DDInazuma,
+                 ID.ShipClass.DDShimakaze, ID.ShipClass.Raiden -> {
+                base = ConfigHandler.recycleSmall();
+                spread = (int) (base * 0.25F) + 1;
+            }
+            case ID.ShipClass.CAAtago, ID.ShipClass.CATakao,
+                 ID.ShipClass.CLTenryuu, ID.ShipClass.CLTatsuta -> {
+                compressed = true;
+                base = ConfigHandler.recycleLarge();
+                spread = (int) (base * 0.25F) + 1;
+            }
+            case ID.ShipClass.BBKongou, ID.ShipClass.BBHiei, ID.ShipClass.BBHaruna,
+                 ID.ShipClass.BBKirishima, ID.ShipClass.BBNagato, ID.ShipClass.BBYamato,
+                 ID.ShipClass.CVKaga, ID.ShipClass.CVAkagi -> {
+                compressed = true;
+                base = ConfigHandler.recycleLarge();
+                spread = base + 1;
+            }
+            default -> {
+            }
         }
-
-        amount[0] = new ItemStack(ModItems.GRUDGE.get(), base + rand.nextInt(8));
-        amount[1] = new ItemStack(ModItems.ABYSS_METAL.get(), base + rand.nextInt(8));
-        amount[2] = new ItemStack(ModItems.AMMO.get(), base + rand.nextInt(8));
-        amount[3] = new ItemStack(ModItems.POLYMETAL_NODULE.get(), base + rand.nextInt(8));
-
+        var items = compressed
+                ? new Item[]{ModItems.GRUDGE_BLOCK_ITEM.get(),
+                    ModItems.ABYSSIUM_BLOCK_ITEM.get(), ModItems.AMMO_1.get(), ModItems.POLYMETAL_BLOCK_ITEM.get()}
+                : new Item[]{ModItems.GRUDGE.get(),
+                    ModItems.ABYSS_METAL.get(), ModItems.AMMO.get(), ModItems.POLYMETAL_NODULE.get()};
+        for (int i = 0; i < amount.length; i++) {
+            int count = base + (spread == 0 ? 0 : random.nextInt(spread));
+            amount[i] = count == 0 ? ItemStack.EMPTY : new ItemStack(items[i], count);
+        }
         return amount;
-    }
-
-    /**
-     * Check if ship class is a large ship type
-     */
-    private static boolean isLargeShip(int shipClass) {
-        return switch (shipClass) {
-            // Abyssal small ships (destroyers, light cruisers, cruisers, light carrier,
-            // transport, subs)
-            // Friendly small ships (DD, SS)
-            // Friendly light/heavy cruisers (in small construction table)
-            // Abyssal destroyers (later additions)
-            case ID.ShipClass.DDI, ID.ShipClass.DDRO, ID.ShipClass.DDHA, ID.ShipClass.DDNI, ID.ShipClass.CLHO,
-                 ID.ShipClass.CLHE, ID.ShipClass.CLTO, ID.ShipClass.CLTSU, ID.ShipClass.CLTCHI, ID.ShipClass.CARI,
-                 ID.ShipClass.CANE, ID.ShipClass.CVLNU, ID.ShipClass.APWA, ID.ShipClass.SSKA, ID.ShipClass.SSYO,
-                 ID.ShipClass.SSSO, ID.ShipClass.DDShimakaze, ID.ShipClass.DDAkatsuki, ID.ShipClass.DDHibiki,
-                 ID.ShipClass.DDIkazuchi, ID.ShipClass.DDInazuma, ID.ShipClass.SSU511, ID.ShipClass.SSRo500,
-                 ID.ShipClass.Raiden, ID.ShipClass.CLTenryuu, ID.ShipClass.CLTatsuta, ID.ShipClass.CAAtago,
-                 ID.ShipClass.CATakao, ID.ShipClass.DDNA, ID.ShipClass.DDAH -> false;
-            // Everything else is large: BB, CV, CL, CA (friendly), all himes/bosses/demons
-            default -> true;
-        };
     }
 }

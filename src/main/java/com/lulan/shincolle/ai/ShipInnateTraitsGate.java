@@ -4,24 +4,24 @@ import com.lulan.shincolle.ai.domain.combat.WeaponChannel;
 import com.lulan.shincolle.ai.domain.traits.ShipInnateTraits;
 import com.lulan.shincolle.ai.domain.traits.ShipInnateTraits.Profile;
 import com.lulan.shincolle.capability.CapaTeitoku;
-import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.GenericShipEntity;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.server.ServerDataManager;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /** Observes identity, effective authority and saved fleet membership only at bonus consumption. */
 public final class ShipInnateTraitsGate {
+    private static final String KASHIMA_ID = "shincolle_kai:kashima";
+
     private ShipInnateTraitsGate() { }
 
     public static Profile profile(Entity entity) {
         if (!(entity instanceof GenericShipEntity ship)) return Profile.NONE;
         Profile known = switch (ship.getShipId()) {
-            case "shincolle_kai:kashima" -> Profile.KASHIMA;
+            case KASHIMA_ID -> Profile.KASHIMA;
             case "shincolle_kai:yukikaze" -> Profile.YUKIKAZE;
             default -> Profile.NONE;
         };
@@ -33,14 +33,19 @@ public final class ShipInnateTraitsGate {
         return profile(entity).postAttackDelay(channel, delay);
     }
 
+    public static void prefetchTrainingFleet(GenericShipEntity ship) {
+        if (ship.level() instanceof ServerLevel && !ship.definitionState().dormant()
+                && KASHIMA_ID.equals(ship.getShipId())) {
+            ServerDataManager.prefetchFleetRoster(ship.getOwnerUUID());
+        }
+    }
+
     public static boolean trainingSupported(BasicEntityShip receiver) {
         if (!(receiver.level() instanceof ServerLevel level) || !receiver.isAlive()
                 || level.getEntity(receiver.getUUID()) != receiver
                 || ConfigHandler.shipAiTargetAuthority() != ConfigHandler.ShipAiTargetAuthority.NEW) return false;
         if (supports(receiver, receiver, level, false)) return true;
-        ServerPlayer owner = ServerDataManager.getPlayerByUID(receiver.getPlayerUID());
-        if (owner == null || !owner.getUUID().equals(receiver.getOwnerUUID())) return false;
-        CapaTeitoku capa = owner.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        CapaTeitoku capa = ServerDataManager.getFleetRoster(receiver.getOwnerUUID(), receiver.getPlayerUID());
         if (capa == null) return false;
         // Resolve only the finite slots of every saved fleet that contains the recipient UID.
         for (int team = 0; team < CapaTeitoku.TEAM_NUM; team++) {

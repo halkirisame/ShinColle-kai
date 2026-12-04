@@ -116,6 +116,14 @@ public class ShipSpawnEgg extends BasicItem {
         return tag != null && (tag.contains(TAG_SHIP_CLASS) || tag.contains(TAG_SHIP_TYPE));
     }
 
+    public static int getRecycleId(ItemStack stack) {
+        if (hasSpecificShipClassTag(stack.getTag())) {
+            int shipClass = getShipClass(stack);
+            return shipClass >= MOB_OFFSET ? shipClass - MOB_OFFSET : shipClass;
+        }
+        return stack.hasTag() && stack.getTag().getByte("BuildType") == 1 ? -1 : -2;
+    }
+
     /**
      * Set the ship class on an ItemStack's NBT
      */

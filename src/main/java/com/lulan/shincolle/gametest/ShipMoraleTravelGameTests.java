@@ -392,7 +392,7 @@ public final class ShipMoraleTravelGameTests {
 
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = "morale_travel", timeoutTicks = 200)
     public static void emptyFuelSkipsPeriodicMoraleRecovery(GameTestHelper helper) {
-        GameTestEntities.whenPositionsTicking(helper, () -> {
+        GameTestEntities.whenPositionsTicking(helper, () -> withMoveCoefficient(helper, 3, () -> {
             try (GameTestEntities entities = GameTestEntities.open(helper)) {
                 for (boolean alreadyEmpty : new boolean[]{false, true}) {
                     TestShip ship = periodicShip(helper, entities);
@@ -411,7 +411,7 @@ public final class ShipMoraleTravelGameTests {
                 }
                 helper.succeed();
             }
-        }, SPAWN);
+        }), SPAWN);
     }
 
     @GameTest(template = "arena", batch = "morale_travel", timeoutTicks = 200)
@@ -566,12 +566,15 @@ public final class ShipMoraleTravelGameTests {
 
     private static void withMoveCoefficient(GameTestHelper helper, int value, Runnable body) {
         int old = ConfigHandler.consumeGrudgeAction[ID.ShipConsume.Move];
+        double scale = ConfigHandler.grudgeConsumptionScale;
         try {
+            ConfigHandler.grudgeConsumptionScale = 1D;
             ConfigHandler.consumeGrudgeAction[ID.ShipConsume.Move] = value;
             helper.assertTrue(ConfigHandler.consumeGrudgeAction[ID.ShipConsume.Move] == value, "Move coefficient ignored");
             body.run();
         } finally {
             ConfigHandler.consumeGrudgeAction[ID.ShipConsume.Move] = old;
+            ConfigHandler.grudgeConsumptionScale = scale;
         }
     }
 

@@ -7,9 +7,16 @@ import com.lulan.shincolle.entity.BasicEntityShipCV;
 import com.lulan.shincolle.entity.ShipInnateAttackEffects;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.utility.CombatHelper;
+import com.lulan.shincolle.utility.TargetHelper;
+import com.lulan.shincolle.utility.TeamHelper;
+import com.lulan.shincolle.network.ModNetworking;
+import com.lulan.shincolle.network.ParticlePacketRoute;
+import com.lulan.shincolle.network.S2CSpawnParticlePacket;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
@@ -79,6 +86,27 @@ public class EntityBattleshipRe extends BasicEntityShipCV {
 
         // pick item
         this.goalSelector.addGoal(20, new ShipPickItemGoal(this, 4.0F));
+    }
+
+    @Override
+    public void applyAttackPostMotion(int type, Entity target, boolean isTargetHurt, float atk) {
+        if (type != 1 || !isTargetHurt) return;
+        int remaining = (int) (this.getLevel() * 0.05F);
+        for (Entity candidate : this.level().getEntities(this, target.getBoundingBox().inflate(3.5D))) {
+            if (remaining <= 0) break;
+            if (candidate == target || !candidate.isPickable() || TargetHelper.isEntityInvulnerable(candidate)
+                    || TeamHelper.checkSameOwner(this, candidate)) continue;
+            float damage = CombatHelper.applyCombatRateToDamage(this, candidate, true, 3F, atk * 0.2F);
+            damage = CombatHelper.applyDamageReduceOnPlayer(candidate, damage);
+            if (!TeamHelper.doFriendlyFire(this, candidate) || damage <= 0F) continue;
+            remaining--;
+            candidate.hurt(this.damageSources().mobAttack(this), damage);
+            ModNetworking.sendToAllTracking(S2CSpawnParticlePacket.targetParameters(
+                    ParticlePacketRoute.PURPLE_BEAM_TYPE, target.getId(), candidate.getId(),
+                    target.getBbHeight() * 0.5D, 0.025D, 0.008D), this);
+            candidate.playSound(this.getCustomSound(1, this), (float) ConfigHandler.volumeAttack(), 1F);
+            applyParticleAtTarget(1, candidate);
+        }
     }
 
     @Override

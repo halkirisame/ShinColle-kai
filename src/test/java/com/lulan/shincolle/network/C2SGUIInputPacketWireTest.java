@@ -54,6 +54,21 @@ class C2SGUIInputPacketWireTest {
     }
 
     @Test
+    void opToolEntityIdSurvivesTheWire() {
+        int[] values = {7139};
+        C2SGUIInputPacket received = roundTrip(C2SGUIInputPacket.SetUnatkClass, values);
+        assertEquals(C2SGUIInputPacket.SetUnatkClass, received.getType());
+        assertArrayEquals(values, received.getValues());
+    }
+
+    @Test
+    void opToolListRequestSurvivesTheWireWithoutValues() {
+        C2SGUIInputPacket received = roundTrip(C2SGUIInputPacket.ShowUnatkClass, new int[0]);
+        assertEquals(C2SGUIInputPacket.ShowUnatkClass, received.getType());
+        assertArrayEquals(new int[0], received.getValues());
+    }
+
+    @Test
     void shortCommandsSurviveTheWire() {
         int[] values = {42, 0, 3};
         C2SGUIInputPacket received = roundTrip(C2SGUIInputPacket.SetSelect, values);

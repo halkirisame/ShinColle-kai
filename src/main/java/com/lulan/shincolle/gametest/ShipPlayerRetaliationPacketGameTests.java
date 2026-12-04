@@ -1,6 +1,7 @@
 package com.lulan.shincolle.gametest;
 
 import com.lulan.shincolle.capability.CapaTeitoku;
+import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.network.S2CEntitySyncPacket;
@@ -80,7 +81,7 @@ public final class ShipPlayerRetaliationPacketGameTests {
                 helper.assertTrue(encoded.readByte() == (full ? S2CGUISyncPacket.SyncPlayerProp
                         : S2CGUISyncPacket.SyncPlayerProp_Misc), "Wrong GUI packet type");
                 int length = encoded.readVarInt();
-                helper.assertTrue(length == (full ? 128 : 38), "Wrong GUI payload length: " + length);
+                helper.assertTrue(length == (full ? 148 : 58), "Wrong GUI payload length: " + length);
                 payload = new FriendlyByteBuf(Unpooled.wrappedBuffer(encoded.readByteArray(length)));
                 helper.assertTrue(payload.readBoolean() && !payload.readBoolean() && payload.readBoolean()
                                 && payload.readBoolean() && payload.readInt() == 3 && payload.readInt() == 7
@@ -93,6 +94,9 @@ public final class ShipPlayerRetaliationPacketGameTests {
                 for (int team = 0; team < CapaTeitoku.TEAM_NUM; team++) {
                     helper.assertTrue(payload.readByte() == capa.getShipGuiRangeStage(team),
                             "Wrong fleet GUI range offset: " + team);
+                }
+                for (int ability : ConfigHandler.ringAbility) {
+                    helper.assertTrue(payload.readInt() == ability, "Ring settings offset shifted");
                 }
                 if (full) {
                     for (int team = 0; team < CapaTeitoku.TEAM_NUM; team++) {

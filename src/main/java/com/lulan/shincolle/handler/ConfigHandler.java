@@ -47,6 +47,8 @@ public class ConfigHandler {
     // ========== Cached values for backward compatibility ==========
     /** EasyMode, synchronized from common config. */
     public static volatile boolean easyMode;
+    public static volatile int recycleSmall = 20;
+    public static volatile int recycleLarge = 20;
     /** Absolute and married ship level cap, synchronized from common config. */
     public static volatile int maxLevel = ShipLevelRules.DEFAULT_ABSOLUTE_CAP;
     /** Unmarried ship level cap, synchronized from common config. */
@@ -101,6 +103,7 @@ public class ConfigHandler {
      * Grudge consumption per action: LAtk, HAtk, LAir, HAir, moving
      */
     public static int[] consumeGrudgeAction = new int[]{4, 8, 6, 12, 3};
+    public static double grudgeConsumptionScale = 0.5D;
     /**
      * Grudge consumption per task: cook, fish, mine, craft
      */
@@ -129,6 +132,7 @@ public class ConfigHandler {
      * Ring ability related to married number: breath, fly, dig, fog, immune fire
      */
     public static int[] ringAbility = new int[]{0, 6, 30, 20, 12};
+    public static volatile int[] syncedRingAbility;
     /**
      * Fishing time: base, random (ticks)
      */
@@ -232,6 +236,8 @@ public class ConfigHandler {
     public static synchronized void syncConfig() {
         CONFIG_RELOAD_TEST_BARRIER.awaitReload();
         easyMode = COMMON.easyMode.get();
+        recycleSmall = COMMON.recycleSmall.get();
+        recycleLarge = COMMON.recycleLarge.get();
         maxLevel = COMMON.maxLevel.get();
         maxLevelUnmarried = COMMON.maxLevelUnmarried.get();
         modernLimit = COMMON.attrsLimitModernization.get();
@@ -255,6 +261,7 @@ public class ConfigHandler {
         syncIntArray(consumeAmmoShip, COMMON.consumeAmmoShipConfig.get());
         syncIntArray(consumeGrudgeShip, COMMON.consumeGrudgeShipConfig.get());
         syncIntArray(consumeGrudgeAction, COMMON.consumeGrudgeActionConfig.get());
+        grudgeConsumptionScale = COMMON.grudgeConsumptionScale.get();
         syncIntArray(consumeGrudgeTask, COMMON.consumeGrudgeTaskConfig.get());
         syncIntArray(baseAttackSpeed, COMMON.baseAttackSpeedConfig.get());
         syncIntArray(fixedAttackDelay, COMMON.fixedAttackDelayConfig.get());
@@ -348,6 +355,16 @@ public class ConfigHandler {
         return easyMode;
     }
 
+    public static int ringAbility(boolean clientSide, int index) {
+        if (!clientSide) return ringAbility[index];
+        int[] abilities = syncedRingAbility;
+        if (abilities == null) {
+            abilities = ringAbility.clone();
+            syncedRingAbility = abilities;
+        }
+        return abilities[index];
+    }
+
     public static boolean friendlyFire() {
         return friendlyFire;
     }
@@ -434,11 +451,11 @@ public class ConfigHandler {
     }
 
     public static int recycleSmall() {
-        return COMMON.recycleSmall.get();
+        return recycleSmall;
     }
 
     public static int recycleLarge() {
-        return COMMON.recycleLarge.get();
+        return recycleLarge;
     }
 
     public static int radarUpdate() {
@@ -649,6 +666,7 @@ public class ConfigHandler {
         public final ConfigValue<List<? extends Integer>> consumeAmmoShipConfig;
         public final ConfigValue<List<? extends Integer>> consumeGrudgeShipConfig;
         public final ConfigValue<List<? extends Integer>> consumeGrudgeActionConfig;
+        public final DoubleValue grudgeConsumptionScale;
         public final ConfigValue<List<? extends Integer>> consumeGrudgeTaskConfig;
         public final ConfigValue<List<? extends Integer>> baseAttackSpeedConfig;
         public final ConfigValue<List<? extends Integer>> fixedAttackDelayConfig;
@@ -1051,6 +1069,13 @@ public class ConfigHandler {
                     .defineList("consumeGrudgeAction",
                             Arrays.asList(4, 8, 6, 12, 3),
                             e -> e instanceof Integer);
+
+            grudgeConsumptionScale = builder
+                    .comment("Friendly ship grudge consumption multiplier (default 0.5). "
+                            + "Standing ships use the original amount at 1.0. "
+                            + "Sitting ships never pay periodic idle or movement costs, regardless of this multiplier. "
+                            + "Refueling amounts are unchanged.")
+                    .defineInRange("grudgeConsumptionScale", 0.5D, 0.0D, 10.0D);
 
             consumeGrudgeTaskConfig = builder
                     .comment("Grudge consumption per task: [cooking, fishing, mining, crafting]")

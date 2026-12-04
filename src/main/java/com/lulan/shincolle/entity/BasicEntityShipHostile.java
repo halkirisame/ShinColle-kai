@@ -14,6 +14,7 @@ import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.init.ModItems;
 import com.lulan.shincolle.init.ModSounds;
+import com.lulan.shincolle.item.HostileEggLifetime;
 import com.lulan.shincolle.item.ShipSpawnEgg;
 import com.lulan.shincolle.network.ModNetworking;
 import com.lulan.shincolle.network.S2CAttackAnimationPacket;
@@ -227,7 +228,10 @@ public abstract class BasicEntityShipHostile extends Mob
         ItemStack egg = this.getDropEgg();
         if (!egg.isEmpty()) {
             this.setStateFlag(ID.F.CanDrop, false);
-            this.spawnAtLocation(egg);
+            var drop = this.spawnAtLocation(egg);
+            if (drop != null) {
+                HostileEggLifetime.apply(drop, ConfigHandler.despawnEgg());
+            }
         }
     }
 
@@ -597,6 +601,12 @@ public abstract class BasicEntityShipHostile extends Mob
         }
         if (!this.level().isClientSide() && (this.tickCount & 15) == 0) {
             this.refreshBuffMap();
+            if (this.isAlive()) {
+                this.calcShipAttributes(8, false);
+                if ((this.tickCount & 31) == 0) {
+                    BuffHelper.applyBuffOnTicks(this);
+                }
+            }
         }
 
         // Boss bar display must remain live even when ship AI is globally paused.
@@ -702,6 +712,9 @@ public abstract class BasicEntityShipHostile extends Mob
             }
             if ((flag & 2) == 2) {
                 this.calcShipAttributesAddEquip();
+            }
+            if ((flag & 8) == 8) {
+                BuffHelper.updateBuffPotion(this);
             }
             BuffHelper.applyBuffOnAttrs(this);
             this.calcShipAttributesAdd();

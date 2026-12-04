@@ -234,13 +234,16 @@ public final class GoalSelectorRebuildGameTests {
         TestContext context = TestContext.open(helper);
         try {
             BasicEntityShipHostile ship = hostile(helper, context.entities, new Vec3(1.5D, 2D, 1.5D), false);
-            ship.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0D);
+            ship.getAttrs().setAttrsRaw(ID.Attrs.MOV, 0F);
+            ship.calcShipAttributes(8, false);
             Zombie first = zombie(helper, context.entities, new Vec3(3.0D, 2D, 1.5D));
             Zombie second = zombie(helper, context.entities, new Vec3(1.5D, 2D, 3.0D));
             WrappedGoal[] removed = {null};
 
             helper.runAtTickTime(30, () -> runStage(context, () -> queueRevenge(ship, first)));
             helper.runAtTickTime(50, () -> runStage(context, () -> {
+                helper.assertTrue(ship.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() == 0D,
+                        "Hostile movement-speed fixture must survive periodic attribute rebuilding");
                 removed[0] = requireRunning(helper, ship, "targetSelector", ShipTargetAuthorityGoal.class);
                 helper.assertTrue(ship.getTarget() == first, "Hostile revenge did not acquire its first attacker");
                 // Preserve the initial range check while allowing the rebuilt goal to retain
@@ -251,6 +254,8 @@ public final class GoalSelectorRebuildGameTests {
                 queueRevenge(ship, second);
             }));
             helper.runAtTickTime(90, () -> finish(context, helper, () -> {
+                helper.assertTrue(ship.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() == 0D,
+                        "Hostile movement-speed fixture must remain zero after rebuilding the target goal");
                 WrappedGoal rebuilt = requireRunning(
                         helper, ship, "targetSelector", ShipTargetAuthorityGoal.class);
                 helper.assertTrue(rebuilt != removed[0], "Removed hostile revenge goal resumed instead of its replacement");

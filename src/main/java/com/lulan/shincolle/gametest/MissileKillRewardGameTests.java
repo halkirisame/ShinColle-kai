@@ -10,7 +10,6 @@ import com.lulan.shincolle.utility.TeamHelper;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.phys.Vec3;
@@ -89,7 +88,8 @@ public final class MissileKillRewardGameTests {
                         "The production missile impact must kill the victim");
                 DamageSource source = victim.getLastDamageSource();
                 helper.assertTrue(source != null && source.getDirectEntity() == missile && source.getEntity() == ship
-                        && source.is(DamageTypes.MOB_ATTACK), "Missile classification and causing ship are retained");
+                        && source.is(ShipDragonDamageGameTests.SHIP_SPLASH),
+                        "Missile splash classification and causing ship are retained");
                 helper.assertTrue(helper.getLevel().getGameTime() == worldTick, "No periodic update between hit and reward");
                 helper.assertTrue(ship.getStateMinor(ID.M.Kills) == 6 && ship.getMorale() == 3002,
                         "A missile kill rewards its launching ship once: kills=" + ship.getStateMinor(ID.M.Kills)

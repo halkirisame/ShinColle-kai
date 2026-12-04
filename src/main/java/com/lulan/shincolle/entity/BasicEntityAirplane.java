@@ -470,29 +470,27 @@ public abstract class BasicEntityAirplane extends BasicEntitySummon
             numAmmoHeavy--;
 
         float atk = this.shipAttrs.getAttackDamageAirHeavy();
-
-        // calc distance for combat rate
+        int moveType = CombatHelper.calcMissileMoveTypeForAirplane(this, target, 4);
         float dist = (float) Math.sqrt(this.distanceToSqr(target));
+        double tarX = target.getX();
+        float tarY = (float) target.getY();
+        double tarZ = target.getZ();
 
-        atk = CombatHelper.applyCombatRateToDamage(this, target, false, dist, atk);
-        atk = CombatHelper.applyDamageReduceOnPlayer(target, atk);
-
-        // check friendly fire
-        if (CombatHelper.isFriendlyFire(this, target))
-            return false;
-
-        // if missed
-        if (atk <= 0F)
-            return true;
-
-        // deal damage
-        boolean isHurt = target.hurt(this.damageSources().mobAttack(this), atk);
-
-        if (isHurt && this.host instanceof LivingEntity hostEntity) {
-            ShipOnHitEffects.dispatch(hostEntity, target, atk);
+        if (this.random.nextFloat() <= CombatHelper.calcMissRate(this, dist)) {
+            tarX += -5F + this.random.nextFloat() * 10F;
+            tarY += this.random.nextFloat() * 5F;
+            tarZ += -5F + this.random.nextFloat() * 10F;
+            com.lulan.shincolle.utility.ParticleHelper.spawnAttackTextParticle(this, 0);
         }
 
-        return isHurt;
+        MissileData data = this.getMissileData(4);
+        com.lulan.shincolle.entity.other.EntityAbyssMissile missile =
+                new com.lulan.shincolle.entity.other.EntityAbyssMissile(
+                        com.lulan.shincolle.init.ModEntities.ABYSS_MISSILE.get(), this.level());
+        missile.initMissile(this, data.type, moveType, atk, 0.15F, (float) (this.getY() - 0.8F),
+                tarX, tarY + target.getBbHeight() * 0.2F, tarZ, 160, 0F, data.vel0, data.accY1, data.accY2);
+        this.level().addFreshEntity(missile);
+        return true;
     }
 
     // ========== Resource Return ==========

@@ -4,13 +4,11 @@ import com.lulan.shincolle.ai.ShipPickItemGoal;
 import com.lulan.shincolle.ai.ShipRangeAttackGoal;
 import com.lulan.shincolle.entity.BasicEntityShipSmall;
 import com.lulan.shincolle.entity.IShipInvisible;
+import com.lulan.shincolle.entity.ShipSupportAbilities;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
 
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
@@ -80,20 +78,7 @@ public class EntitySubmU511 extends BasicEntityShipSmall implements IShipInvisib
 
         if (!this.level().isClientSide()) {
             if (this.tickCount % 128 == 0) {
-                // ring effect: INVISIBILITY on owner
-                java.util.UUID ownerUUID = this.getOwnerUUID();
-                Player player = ownerUUID != null ? this.level().getPlayerByUUID(ownerUUID) : null;
-                if (player != null && getStateFlag(ID.F.IsMarried) && getStateFlag(ID.F.UseRingEffect) &&
-                        getStateMinor(ID.M.NumGrudge) > 0 &&
-                        this.distanceToSqr(player) < 256.0D) {
-                    int level = getStateMinor(ID.M.ShipLevel);
-                    int duration = 40 + level;
-
-                    player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false));
-
-                    // self invisibility when married + ring
-                    this.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false));
-                }
+                ShipSupportAbilities.applySubmarineInvisibility(this, 40);
             }
         }
     }

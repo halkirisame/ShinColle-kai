@@ -30,6 +30,77 @@ public class ShipVisualPostureGeometryTest {
     private static final Path ANIMATION = Path.of("src/main/resources/assets/shincolle_kai/animations/kashima.animation.json");
 
     @Test
+    void blockbenchCaseCubesMatchTheRuntimeGeometry() throws IOException {
+        var source = JsonParser.parseString(Files.readString(Path.of(
+                "src/main/resources/assets/shincolle_kai/model_sources/kashima/kashima.bbmodel")))
+                .getAsJsonObject();
+        var geometry = JsonParser.parseString(Files.readString(Path.of(
+                "src/main/resources/assets/shincolle_kai/geo/kashima.geo.json"))).getAsJsonObject()
+                .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones");
+        for (String name : new String[]{"Case", "CaseBody"}) {
+            var cubes = new java.util.ArrayList<JsonObject>();
+            source.getAsJsonArray("elements").forEach(value -> {
+                if (value.getAsJsonObject().get("name").getAsString().equals(name)) cubes.add(value.getAsJsonObject());
+            });
+            var runtime = new java.util.ArrayList<JsonObject>();
+            geometry.forEach(value -> {
+                if (value.getAsJsonObject().get("name").getAsString().equals(name)) {
+                    value.getAsJsonObject().getAsJsonArray("cubes").forEach(cube -> runtime.add(cube.getAsJsonObject()));
+                }
+            });
+            assertEquals(runtime.size(), cubes.size());
+            for (JsonObject cube : runtime) {
+                assertTrue(cubes.stream().anyMatch(element -> {
+                    for (int axis = 0; axis < 3; axis++) {
+                        double start = element.getAsJsonArray("from").get(axis).getAsDouble();
+                        double end = element.getAsJsonArray("to").get(axis).getAsDouble();
+                        double origin = axis == 0 ? -end : start;
+                        if (Math.abs(origin - cube.getAsJsonArray("origin").get(axis).getAsDouble()) > 1E-6
+                                || Math.abs(end - start - cube.getAsJsonArray("size").get(axis).getAsDouble()) > 1E-6) return false;
+                    }
+                    return element.getAsJsonArray("uv_offset").equals(cube.getAsJsonArray("uv"));
+                }), "Blockbench cube differs from runtime: " + name);
+            }
+        }
+    }
+
+    @Test
+    void caseHandlesJoinTheStandingHandAndBoxAndRemainInsideTheSeatedBox() throws IOException {
+        var geometry = JsonParser.parseString(Files.readString(Path.of(
+                "src/main/resources/assets/shincolle_kai/geo/kashima.geo.json"))).getAsJsonObject()
+                .getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones");
+        var bones = new java.util.HashMap<String, JsonObject>();
+        geometry.forEach(value -> bones.put(value.getAsJsonObject().get("name").getAsString(), value.getAsJsonObject()));
+        JsonObject box = bones.get("CaseBody").getAsJsonArray("cubes").get(0).getAsJsonObject();
+        JsonObject arm = bones.get("ArmLeft02").getAsJsonArray("cubes").get(0).getAsJsonObject();
+        JsonArray handles = bones.get("Case").getAsJsonArray("cubes");
+        assertEquals(2, handles.size(), "Two handles must be visible between the hand and box");
+        double boxTop = box.getAsJsonArray("origin").get(1).getAsDouble()
+                + box.getAsJsonArray("size").get(1).getAsDouble();
+        double handBottom = arm.getAsJsonArray("origin").get(1).getAsDouble();
+        for (JsonElement element : handles) {
+            JsonObject handle = element.getAsJsonObject();
+            assertEquals(boxTop, handle.getAsJsonArray("origin").get(1).getAsDouble(), 1E-6);
+            assertEquals(handBottom, handle.getAsJsonArray("origin").get(1).getAsDouble()
+                    + handle.getAsJsonArray("size").get(1).getAsDouble(), 1E-6);
+            var clips = JsonParser.parseString(Files.readString(ANIMATION)).getAsJsonObject().getAsJsonObject("animations");
+            for (String posture : new String[]{"sit", "ride"}) {
+                var channels = clips.getAsJsonObject("animation.kashima." + posture).getAsJsonObject("bones");
+                assertTrue(!channels.has("Case"), "Handles must not be moved into the forearm");
+                double lift = channels.getAsJsonObject("CaseBody").getAsJsonArray("position").get(1).getAsDouble();
+                assertEquals(20.6, box.getAsJsonArray("origin").get(1).getAsDouble() + lift, 1E-6);
+                for (int axis = 0; axis < 3; axis++) {
+                    double lower = box.getAsJsonArray("origin").get(axis).getAsDouble() + (axis == 1 ? lift : 0);
+                    double upper = lower + box.getAsJsonArray("size").get(axis).getAsDouble();
+                    double start = handle.getAsJsonArray("origin").get(axis).getAsDouble();
+                    double end = start + handle.getAsJsonArray("size").get(axis).getAsDouble();
+                    assertTrue(start >= lower && end <= upper, "Seated handles must fit inside the box");
+                }
+            }
+        }
+    }
+
+    @Test
     void allRealPosturesKeepVisibleBodyAndSupportAboveGroundAtEveryScaleWithoutEditingBones() throws IOException {
         reload(resources(files()));
         var visual = ShipVisuals.resolve(id("kashima"));
@@ -41,7 +112,7 @@ public class ShipVisualPostureGeometryTest {
             for (int frame = 0; frame <= 20; frame++) {
                 var model = new ShipVisualGeoModel(visual);
                 var baked = model.getBakedModel(visual.definition().model());
-                model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), true);
+                model.applyPresentation(new ShipVisualPresentation.Expression(0, 0, false), 3);
                 apply(baked, clip.getAsJsonObject("bones"), frame / 20F);
                 float legs = ShipVisualPose.minimumSupportY(baked, Map.of(
                         "leg_left", visual.rig().get("leg_left"), "leg_right", visual.rig().get("leg_right")));
@@ -65,7 +136,7 @@ public class ShipVisualPostureGeometryTest {
                     float caseY = ShipVisualPose.minimumSupportY(baked, Map.of("leg_left", "Case")) + offset;
                     assertTrue(caseY >= 0, "seated case penetrates: " + caseY);
                     if (frame == 0) System.out.println("Corrected Case min=" + caseY);
-                    var caseBone = baked.getBone("Case").orElseThrow();
+                    var caseBone = baked.getBone("CaseBody").orElseThrow();
                     float authoredY = caseBone.getPosY();
                     caseBone.setPosY(0);
                     float oldCase = ShipVisualPose.minimumSupportY(baked, Map.of("leg_left", "Case")) + offset;
@@ -98,7 +169,7 @@ public class ShipVisualPostureGeometryTest {
     void frozenAnimationContentAndConvertedJavaPoseAnglesUseTheApprovedSeatedSignConvention()
             throws IOException, NoSuchAlgorithmException {
         String text = Files.readString(ANIMATION).replace("\r\n", "\n");
-        assertEquals("f92ba05d71a70297446ce45c93a5eb1d258bbb66b27f7b4e8a83038459749732",
+        assertEquals("b8e255bb5fff7787c80f6d6ee3b7f5defec1f1023fb9910730ffd6865a4b15c3",
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))));
         reload(resources(files()));
         var visual = ShipVisuals.resolve(id("kashima"));

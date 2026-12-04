@@ -2,6 +2,8 @@ package com.lulan.shincolle.ai.domain.movement;
 
 /** Why a step was planned, for explaining a move afterwards. */
 public enum MovementReason {
+    /** An explicit request from the ship's owner. */
+    OWNER_SUMMON,
     /** A validated built-in special attack. */
     SKILL_ATTACK,
     /** An accepted block-pointer move inside the vertical separation window. */

@@ -2589,7 +2589,7 @@ public final class ShinColleEntityRegistryGameTests {
     }
 
     private static void assertEasyDismantlingStock(int actual, String description, int resource) {
-        if (actual < 200 || actual > 270 || actual % ResourceYieldPolicy.EASY_MODE_MULTIPLIER != 0) {
+        if (actual < 120 || actual > 190 || actual % ResourceYieldPolicy.EASY_MODE_MULTIPLIER != 0) {
             throw new AssertionError(description + " applied the dismantling multiplier incorrectly at index "
                     + resource + ": " + actual);
         }

@@ -7,13 +7,30 @@ import com.lulan.shincolle.network.S2CSpawnParticlePacket;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.reference.Values;
 import com.lulan.shincolle.utility.TeamHelper;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Server-owned periodic healing and cargo supply abilities. */
+/** Server-owned periodic support abilities. */
 public final class ShipSupportAbilities {
     private ShipSupportAbilities() {}
+
+    public static void applySubmarineInvisibility(BasicEntityShip ship, int baseDuration) {
+        if (!ship.getStateFlag(ID.F.UseRingEffect) || ship.getGrudge() <= 0) {
+            return;
+        }
+        int duration = baseDuration + ship.getLevel();
+        ship.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false));
+        if (ship.getStateFlag(ID.F.IsMarried)) {
+            java.util.UUID ownerUUID = ship.getOwnerUUID();
+            Player owner = ownerUUID == null ? null : ship.level().getPlayerByUUID(ownerUUID);
+            if (owner != null && ship.distanceToSqr(owner) < 256D) {
+                owner.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false));
+            }
+        }
+    }
 
     public enum HealingProfile {
         AIRFIELD(128, 12D, 0.06F, 15, 2, 0.96F, 1F, 0.04F, 0.04F, 0.1F, 50),

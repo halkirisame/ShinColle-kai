@@ -1,44 +1,60 @@
 # 変更履歴 / Changelog
 
-## 未公開
+## v1.20.1-1.2.0 (2026-11-27)
 
-### 戦闘と艦AI
+### 原典 ShinColle 1.10.2 から復元
 
-- 潜水艦の不可視回避にも設定上限を適用し、16ブロック超の追加回避だけを上限の外に残しました。回避上限0も正しく反映し、敵艦にも回避と自傷の無効化が働くようにしました。
-- 艦の料理・製作で「鉱石辞書を参照」を使えるようにしました。オンにすると、同じ Forge 素材タグを持つ別アイテムも材料・燃料・成果として扱います。親タグだけの一致や色違いのガラスは対象外です。
-- 提督から自分の艦への近接・矢・爆発などの事故ダメージを1回最大1HPにしました。被弾の反応や座り解除、解体ハンマーの一撃解体は変わりません。
-- 天龍・龍田・リ級・ネ級・重巡棲姫の夜間補正、響の常時回避補正が再計算で消える問題を修正し、レ級の常時連撃補正も復元しました。
-- Ravagerなどの大型目標にも、重砲の外れ弾を目標幅に応じて横へずらし、上へ飛び去ったり着弾点の爆風で元の目標を巻き込んだりしにくくしました。ル級の連射固有の散布は変わりません。
-- 対空ONの味方艦は、自動で選んだ目標との戦闘中も敵の航空機・深海の飛翔弾を優先するようにしました。手動目標・主の援護・反撃は中断せず、対空OFFの挙動は変わりません。
-- 軽砲・重砲の攻撃間隔を設定で短くしたとき、最短1 tickで連射できるようにしました。雪風も同じ下限に揃え、既定設定の攻撃間隔は変わりません。
-- `/kill` が味方艦や無敵時間中の敵艦に効かない問題を修正しました。修理女神を消費せず通常の死亡処理に入り、所有艦は所有者情報付きの卵を1つ落とします。
-- 釣りをOFFにすると、釣り中に指示した釣り場の警備を解除して追従に戻り、浮きも消えるようにしました。釣りを始める前の警備や、後から出した移動命令は残ります。全体設定で釣りが無効なときは、通常のSINGLE指示を常駐にしません。
-- 保存卵から復活した艦でも、釣り中に指示した釣り場の警備を釣りOFFで解除するようにしました。釣り前の警備や、釣り場の印を持たない旧保存卵の警備は残ります。
-- 騎乗中の空母棲姫・空母水鬼などが釣りや、配置地点での料理・クラフトを始めない問題を修正しました。騎乗中は逃走や戦闘の移動を優先します。
+- 第六駆逐隊の六駆合体・雷電合体を復元しました。同じ艦隊の艦が近づくと合体し、合体した艦を座らせると全員が座り、燃料が切れると解除します。
+- タ級の軽砲で連装砲ちゃんを召喚するよう戻しました。
+
+### 艦隊羅針盤
+
+- 艦隊羅針盤を追加しました。持っていると自分の艦の一覧を表示でき、離れた所にいる艦を呼び戻せます。呼び戻した艦は座りを解除して追従します。金床で改名しても使えます。
+
+### 新しい設定
+
+- 味方艦の怨念の定期消費に倍率設定 `grudgeConsumptionScale` を追加しました。既定は0.5で、従来の半分の消費になります。1.0で従来と同じ消費量です。
 
 ### 修正
 
-- 深海火山コアの利用を設置者・同盟・OP・クリエイティブに、撤去を設置者・OP・クリエイティブに制限しました。既存の所有者なしコアは誰でも利用・撤去できます。全方向のホッパーで燃料を出し入れでき、硬度・爆破耐性を高めました。燃料残量のツールチップと正確なゲージを復元し、Shift補給の移動先と、撤去後にメニューが残る問題を修正しました。
-- 大型造船所の構造が崩れたとき、建造・燃料と資材の取り込み・資材の払い出しを停止するよう修正しました。構造を組み直すと、保持した進捗から再開します。
-- 響・電・愛宕・金剛の声が、状況ごとの既定確率で個別の声と共通の声を混ぜて鳴るようにしました。声を出す頻度と既定の時報は変わりません。
-- 北方棲姫の体と頭の幅・奥行きを原典の縮尺に戻しました。高さ・接地位置・手持ち品・当たり判定・移動は変わりません。
-- 説明書の弾薬箱・重弾薬・タンク・卵・エンチャント用弾薬のアイコンと名前が、説明している種類に合うよう修正しました。
-- 机の同盟・禁止操作などの待ち時間を約1秒に短縮し、待ち中は残り「1」を表示します。レーダーの点滅も約1.07秒で一巡する速さへ戻しました。どちらも描画FPSには依存しません。
-- 艦画面の設定ボタンの右端と装備パネルの上端をモデル欄に揃え、右下の外枠の影を修正しました。「手のアイテム表示」は枠内で最大2行に折り返します。
-- 艦の情報欄をホイールとスクロールバーで移動できる一覧にしました。火力の対空表示切替や追加属性の説明は、スクロール後も対応する行で操作できます。
-- 深海金属・ポリメタルのインゴット／ナゲット／保管ブロックと怨念ブロックにForgeの素材タグを追加しました。クレーンの鉱石辞書照合では共通の親タグでも一致します。効果のなかった設定 `polymetalAsMn` は削除し、マンガンのタグは追加しません。
-- 大型造船所で艦載タンクなどの溶岩入り容器を燃料にできるようにしました。1枠につき毎tick 1,000 mBを使い、空容器や1,000 mB未満の残りはホッパーなどで取り出せます。
-- 小型造船所の装備開発の外れが、単品の怨念弾薬ではなく怨念弾薬箱11〜21個または怨念重弾薬箱2〜3個になるよう修正しました。
-- 龍田の輪、空母棲姫の腕と騎乗艤装の翼、ワ級の発光艤装の描画漏れを修正しました。重巡棲姫の尾と空母棲姫の腕の表示切替を正し、中間棲姫が座って退屈しているときのタコヤキを復元しました。
-- 水面魚雷の航跡が着水前に出ないようにし、着水後は速度に応じた航跡が出るようにしました。
-- 撃墜された艦載機が煙と炎を出しながら落下し、約4.5秒後に爆発音と粒子を出して消えるよう、原典の演出を復元しました。撃墜後の提督喪失や寿命超過でも途中で帰還・資源返却しません。
-- 艦の所属隊名を保存するようにしました。所有者がログインしていないままワールドを読み直しても、保存時の隊名を保持します。
-- 水中で座らせた艦が勝手に浮上する問題を修正しました。静水中では座らせた深さに留まり、立たせると従来どおり浮上します。
-- 指揮棒の実体護衛を、ダッシュに割り当てた入力を押しながらなら立ち止まったままでも指示できるようにしました。切替式ダッシュでも、停止中は入力を離すと通常の右クリックに戻ります。走行中の指示と変更済みの実体護衛のキー割り当ては従来どおりです。
-- 艦の持ち物の覗き見をキー設定で変更できるようにしました。既定は従来どおりスニーク状態で、Alt・Ctrl・マウスボタンなどへの変更や未割り当てにも対応します。
-- 英語の結婚指輪・所属変更用紙の名前と説明書、チーム一覧ボタン・羅針盤の説明、簡体字の潜水新棲姫の名前、日本語の句読点・ON/OFF表記を揃え、日本語の説明書に自動抽水の説明を補いました。
-- 未婚・結婚済みそれぞれのレベル上限に達した艦には訓練書を使えなくしました。レベルが上がらないのに本だけ減ったり、設定で上限を下げた後に訓練書で艦のレベルが下がったりすることがなくなります。
+- 味方の潜水艦は、婚約していなくても、指輪効果ON・怨念ありなら自分を不可視にするよう修正しました。
+- 座っている艦は、倍率に関係なく、待機・移動の定期的な怨念の消費をしないようにしました。
+- 指揮棒の通常の指示で、燃料切れで指示が届かなかった艦の数を文字で知らせるようにしました。
+- `/kill` が味方艦や無敵時間中の敵艦に効かない問題を修正しました。修理女神を消費せず通常の死亡処理に入り、所有艦は所有者情報付きの卵を1つ落とします。
 - クレーンのフィルター見本の品名と許可・除外／操作説明を1枚のツールチップにまとめ、文字が重ならないようにしました。
+
+### 更新時の注意
+
+- 更新の前にワールドをバックアップしてください。サーバーとすべてのクライアントを同じ版にそろえてください。通信形式が変わったため、1.1.0 以前とは接続できません。
+- `grudgeConsumptionScale` の既定値0.5により、味方艦の怨念の定期消費は従来の半分になります。従来の消費量にするには1.0にしてください。
+
+### English
+
+#### Restored from the original ShinColle 1.10.2
+
+- Restored DesDiv 6 combining (all four ships, or Ikazuchi and Inazuma). Ships in the same fleet combine when close; sitting the combined ship sits them all, and they separate when out of fuel.
+- Ta-class light guns summon Rensouhou-chan again.
+
+#### Fleet Compass
+
+- Added the Fleet Compass. While holding it you can list your ships and recall ones that are far away. Recalled ships stop sitting and follow you. It still works after being renamed on an anvil.
+
+#### New options
+
+- Added `grudgeConsumptionScale`, a multiplier for friendly ships' periodic grudge upkeep. The default of 0.5 halves the previous upkeep; 1.0 matches the previous amount.
+
+#### Fixes
+
+- Friendly submarines now make themselves invisible with the ring effect ON and grudge remaining, even when not married.
+- Sitting ships no longer use grudge for idle and movement upkeep, regardless of the multiplier.
+- Ordinary pointer orders now tell you in text how many ships missed the order because they are out of fuel.
+- Fixed `/kill` not working on friendly ships or on hostile ships during invulnerability. It now goes through normal death without consuming a Repair Goddess, and owned ships drop one egg with their owner data.
+- Merged the crane filter sample's item name, allow/deny, and control descriptions into one tooltip so the text no longer overlaps.
+
+#### Updating
+
+- Back up your worlds before updating, and use the same version on the server and every client. The network format changed, so 1.2.0 cannot connect with 1.1.0 or earlier.
+- With the `grudgeConsumptionScale` default of 0.5, friendly ships' periodic grudge upkeep is half the previous amount. Set it to 1.0 for the previous upkeep.
 
 ## v1.20.1-1.1.0 (2026-11-13)
 

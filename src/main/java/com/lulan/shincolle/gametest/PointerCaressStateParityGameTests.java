@@ -76,7 +76,7 @@ public final class PointerCaressStateParityGameTests {
     public static void caressPoseUsesOriginalUpperBodyGateAndDuration(GameTestHelper helper) {
         EntityDestroyerRo ship = createShip(helper.getLevel());
 
-        for (int hitHeight : new int[]{85, 75, 65, 55}) {
+        for (int hitHeight : new int[]{93, 85, 75, 65}) {
             ship.setStateEmotion(ID.S.Emotion3, ID.Emotion3.NORMAL, false);
             ship.setStateTimer(ID.T.Emotion3Time, 0);
             ship.setHitHeight(hitHeight);
@@ -90,13 +90,87 @@ public final class PointerCaressStateParityGameTests {
 
         ship.setStateEmotion(ID.S.Emotion3, ID.Emotion3.NORMAL, false);
         ship.setStateTimer(ID.T.Emotion3Time, 0);
-        ship.setHitHeight(45);
+        ship.setHitHeight(55);
         ship.checkCaressed();
         helper.assertTrue(ship.getStateEmotion(ID.S.Emotion3) == ID.Emotion3.NORMAL,
                 "Lower-body contact incorrectly showed the caress pose.");
         helper.assertTrue(ship.getStateTimer(ID.T.Emotion3Time) == 0,
                 "Lower-body contact incorrectly started the caress timer.");
 
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void caressBodyUsesStandingAndSittingBandsAndSides(GameTestHelper helper) {
+        EntityDestroyerRo ship = createShip(helper.getLevel());
+        int[][] expected = {
+            {ID.Body.Top, ID.Body.Top, ID.Body.Top, ID.Body.Top},
+            {ID.Body.Face, ID.Body.Head, ID.Body.Head, ID.Body.Head},
+            {ID.Body.Neck, ID.Body.Neck, ID.Body.Neck, ID.Body.Neck},
+            {ID.Body.Chest, ID.Body.Arm, ID.Body.Back, ID.Body.Arm},
+            {ID.Body.Belly, ID.Body.Arm, ID.Body.Butt, ID.Body.Arm},
+            {ID.Body.UBelly, ID.Body.Butt, ID.Body.Butt, ID.Body.Butt},
+            {ID.Body.Leg, ID.Body.Leg, ID.Body.Leg, ID.Body.Leg}
+        };
+        int[] angles = {90, 0, 270, 180};
+        for (boolean sitting : new boolean[]{false, true}) {
+            ship.setInSittingPose(sitting);
+            helper.assertTrue(ship.getIsSitting() == sitting, "Sitting fixture was not applied.");
+            int[] boundaries = sitting ? new int[]{64, 49, 44, 29, 23, 12}
+                    : new int[]{92, 78, 73, 58, 47, 37};
+            for (int band = 0; band < boundaries.length; band++) {
+                for (int side = 0; side < angles.length; side++) {
+                    for (int above = 0; above <= 1; above++) {
+                        int height = boundaries[band] + above;
+                        ship.setHitHeight(height);
+                        ship.setHitAngle(angles[side]);
+                        int actual = ship.getHitBodyID();
+                        int wanted = expected[band + 1 - above][side];
+                        helper.assertTrue(actual == wanted, "Wrong caress body: sitting=" + sitting
+                                + " height=" + height + " angle=" + angles[side]
+                                + " expected=" + wanted + " actual=" + actual);
+                        int wantedBand = band + 1 - above;
+                        int[] range = ship.getBodyRangeFromHeight(height);
+                        helper.assertTrue(ship.getBodyHeightBand(height) == wantedBand
+                                && range[0] == (wantedBand == 0 ? 120 : boundaries[wantedBand - 1])
+                                && range[1] == (wantedBand == 6 ? -20 : boundaries[wantedBand]),
+                                "Debug range did not match the current body band.");
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void caressSidesKeepOriginalAngularBoundariesWithoutChangingContact(GameTestHelper helper) {
+        EntityDestroyerRo ship = createShip(helper.getLevel());
+        ship.setHitHeight(13);
+        ship.setHitAngle(27);
+        int[] angles = {339, 340, 19, 20, 159, 160, 199, 200};
+        int[] expected = {ID.Body.Back, ID.Body.Arm, ID.Body.Arm, ID.Body.Chest,
+                ID.Body.Chest, ID.Body.Arm, ID.Body.Arm, ID.Body.Back};
+        for (int i = 0; i < angles.length; i++) {
+            helper.assertTrue(ship.getHitBodyID(65, angles[i]) == expected[i],
+                    "Wrong side at angular boundary: " + angles[i]);
+            assertContactUnchanged(helper, ship, "explicit contact lookup");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void caressSensitiveBackUsesSensitiveReaction(GameTestHelper helper) {
+        EntityDestroyerRo ship = createShip(helper.getLevel());
+        ship.setSensitiveBody(ID.Body.Back);
+        ship.setHitHeight(65);
+        ship.setHitAngle(270);
+        ship.setMorale(ID.Morale.L_Excited + 1);
+        ship.setStateEmotion(ID.S.Emotion, ID.Emotion.NORMAL, false);
+        helper.assertTrue(ship.getSensitiveBody() == ID.Body.Back
+                && ship.getMorale() == ID.Morale.L_Excited + 1, "Sensitive reaction fixture was not applied.");
+        ship.reactionNormal();
+        helper.assertTrue(ship.getStateEmotion(ID.S.Emotion) == ID.Emotion.SHY,
+                "Caressing the sensitive back did not show the sensitive reaction.");
         helper.succeed();
     }
 

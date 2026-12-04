@@ -23,6 +23,7 @@ import com.lulan.shincolle.utility.LogHelper;
 import com.lulan.shincolle.utility.TeamHelper;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +35,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -55,6 +57,31 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class ServerEventHandler {
+
+    @SubscribeEvent
+    public static void onRingBreakSpeed(PlayerEvent.BreakSpeed event) {
+        Player player = event.getEntity();
+        int limit = ConfigHandler.ringAbility(player.level().isClientSide(), 2);
+        if (limit <= 0 || !EntityHelper.checkEntityIsInLiquid(player)) return;
+        CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa != null && capa.hasRing() && capa.isRingActive()) {
+            int married = Math.min(capa.getMarriageNum(), limit);
+            event.setNewSpeed(event.getNewSpeed() * 5F * (1F + 0.2F * married));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRingFireAttack(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()
+                || !event.getSource().is(DamageTypeTags.IS_FIRE)) return;
+        int threshold = ConfigHandler.ringAbility(false, 4);
+        if (threshold < 0) return;
+        CapaTeitoku capa = player.getCapability(CapaTeitokuProvider.CAPABILITY).orElse(null);
+        if (capa != null && capa.hasRing() && capa.isRingActive() && capa.getMarriageNum() >= threshold) {
+            if (player.isOnFire()) player.clearFire();
+            event.setCanceled(true);
+        }
+    }
 
     /** Marks, in a player's persisted NBT, that the first-login guide book was already given. */
     static final String GUIDE_BOOK_GIVEN_TAG = Reference.MOD_ID + ":guide_book_given";
@@ -279,6 +306,7 @@ public class ServerEventHandler {
             CapaTeitoku capa = ServerDataManager.getTeitokuCapability(player);
             if (capa != null && capa.getPlayerUID() > 0) {
                 updatePlayerCacheOnServer(player, false);
+                ServerDataManager.rememberOfflineFleet(player.getUUID(), capa);
                 LogHelper.info("player logged out: " + player.getGameProfile().getName()
                         + " uid=" + capa.getPlayerUID());
             }

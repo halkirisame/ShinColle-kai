@@ -32,9 +32,6 @@ public final class CommandNotification {
         boolean formationUnsatisfied = false;
         for (RejectedEntry entry : result.rejected()) {
             CommandRejectReason reason = entry.reason();
-            if (reason == CommandRejectReason.NO_FUEL && !formationMove) {
-                continue;
-            }
             counts.merge(reason, 1, Integer::sum);
             if (formationMove && entry.recipient().slot() >= 0) {
                 slots.computeIfAbsent(reason, ignored -> new TreeSet<>()).add(entry.recipient().slot() + 1);

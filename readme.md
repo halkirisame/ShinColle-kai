@@ -167,19 +167,19 @@ Reforgeのワールドを開くこと自体はできますが、**自動移行�
 
 不具合の報告は [Issues](https://github.com/halkirisame/ShinColle-kai/issues) へお願いします。
 
-## v1.20.1-1.1.0 について
+## v1.20.1-1.2.0 について
 
-Minecraft 1.20.1向け「深これ改」1.1.0の案内です。
+Minecraft 1.20.1向け「深これ改」1.2.0の案内です。
 
 造船所で艦を建造し、装備を整え、艦隊を指揮して戦い、育成や婚約を楽しめます。
 初めてワールドに入ると説明書が配られ、入門の章「はじめに」で遊び方を案内します。
 
-この版では、鹿島と雪風の能力を調整し、それぞれに固有の能力を加えました。
-艦隊画面から遠くや別の次元にいる艦も編成から外せるようになり、海の構造物や古代都市などの宝箱にも
-深これ改のアイテムが入ります。大型造船所へのホッパー・パイプでの搬入を原典 ShinColle 1.10.2 から復元し、
-艦の装備や卵が失われる不具合などを修正しています。
+この版では、離れた所にいる自分の艦を呼び戻せる艦隊羅針盤を追加しました。
+第六駆逐隊の六駆合体・雷電合体とタ級の連装砲ちゃんの召喚を原典 ShinColle 1.10.2 から復元し、
+怨念の消費の倍率設定を加え、戦闘や指揮まわりの不具合を修正しています。
 
 更新の前にワールドをバックアップし、サーバーとすべてのクライアントを同じ版にそろえてください。
+怨念の消費の倍率は既定で0.5のため、味方艦の怨念の定期消費は従来の半分になります。
 
 変更点は [CHANGELOG.md](CHANGELOG.md) をご覧ください。
 
@@ -411,21 +411,20 @@ Problems currently known to affect play.
 Please report bugs at
 [Issues](https://github.com/halkirisame/ShinColle-kai/issues).
 
-## About v1.20.1-1.1.0
+## About v1.20.1-1.2.0
 
-This guide covers ShinColle-kai 1.1.0 for Minecraft 1.20.1.
+This guide covers ShinColle-kai 1.2.0 for Minecraft 1.20.1.
 
 Build a shipyard, construct and equip ships, command your fleet in battle,
 and enjoy training and marriage. New players receive a guide book;
 its "Getting Started" chapter introduces the basics.
 
-This version rebalances Kashima and Yukikaze and gives each an innate trait.
-The fleet screen can now remove distant or cross-dimension ships from a team, and ShinColle items
-now appear in more structure chests, including ocean structures and ancient cities. It restores
-hopper and pipe input to the large shipyard from the original ShinColle 1.10.2, and fixes issues
-such as lost ship equipment and eggs.
+This version adds the Fleet Compass for recalling your own ships from far away.
+It restores DesDiv 6 combining and the Ta-class Rensouhou-chan summon from the original
+ShinColle 1.10.2, adds a grudge upkeep multiplier, and fixes combat and command issues.
 
 Back up your worlds before updating, and use the same version on the server and every client.
+The grudge upkeep multiplier defaults to 0.5, so friendly ships' periodic grudge upkeep is half the previous amount.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes.
 

@@ -1,5 +1,6 @@
 package com.lulan.shincolle.server;
 
+import com.lulan.shincolle.capability.CapabilityHandler;
 import com.lulan.shincolle.capability.CapaTeitoku;
 import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.entity.BasicEntityShip;
@@ -8,6 +9,7 @@ import com.lulan.shincolle.network.ModNetworking;
 import com.lulan.shincolle.network.S2CGUISyncPacket;
 import com.lulan.shincolle.team.TeamData;
 import com.lulan.shincolle.utility.LogHelper;
+import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -16,13 +18,19 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Server-side data manager for ShinColle.
@@ -71,6 +79,7 @@ public class ServerDataManager {
      * working while a player's admiral capability is unavailable: <player UUID, player UID>
      */
     private static HashMap<UUID, Integer> mapPlayerUUID = null;
+    private static final Map<UUID, CompletableFuture<Optional<CapaTeitoku>>> offlineFleetRosters = new HashMap<>();
     /**
      * Ship UID cache (saved): <ship UID, CacheDataShip>
      */
@@ -104,6 +113,7 @@ public class ServerDataManager {
         unattackableTargetClass = new HashMap<>();
         mapPlayerID = new HashMap<>();
         mapPlayerUUID = new HashMap<>();
+        offlineFleetRosters.clear();
         mapShipID = new HashMap<>();
         mapTeamID = new HashMap<>();
         nextPlayerID = -1;
@@ -137,6 +147,7 @@ public class ServerDataManager {
         mapTeamID = null;
         mapPlayerID = null;
         mapPlayerUUID = null;
+        offlineFleetRosters.clear();
         mapShipID = null;
         nextPlayerID = -1;
         nextShipID = -1;
@@ -457,6 +468,7 @@ public class ServerDataManager {
         CapaTeitoku capa = getTeitokuCapability(player);
         if (capa == null)
             return;
+        offlineFleetRosters.remove(player.getUUID());
 
         int pid = capa.getPlayerUID();
 
@@ -494,6 +506,55 @@ public class ServerDataManager {
     private static void rememberPlayerUID(Player player, int uid) {
         if (uid > 0 && mapPlayerUUID != null)
             mapPlayerUUID.put(player.getUUID(), uid);
+    }
+
+    public static void rememberOfflineFleet(UUID owner, CapaTeitoku state) {
+        CapaTeitoku saved = new CapaTeitoku();
+        saved.copyFrom(state);
+        offlineFleetRosters.put(owner, CompletableFuture.completedFuture(Optional.of(saved)));
+    }
+
+    public static void prefetchFleetRoster(UUID owner) {
+        MinecraftServer server = getServer();
+        if (server == null || owner == null || server.getPlayerList().getPlayer(owner) != null) return;
+        offlineFleetRosters.computeIfAbsent(owner, uuid -> {
+            Path file = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(uuid + ".dat");
+            return CompletableFuture.supplyAsync(() -> readOfflineFleet(file, uuid), Util.ioPool())
+                    .thenApplyAsync(saved -> saved.map(tag -> {
+                        CapaTeitoku roster = new CapaTeitoku();
+                        roster.deserializeNBT(tag);
+                        return roster;
+                    }), server)
+                    .exceptionally(error -> {
+                        LogHelper.warn("Could not prepare saved fleet for " + uuid + ": " + error.getMessage());
+                        return Optional.empty();
+                    });
+        });
+    }
+
+    /** Experience awards consult live or completed data without waiting for file reads. */
+    public static CapaTeitoku getFleetRoster(UUID owner, int uid) {
+        MinecraftServer server = getServer();
+        if (server == null || owner == null || uid <= 0) {
+            return null;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(owner);
+        var saved = offlineFleetRosters.get(owner);
+        CapaTeitoku roster = player != null ? getTeitokuCapability(player)
+                : saved != null ? saved.getNow(Optional.empty()).orElse(null) : null;
+        return roster != null && roster.getPlayerUID() == uid ? roster : null;
+    }
+
+    private static Optional<CompoundTag> readOfflineFleet(Path file, UUID owner) {
+        if (!Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(CapabilityHandler.readSavedFleet(file));
+        } catch (IOException | RuntimeException error) {
+            LogHelper.warn("Could not read saved fleet for " + owner + ": " + error.getMessage());
+            return Optional.empty();
+        }
     }
 
     // ========== Ship data ==========
@@ -553,6 +614,7 @@ public class ServerDataManager {
             } else if (previous != null && previous.sunk) {
                 sdata.setSunkLocation(previous.sunkDimension, previous.sunkX, previous.sunkY, previous.sunkZ);
             }
+            sdata.gone = ship.isRemoved() && ship.getRemovalReason().shouldDestroy() && !sdata.sunk;
 
             setShipWorldData(uid, sdata);
 
@@ -577,6 +639,7 @@ public class ServerDataManager {
                     ship.getX(), ship.getY(), ship.getZ(),
                     createShipNBTBackup(ship));
 
+            sdata.gone = ship.isRemoved() && ship.getRemovalReason().shouldDestroy() && !sdata.sunk;
             setShipWorldData(uid, sdata);
             setNextShipID(uid + 1);
         }

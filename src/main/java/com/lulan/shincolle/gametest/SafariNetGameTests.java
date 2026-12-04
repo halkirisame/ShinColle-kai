@@ -7,6 +7,7 @@ import com.lulan.shincolle.entity.BasicEntityMount;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.entity.GenericShipEntity;
 import com.lulan.shincolle.entity.other.BasicEntityItem;
+import com.lulan.shincolle.equip.ShipEquipSlots;
 import com.lulan.shincolle.equip.curios.ShipCuriosIntegration;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.init.ModItems;
@@ -413,6 +414,46 @@ public final class SafariNetGameTests {
             f.capture(ship);
             BasicEntityShip restored = f.release();
             helper.assertTrue(before.equals(ShipCuriosIntegration.saveEquipped(restored)), "Curios equipment lost");
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void releasePreservesStoredShipWhenCuriosEquipmentCannotBeRestored(GameTestHelper helper) {
+        run(helper, f -> {
+            f.capture(f.ship());
+            CompoundTag entry = new ItemStack(ModItems.EQUIP_CANNON.get()).save(new CompoundTag());
+            // No slot count the config allows reaches this index, so the test leaves the config file alone.
+            entry.putByte("Slot", (byte) ShipEquipSlots.MAX_SLOTS);
+            ListTag equipment = new ListTag();
+            equipment.add(entry);
+            f.net().getTag().getCompound("SafariShip").put("CuriosEquipment", equipment);
+            ItemStack original = f.net().copy();
+            f.use(f.owner);
+            helper.assertTrue(ItemStack.matches(original, f.net()) && f.atDestination() == null,
+                    "Cannot release a ship while stored Curios equipment has no destination");
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft")
+    public static void releasePreservesStoredShipWhenCuriosItemIsUnregistered(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("curios")) {
+            helper.succeed();
+            return;
+        }
+        run(helper, f -> {
+            f.capture(f.ship());
+            CompoundTag entry = new ItemStack(ModItems.EQUIP_CANNON.get()).save(new CompoundTag());
+            entry.putByte("Slot", (byte) 0);
+            entry.putString("id", "removed_equipment_addon:cannon");
+            ListTag equipment = new ListTag();
+            equipment.add(entry);
+            f.net().getTag().getCompound("SafariShip").put("CuriosEquipment", equipment);
+            ItemStack original = f.net().copy();
+
+            f.use(f.owner);
+
+            helper.assertTrue(ItemStack.matches(original, f.net()) && f.atDestination() == null,
+                    "An unregistered Curios item must leave the original ship and equipment data in the net");
         });
     }
 

@@ -979,10 +979,12 @@ public final class PointerSingleModeGameTests {
         try {
             Method method = PointerItem.class.getDeclaredMethod("handleLeftClick", ItemStack.class,
                     net.minecraft.world.entity.player.Player.class,
-                    net.minecraft.world.phys.EntityHitResult.class, java.util.function.Consumer.class);
+                    net.minecraft.world.phys.EntityHitResult.class, net.minecraft.world.phys.HitResult.class,
+                    boolean.class, java.util.function.Consumer.class);
             method.setAccessible(true);
             method.invoke(ModItems.POINTER.get(), context.player().getMainHandItem(), context.player(),
-                    new net.minecraft.world.phys.EntityHitResult(target), sendPacket);
+                    new net.minecraft.world.phys.EntityHitResult(target), null,
+                    context.player().isSprinting(), sendPacket);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Cannot execute pointer left-click input", e);
         }

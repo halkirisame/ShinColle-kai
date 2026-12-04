@@ -10,7 +10,8 @@ import java.util.Set;
 public record ShipVisualDefinition(ResourceLocation model, ResourceLocation texture, ResourceLocation animation,
                                    float scale, float shadowRadius, Map<String, String> rig,
                                     Map<ShipVisualEvent, String> animations, Map<String, List<String>> expressions,
-                                     List<String> glowBones, HeldItem heldItem, Lod lod, HeadFollow headFollow) {
+                                      List<String> glowBones, HeldItem heldItem, Lod lod, HeadFollow headFollow,
+                                      List<String> appearanceBones) {
     public static final Set<String> ROLES = Set.of("root", "body", "head", "arm_left", "arm_right",
             "leg_left", "leg_right", "equipment", "held_item", "held_item_left", "muzzle_light", "muzzle_heavy", "face", "mouth", "flush");
 
@@ -50,7 +51,7 @@ public record ShipVisualDefinition(ResourceLocation model, ResourceLocation text
                                 Map<ShipVisualEvent, String> animations, Map<String, List<String>> expressions,
                                 List<String> glowBones, HeldItem heldItem, Lod lod) {
         this(model, texture, animation, scale, shadowRadius, rig, animations, expressions,
-                glowBones, heldItem, lod, HeadFollow.DEFAULT);
+                glowBones, heldItem, lod, HeadFollow.DEFAULT, List.of());
     }
 
     public ShipVisualDefinition(ResourceLocation model, ResourceLocation texture, ResourceLocation animation,
@@ -66,6 +67,7 @@ public record ShipVisualDefinition(ResourceLocation model, ResourceLocation text
         expressions = expressions.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
                 Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
         glowBones = List.copyOf(glowBones);
+        appearanceBones = List.copyOf(appearanceBones);
     }
 
     public String bone(String role) {

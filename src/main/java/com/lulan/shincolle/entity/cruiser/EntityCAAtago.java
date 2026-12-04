@@ -78,7 +78,9 @@ public class EntityCAAtago extends BasicEntityShipSmall {
         }
         boolean result = super.hurt(source, amount);
 
-        if (!this.level().isClientSide() && source.getEntity() instanceof LivingEntity attacker) {
+        if (result && !this.level().isClientSide() && source.getEntity() instanceof LivingEntity attacker
+                && !(attacker instanceof net.minecraft.world.entity.player.Player
+                && attacker.getUUID().equals(this.getOwnerUUID()))) {
             int level = getStateMinor(ID.M.ShipLevel);
             attacker.addEffect(new MobEffectInstance(
                     MobEffects.MOVEMENT_SLOWDOWN,

@@ -3,6 +3,7 @@
   "display_name": "鹿島",
   "ship_type": "shincolle_kai:light_cruiser",
   "visual": "shincolle_kai:kashima",
+  "appearance_states": 2,
   "base_stats": {"hp": 40, "atk": 8, "def": 0.08, "spd": 1, "mov": 0.36, "hit": 8},
   "growth": {"hp": 0.34, "atk": 0.32, "def": 0.1, "spd": 0.5, "mov": 0.8, "hit": 0.4},
   "construction": {"enabled": false},

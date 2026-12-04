@@ -3,12 +3,20 @@ package com.lulan.shincolle.entity;
 import com.lulan.shincolle.gametest.GameTestEntities;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModEntities;
+import com.lulan.shincolle.init.ModItems;
+import com.lulan.shincolle.item.HostileEggLifetime;
+import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.item.ShipSpawnEgg;
 import com.lulan.shincolle.reference.Reference;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -69,6 +77,116 @@ public final class EggDropChanceGameTests {
     public static void certainEggDropChanceGivesMatchingDeathEggsAtEveryScale(GameTestHelper helper) {
         assertConfiguredEggDrops(helper, true);
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = "isolated_enemy_egg_lifetime")
+    public static void hostileEggDropUsesConfiguredLifetime(GameTestHelper helper) {
+        int previous = ConfigHandler.despawnEgg;
+        try {
+            withEggDropChances(helper, new double[]{1, 1, 1, 1}, () -> {
+                try (GameTestEntities entities = GameTestEntities.open(helper)) {
+                    ConfigHandler.despawnEgg = 2;
+                    ItemEntity finite = dropEnemyEgg(helper, entities);
+                    finite.tick();
+                    helper.assertTrue(!finite.isRemoved(), "Egg must survive until the configured age");
+                    finite.tick();
+                    helper.assertTrue(finite.isRemoved(), "Egg must expire at its configured age");
+
+                    ConfigHandler.despawnEgg = -1;
+                    ItemEntity unlimited = dropEnemyEgg(helper, entities);
+                    int age = unlimited.getAge();
+                    unlimited.tick();
+                    helper.assertTrue(!unlimited.isRemoved() && unlimited.getAge() == age,
+                            "Unlimited egg must not age");
+                }
+            });
+        } finally {
+            ConfigHandler.despawnEgg = previous;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = "isolated_enemy_egg_lifetime")
+    public static void longHostileEggLifetimeSurvivesSaving(GameTestHelper helper) {
+        int previous = ConfigHandler.despawnEgg;
+        try {
+            ConfigHandler.despawnEgg = Short.MAX_VALUE + 4;
+            withEggDropChances(helper, new double[]{1, 1, 1, 1}, () -> {
+                try (GameTestEntities entities = GameTestEntities.open(helper)) {
+                    ItemEntity drop = dropEnemyEgg(helper, entities);
+                    CompoundTag nearFirstExpiry = drop.saveWithoutId(new CompoundTag());
+                    nearFirstExpiry.putShort("Age", Short.MAX_VALUE);
+                    drop.load(nearFirstExpiry);
+                    drop.tick();
+                    helper.assertTrue(!drop.isRemoved() && drop.getAge() == Short.MAX_VALUE + 1,
+                            "A long-lived egg must retain its actual age");
+                    CompoundTag saved = drop.saveWithoutId(new CompoundTag());
+                    drop.discard();
+                    var loaded = entities.add(EntityType.ITEM.create(helper.getLevel()));
+                    loaded.load(saved);
+                    helper.assertTrue(loaded.getAge() == drop.getAge(), "Reload must preserve the full age");
+                    for (int tick = 0; tick < 2; tick++) loaded.tick();
+                    helper.assertTrue(!loaded.isRemoved(), "Reload must preserve the remaining lifetime");
+                    loaded.tick();
+                    helper.assertTrue(loaded.isRemoved(), "Reloaded egg must expire on the original boundary");
+                }
+            });
+        } finally {
+            ConfigHandler.despawnEgg = previous;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = "isolated_enemy_egg_lifetime")
+    public static void longLivedEggCannotExpireAFreshDropThroughMerging(GameTestHelper helper) {
+        var origin = new Vec3(2.5, 3, 2.5);
+        GameTestEntities.whenPositionsTicking(helper, () -> {
+            try (GameTestEntities entities = GameTestEntities.open(helper)) {
+                var level = helper.getLevel();
+                Vec3 pos = helper.absoluteVec(origin);
+                var egg = new ItemStack(ModItems.SHIP_SPAWN_EGG.get());
+                var old = entities.add(new ItemEntity(level, pos.x, pos.y, pos.z, egg.copyWithCount(2), 0, 0, 0));
+                var fresh = entities.add(new ItemEntity(level, pos.x, pos.y, pos.z, egg, 0, 0, 0));
+                old.setNoGravity(true);
+                fresh.setNoGravity(true);
+                HostileEggLifetime.apply(old, Short.MAX_VALUE + 4);
+                HostileEggLifetime.apply(fresh, Short.MAX_VALUE + 4);
+                var saved = old.saveWithoutId(new CompoundTag());
+                saved.putShort("Age", (short) (Short.MAX_VALUE - 1));
+                old.load(saved);
+                old.tick();
+                helper.assertTrue(level.addFreshEntity(old) && level.addFreshEntity(fresh), "Both egg stacks must spawn");
+                fresh.tick();
+                helper.assertTrue(!fresh.isRemoved() && old.getItem().getCount() == 2,
+                        "An old egg must not become eligible to merge with a fresh egg");
+                for (int tick = 0; tick < 4; tick++) old.tick();
+                helper.assertTrue(old.isRemoved() && !fresh.isRemoved(), "Only the old egg must expire");
+
+                var ordinary = entities.add(new ItemEntity(level, pos.x, pos.y, pos.z, egg.copyWithCount(2), 0, 0, 0));
+                ordinary.setNoGravity(true);
+                helper.assertTrue(ordinary.lifespan != fresh.lifespan && level.addFreshEntity(ordinary),
+                        "An ordinary stack with a different lifespan must spawn");
+                fresh.tick();
+                helper.assertTrue(!fresh.isRemoved() && ordinary.getItem().getCount() == 2,
+                        "Merging must not replace the configured lifespan with the ordinary item's lifespan");
+            }
+            helper.succeed();
+        }, origin);
+    }
+
+    private static ItemEntity dropEnemyEgg(GameTestHelper helper, GameTestEntities entities) {
+        var level = helper.getLevel();
+        var ship = entities.add(ModEntities.DESTROYER_AKATSUKI_MOB.get().create(level));
+        ship.initAttrs(0);
+        ship.moveTo(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
+        ship.setStateFlag(ID.F.CanDrop, true);
+        helper.assertTrue(level.addFreshEntity(ship), "Hostile ship fixture must spawn");
+        ship.hurt(ship.damageSources().genericKill(), ship.getMaxHealth() * 10);
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(ship.blockPosition()).inflate(2),
+                item -> item.getItem().is(ModItems.SHIP_SPAWN_EGG.get()));
+        drops.forEach(entities::add);
+        helper.assertTrue(drops.size() == 1, "Hostile ship must drop one egg");
+        return drops.get(0);
     }
 
     private static void assertConfiguredEggDrops(GameTestHelper helper, boolean shouldDrop) {

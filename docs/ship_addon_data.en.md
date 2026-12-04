@@ -55,6 +55,7 @@ The JSON below is identical to the [example ship definition](../examples/ship_ad
   "display_name": "Example Training Ship",
   "ship_type": "shincolle_kai:light_cruiser",
   "visual": "shincolle_example:training_ship",
+  "appearance_states": 2,
   "base_stats": {"hp": 42, "atk": 13, "def": 0.16, "spd": 1, "mov": 0.42, "hit": 8},
   "growth": {"hp": 0.4, "atk": 0.4, "def": 0.2, "spd": 0.6, "mov": 0.9, "hit": 0.4},
   "behavior": {
@@ -78,6 +79,7 @@ A file may be at most 65536 UTF-8 bytes and 32 levels deep. A duplicate key, or 
 | `dimensions.width` / `height` | Hitbox width and height in blocks. Defaults 0.5 / 1.5; at least the smallest positive float, at most 1.6 / 4.4. Independent of the visual's `scale` |
 | `mount_offset` | Riding height. Default 0.9, range 0–4.4. A multiplier for the ship's size stage is applied on top |
 | `equip_type` | Numeric equipment-compatibility class. Default 1, integer 0–3 |
+| `appearance_states` | Allied appearance toggle count. Default 1, integer 1–8. Bit 0 controls equipment |
 | `attack_profile` | See the Schema's fixed values for the default and allowed values. Attacks themselves are chosen in `behavior` |
 | `base_stats` | Required object with the six base stats for a friendly ship. Each omitted stat is 0 |
 | `growth` | The six growth values for a friendly ship. Each omitted value is 0. Unrelated to equipment attribute JSON |
@@ -194,6 +196,7 @@ Asset IDs are `namespace:path` including the file extension, up to 256 character
 | `animations` | Maps pose and attack events to clip names. An omitted event uses a clip named after the event key |
 | `expressions` | Bones used to switch facial expressions. If present, must be non-empty without duplicates; see the Schema for the count limit |
 | `glow_bones` | Bones (and their descendants) that glow. Empty by default |
+| `appearance_bones` | Bone names controlled by appearance toggles. Default `[]`, at most 7 unique entries. Entry i and its descendants are shown when State bit (i+1) is ON and hidden when OFF. Missing bones are ignored |
 | `head_follow` | Bones that follow the head's rotation. None by default. The coefficient defaults to 0.5, and `overrides` sets per-bone x / z coefficients. Naming a bone that cannot follow, or one that does not exist, rejects the visual |
 | `held_item.offset` / `rotate` | Position and rotation adjustment for the held item. Three numbers each, default `[0,0,0]` |
 | `lod.distance` / `hide_bones` | Bones (and their descendants) hidden at a distance. Distance defaults to 48, range 1–256. Bones default to empty |
@@ -205,6 +208,8 @@ Bone names are 1–128 characters with no control characters. Check the Schema f
 Extract `assets/shincolle_kai/model_sources/kashima/kashima.bbmodel` from the base mod's JAR and open a copy in Blockbench.
 The file format is 4.10 / bedrock. A `.bbmodel` is a source file for editing; the game does not read it directly.
 After editing, put the model and animations as game-ready `.geo.json` and `.animation.json`, and the texture as a `.png`, under your own `assets/<namespace>/`, then point the visual's three references at them.
+Bones whose bit is at or above `appearance_states` cannot be toggled; applying the ship definition clears those bits to OFF, so the bones stay hidden.
+
 If you rename clips, update `animations`; if you rename bones, update `rig` and every other bone reference — expressions, head follow, LOD and so on.
 
 Kashima's visual maps `rig` as follows.

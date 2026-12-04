@@ -293,7 +293,7 @@ public class TileEntityVolCore extends BasicTileInventory implements MenuProvide
         for (LivingEntity entity : entities) {
             if (entity instanceof BasicEntityShip || entity instanceof BasicEntityMount
                     || entity instanceof BasicEntityAirplane || entity instanceof BasicEntityShipHostile) {
-                return;
+                continue;
             }
 
             entity.setSecondsOnFire(2);

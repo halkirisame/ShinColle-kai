@@ -5,17 +5,23 @@ import com.lulan.shincolle.entity.other.BasicEntityItem;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModEntities;
 import com.lulan.shincolle.init.ModItems;
+import com.lulan.shincolle.item.ShipSpawnEgg;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.reference.Reference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 @GameTestHolder(Reference.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -87,6 +93,40 @@ public final class DeathWaitTimingGameTests {
                 "death duration restoration");
         ConfigHandler.deathTime = ticks;
         helper.assertTrue(ConfigHandler.deathTime() == ticks, "death duration fixture must be applied");
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = "isolated_death_egg_retry")
+    public static void rejectedDeathEggKeepsShipUntilOneEggCanBeDropped(GameTestHelper helper) {
+        GameTestEntities entities = GameTestEntities.open(helper);
+        GameTestEntities.whenPositionsTicking(helper, () -> {
+            configure(helper, 0);
+            BasicEntityShip ship = killedShip(helper, entities);
+            ship.getCapaShipInventory().setStackInSlot(8, new ItemStack(Items.DIAMOND));
+            int[] attempts = {0};
+            Consumer<EntityJoinLevelEvent> rejectFirst = event -> {
+                if (event.getLevel() == helper.getLevel() && event.getEntity() instanceof BasicEntityItem item
+                        && item.getEntityItem().is(ModItems.SHIP_SPAWN_EGG.get()) && item.distanceToSqr(ship) < 4
+                        && ++attempts[0] == 1) {
+                    event.setCanceled(true);
+                }
+            };
+            MinecraftForge.EVENT_BUS.addListener(rejectFirst);
+            GameTestEntities.onCompletion(helper, () -> MinecraftForge.EVENT_BUS.unregister(rejectFirst),
+                    "death egg rejection listener");
+            helper.startSequence()
+                    .thenWaitUntil(() -> helper.assertTrue(attempts[0] > 0, "waiting for rejected drop"))
+                    .thenExecute(() -> helper.assertTrue(!ship.isRemoved() && eggs(helper).isEmpty(),
+                            "rejected egg must leave the ship and its cargo available for retry"))
+                    .thenWaitUntil(() -> helper.assertTrue(attempts[0] > 1, "waiting for retry"))
+                    .thenExecute(() -> {
+                        assertCompleted(helper, entities, ship);
+                        ItemStack egg = eggs(helper).get(0).getEntityItem();
+                        helper.assertTrue(ShipSpawnEgg.readStoredInventory(egg).cargo().stream()
+                                        .anyMatch(stack -> stack.is(Items.DIAMOND)),
+                                "retried egg must carry the original cargo");
+                    })
+                    .thenSucceed();
+        }, POSITION);
     }
 
     private static BasicEntityShip killedShip(GameTestHelper helper, GameTestEntities entities) {

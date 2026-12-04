@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
  */
 public class EntityDestroyerIkazuchiMob extends BasicEntityShipHostile implements IShipRiderType {
 
-    public boolean isRaiden;
     private float entityWidth = 0.5F;
     private float entityHeight = 1.5F;
 
@@ -28,7 +27,6 @@ public class EntityDestroyerIkazuchiMob extends BasicEntityShipHostile implement
         this.setStateMinor(ID.M.ShipType, ID.ShipType.DESTROYER);
         this.setStateMinor(ID.M.DamageType, ID.ShipDmgType.DESTROYER);
         this.setStateMinor(ID.M.NumState, 2);
-        this.isRaiden = false;
 
         // hostile flags: no air attacks
         this.StateFlag[ID.F.AtkType_AirLight] = false;
@@ -91,6 +89,28 @@ public class EntityDestroyerIkazuchiMob extends BasicEntityShipHostile implement
 
     @Override
     public void setRiderType(int type) {
+    }
+
+    public boolean isRaiden() {
+        return this.getVehicle() instanceof EntityDestroyerInazumaMob;
+    }
+
+    @Override
+    public int getRidingState() {
+        return isRaiden() ? 2 : 0;
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (!this.level().isClientSide() && this.tickCount % 128 == 0 && !this.isPassenger()) {
+            for (EntityDestroyerInazumaMob candidate : this.level().getEntitiesOfClass(
+                    EntityDestroyerInazumaMob.class, this.getBoundingBox().inflate(16, 8, 16),
+                    candidate -> candidate.isAlive() && candidate.getScaleLevel() == this.getScaleLevel()
+                            && candidate.getPassengers().isEmpty())) {
+                if (this.startRiding(candidate)) break;
+            }
+        }
     }
 
 }

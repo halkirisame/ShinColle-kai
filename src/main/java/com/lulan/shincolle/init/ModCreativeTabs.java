@@ -143,6 +143,7 @@ public class ModCreativeTabs {
 
                         // 17. PointerItem
                         output.accept(ModItems.POINTER.get());
+                        output.accept(ModItems.FLEET_COMPASS.get());
 
                         // 18. RecipePaper
                         output.accept(ModItems.RECIPE_PAPER.get());

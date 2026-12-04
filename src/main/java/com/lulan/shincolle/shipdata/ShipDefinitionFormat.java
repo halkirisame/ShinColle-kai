@@ -38,7 +38,7 @@ public final class ShipDefinitionFormat {
             "standard_carrier", "battleship", "transport", "submarine", "demon", "hime");
     public static final Set<String> FIELDS = Set.of("$schema", "schema", "display_name", "ship_type", "visual",
             "base_stats", "growth", "equipment", "construction", "spawn", "behavior", "recruitment",
-            "dimensions", "mount_offset", "equip_type", "attack_profile", "hostile_modifiers", "hostile_variants");
+            "dimensions", "mount_offset", "equip_type", "attack_profile", "hostile_modifiers", "hostile_variants", "appearance_states");
 
     private ShipDefinitionFormat() {
     }

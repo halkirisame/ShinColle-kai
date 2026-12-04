@@ -363,8 +363,8 @@ public final class GenericShipGameTests {
             for (String methodName : new String[]{"tryClientVersionOnServer", "tryServerVersionOnClient"}) {
                 Method method = instance.getClass().getDeclaredMethod(methodName, String.class);
                 method.setAccessible(true);
-                helper.assertTrue((Boolean) method.invoke(instance, "21"), "current protocol rejected");
-                for (String old : new String[]{"14", "15", "16", "17", "18", "19", "20", "ABSENT", "ACCEPTVANILLA"}) {
+                helper.assertTrue((Boolean) method.invoke(instance, "22"), "current protocol rejected");
+                for (String old : new String[]{"14", "15", "16", "17", "18", "19", "20", "21", "ABSENT", "ACCEPTVANILLA"}) {
                     helper.assertTrue(!(Boolean) method.invoke(instance, old), "mismatched protocol accepted: " + old);
                 }
             }
@@ -380,7 +380,7 @@ public final class GenericShipGameTests {
         return new ShipDefinition(id, source.schema(), source.displayName(), source.shipType(), source.visual(),
                 stats, source.growth(), source.equipment(), source.construction(), source.spawn(), source.behavior(),
                 source.dimensions(), source.mountOffset(), source.equipType(), source.attackProfile(), source.hostileModifiers(),
-                source.hostileVariants());
+                source.hostileVariants(), source.appearanceStates());
     }
 
     private static GenericShipEntity friendly(GameTestHelper helper, GameTestEntities entities, ShipDefinitionId id) {

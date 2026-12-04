@@ -28,8 +28,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public class ModNetworking {
 
-    // Ship identity, definition and inventory hand snapshots require matching client/server jars.
-    private static final String PROTOCOL_VERSION = "21";
+    // Ship identity, definition, inventory hand and fleet name snapshots require matching client/server jars.
+    private static final String PROTOCOL_VERSION = "22";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Reference.MOD_ID, "main"),

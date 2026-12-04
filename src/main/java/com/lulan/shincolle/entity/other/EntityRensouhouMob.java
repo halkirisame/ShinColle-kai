@@ -7,6 +7,8 @@ import com.lulan.shincolle.entity.IShipEmotion;
 import com.lulan.shincolle.equip.ShipOnHitEffects;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.reference.unitclass.Attrs;
+import com.lulan.shincolle.utility.BlockHelper;
+import com.lulan.shincolle.utility.CombatHelper;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -127,11 +129,15 @@ public class EntityRensouhouMob extends BasicEntitySummon implements IShipEmotio
         Entity initialTarget = target;
 
         if (host instanceof BasicEntityShipHostile hostile) {
-            this.setPos(hostile.getX(), hostile.getY(), hostile.getZ());
+            this.setPos(hostile.getX() + this.random.nextDouble() * 6D - 3D,
+                    hostile.getY() + 0.5D, hostile.getZ() + this.random.nextDouble() * 6D - 3D);
+            if (!BlockHelper.checkBlockSafe(this)) {
+                this.setPos(hostile.position());
+            }
 
             this.shipAttrs = Attrs.copyAttrs(hostile.getAttrs());
             this.shipAttrs.setAttrsBuffed(ID.Attrs.HP,
-                    10F + hostile.getAttrs().getAttrsBuffed(ID.Attrs.HP) * 0.05F);
+                    hostile.getMaxHealth() * 0.15F);
             this.shipAttrs.setAttrsBuffed(ID.Attrs.ATK_L,
                     hostile.getAttrs().getAttackDamage() * 0.5F);
             this.shipAttrs.setAttrsBuffed(ID.Attrs.MOV,
@@ -159,7 +165,7 @@ public class EntityRensouhouMob extends BasicEntitySummon implements IShipEmotio
         this.numAmmoLight--;
         triggerAttackAnimation();
 
-        float atk = this.shipAttrs.getAttackDamage();
+        float atk = CombatHelper.applyDamageReduceOnPlayer(target, this.shipAttrs.getAttackDamage());
         boolean hurt = false;
         if (target instanceof LivingEntity livingTarget) {
             hurt = livingTarget.hurt(this.damageSources().mobAttack(this), atk);

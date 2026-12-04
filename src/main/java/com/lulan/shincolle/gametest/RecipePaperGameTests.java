@@ -179,7 +179,9 @@ public final class RecipePaperGameTests {
                         ship.setStateMinor(ID.M.Task, 4);
                         reward[0] = (int) (7 * ship.getAttrs().getAttrsBuffed(ID.Attrs.XP));
                         helper.assertTrue(reward[0] > 0 && ConfigHandler.expGainTask[3] == 7
-                                        && ConfigHandler.consumeGrudgeTask[3] == 2, "Fixture scaled task reward and consumption retained");
+                                        && ConfigHandler.consumeGrudgeTask[3] == 2
+                                        && ConfigHandler.grudgeConsumptionScale == 0.5D,
+                                "Fixture scaled task reward and consumption retained");
                         helper.assertTrue(ship.getOwner() == owner && ship.getStateMinor(ID.M.NumGrudge) > 0
                                         && !ship.getStateFlag(ID.F.NoFuel) && ship.isAlive() && ship.getHealth() > 0 && ship.getLevel() == 20
                                         && ship.getStateMinor(ID.M.Task) == 4
@@ -205,7 +207,7 @@ public final class RecipePaperGameTests {
                         helper.assertTrue(planks == 4 && logs == 0, "Natural eight-tick task must turn one log into four planks");
                         helper.assertTrue(ship.getCapaShipInventory().getStackInSlot(22).is(ModItems.RECIPE_PAPER.get()), "Paper remains equipped");
                         helper.assertTrue(craftTotal(helper, ship, Items.OAK_PLANKS) == 4 && craftTotal(helper, ship, Items.OAK_LOG) == 0
-                                        && ship.getStateMinor(ID.M.ExpCurrent) == reward[0] && ship.getStateMinor(ID.M.NumGrudge) <= 99_998,
+                                        && ship.getStateMinor(ID.M.ExpCurrent) == reward[0] && ship.getStateMinor(ID.M.NumGrudge) <= 99_999,
                                 "Chest + ship + ground balance and rewards: planks=" + craftTotal(helper, ship, Items.OAK_PLANKS)
                                         + " logs=" + craftTotal(helper, ship, Items.OAK_LOG) + " exp=" + ship.getStateMinor(ID.M.ExpCurrent)
                                         + " expected=" + reward[0] + " grudge=" + ship.getStateMinor(ID.M.NumGrudge));

@@ -20,6 +20,7 @@
       ]
     },
     "visual": {"$ref": "#/$defs/resourceLocation"},
+    "appearance_states": {"type": "integer", "minimum": 1, "maximum": 8, "default": 1, "description": "Number of allied appearance toggles. Applying a definition clears State bits at or above this count."},
     "dimensions": {
       "type": "object", "additionalProperties": true, "default": {},
       "description": "Dimensions must be at least the smallest positive IEEE 754 float (Float.MIN_VALUE) and remain positive when narrowed to float.",

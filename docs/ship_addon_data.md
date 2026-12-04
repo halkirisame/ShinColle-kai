@@ -55,6 +55,7 @@ ship_addon/
   "display_name": "Example Training Ship",
   "ship_type": "shincolle_kai:light_cruiser",
   "visual": "shincolle_example:training_ship",
+  "appearance_states": 2,
   "base_stats": {"hp": 42, "atk": 13, "def": 0.16, "spd": 1, "mov": 0.42, "hit": 8},
   "growth": {"hp": 0.4, "atk": 0.4, "def": 0.2, "spd": 0.6, "mov": 0.9, "hit": 0.4},
   "behavior": {
@@ -78,6 +79,7 @@ ship_addon/
 | `dimensions.width` / `height` | 当たり判定の幅と高さ（ブロック単位）。省略すると0.5 / 1.5。正の float の最小値以上で、上限は1.6 / 4.4。visual の `scale` とは別の値です |
 | `mount_offset` | 乗ったときの高さ。省略すると0.9、範囲は0〜4.4。艦のサイズ段階による倍率が別にかかります |
 | `equip_type` | 装備の互換を決める数値の区分。省略すると1、整数0〜3 |
+| `appearance_states` | 味方艦の外見ボタン数。省略すると1、整数1〜8。bit 0 は艤装 |
 | `attack_profile` | 省略時の値と使える値は Schema の固定値を見てください。どの攻撃を使うかは `behavior` で選びます |
 | `base_stats` | 必須の object。味方艦の基礎値6項目。省略した項目は0 |
 | `growth` | 味方艦の成長値6項目。省略した項目は0。装備の属性 JSON とは別物です |
@@ -194,6 +196,7 @@ NBT を付けた `/summon shincolle_kai:generic_ship ~ ~ ~ {ShipId:"shincolle_ex
 | `animations` | 姿勢・攻撃のイベントとクリップ名の対応。省略するとイベントのキーと同じ名前のクリップを使います |
 | `expressions` | 表情の切り替えに使う骨のリスト。書く場合は空や重複にできません。件数の上限は Schema を見てください |
 | `glow_bones` | 発光させる骨（子孫も含む）。省略すると空 |
+| `appearance_bones` | 外見ボタンで出し入れする骨名の配列。省略すると `[]`、最大7件、重複不可。i番目は State の bit (i+1) がONなら子孫ごと表示、OFFなら非表示。無い骨は無視 |
 | `head_follow` | 頭の回転に追従させる骨。省略すると対象なし。係数の既定は0.5で、`overrides` で骨ごとに x / z の係数を変えられます。追従できない骨や存在しない骨を書くと visual が読み込まれません |
 | `held_item.offset` / `rotate` | 手に持つ物の位置と回転の補正。各3つの数値で、既定は `[0,0,0]` |
 | `lod.distance` / `hide_bones` | 遠くから見たときに隠す骨（子孫も含む）。距離の既定は48で範囲は1〜256。骨は省略すると空 |
@@ -205,6 +208,8 @@ NBT を付けた `/summon shincolle_kai:generic_ship ~ ~ ~ {ShipId:"shincolle_ex
 本体の JAR から `assets/shincolle_kai/model_sources/kashima/kashima.bbmodel` を取り出し、そのコピーを Blockbench で開きます。
 このファイルの形式は 4.10 / bedrock です。`.bbmodel` は制作用の元ファイルで、ゲームが直接読むモデルではありません。
 編集したら、モデルとアニメーションをゲーム用の `.geo.json`・`.animation.json` として、画像を `.png` として自分の `assets/<namespace>/` に置き、visual の3つの参照をそれに合わせます。
+bit が `appearance_states` 以上の骨は押せず、艦定義の適用時にその bit がOFFに戻るので表示されません。
+
 クリップ名を変えたら `animations` を、骨名を変えたら `rig`・表情・追従・LOD などの参照も合わせて直してください。
 
 鹿島の visual では、`rig` は次のように対応しています。

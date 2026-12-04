@@ -4,6 +4,7 @@ import com.lulan.shincolle.ai.ShipPickItemGoal;
 import com.lulan.shincolle.ai.ShipRangeAttackGoal;
 import com.lulan.shincolle.entity.BasicEntityShipSmall;
 import com.lulan.shincolle.entity.IShipInvisible;
+import com.lulan.shincolle.entity.ShipSupportAbilities;
 import com.lulan.shincolle.entity.IShipRiderType;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
@@ -11,10 +12,7 @@ import com.lulan.shincolle.reference.ID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
@@ -91,17 +89,7 @@ public class EntitySSNH extends BasicEntityShipSmall implements IShipRiderType, 
 
         if (!this.level().isClientSide()) {
             if (this.tickCount % 128 == 0) {
-                // Ring effect: INVISIBILITY to owner + self-invisible
-                java.util.UUID ownerUUID = this.getOwnerUUID();
-                Player player = ownerUUID != null ? this.level().getPlayerByUUID(ownerUUID) : null;
-                if (player != null && getStateFlag(ID.F.IsMarried) && getStateFlag(ID.F.UseRingEffect) &&
-                        getStateMinor(ID.M.NumGrudge) > 0 &&
-                        this.distanceToSqr(player) < 256.0D) {
-                    int level = getStateMinor(ID.M.ShipLevel) / 35 + 1;
-                    int duration = 80 + getStateMinor(ID.M.ShipLevel);
-                    player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, level, false, false));
-                    this.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, level, false, false));
-                }
+                ShipSupportAbilities.applySubmarineInvisibility(this, 80);
             }
         }
     }

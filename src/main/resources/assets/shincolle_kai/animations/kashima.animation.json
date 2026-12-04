@@ -254,7 +254,7 @@
       0
      ]
     },
-    "Case": {"position": [0, 3.5, 0]}
+    "CaseBody": {"position": [0, 5.5, 0]}
    }
   },
   "animation.kashima.light_attack": {
@@ -376,7 +376,7 @@
     "LegLeft01": {"rotation": [-80, -8, 0]},
     "LegRight01": {"rotation": [-80, 8, 0]},
     "Skirt01": {"rotation": [-20, 0, 0]},
-    "Case": {"position": [0, 3.5, 0]}
+    "CaseBody": {"position": [0, 5.5, 0]}
    }
   },
   "animation.kashima.caress": {

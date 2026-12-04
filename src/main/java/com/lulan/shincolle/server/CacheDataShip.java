@@ -1,8 +1,12 @@
 package com.lulan.shincolle.server;
 
+import com.lulan.shincolle.item.ShipSpawnEgg;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 
 /**
@@ -17,6 +21,7 @@ public class CacheDataShip {
     public ResourceKey<Level> dimension;
     public int classID;
     public boolean isDead;
+    public boolean gone;
     public int posX;
     public int posY;
     public int posZ;
@@ -65,5 +70,24 @@ public class CacheDataShip {
         this.sunkX = 0;
         this.sunkY = 0;
         this.sunkZ = 0;
+    }
+
+    public Component savedName() {
+        if (this.entityNBT != null && this.entityNBT.contains("CustomName", Tag.TAG_STRING)) {
+            String name = this.entityNBT.getString("CustomName");
+            if (!name.isEmpty()) {
+                try {
+                    Component customName = Component.Serializer.fromJson(name);
+                    if (customName != null) {
+                        return customName;
+                    }
+                } catch (RuntimeException ignored) {
+                    // A malformed cached custom name falls back to the ship type.
+                }
+            }
+        }
+        EntityType<?> type = ShipSpawnEgg.getEntityTypeForClass(this.classID);
+        return type != null ? Component.translatable(type.getDescriptionId())
+                : Component.translatable("item.shincolle_kai.ship_spawn_egg");
     }
 }

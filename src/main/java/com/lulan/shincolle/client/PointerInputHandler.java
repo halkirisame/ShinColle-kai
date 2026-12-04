@@ -30,6 +30,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -64,8 +65,37 @@ public class PointerInputHandler {
     private static final int ColorOther = 0xFF9A9A9A;
     private static final int ColorMarker = 0xFFFFFF55;
     private static final int ColorBackdrop = 0x90000000;
+    private static final PointerGuardOrders PENDING_GUARD_ORDERS = new PointerGuardOrders();
 
     private PointerInputHandler() {
+    }
+
+    @SubscribeEvent
+    public static void onAttackMousePress(InputEvent.MouseButton.Pre event) {
+        if (event.getAction() == GLFW.GLFW_PRESS
+                && Minecraft.getInstance().options.keyAttack.matchesMouse(event.getButton())) {
+            handleAttackPress();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onAttackKeyPress(InputEvent.Key event) {
+        if (event.getAction() == GLFW.GLFW_PRESS
+                && Minecraft.getInstance().options.keyAttack.matches(event.getKey(), event.getScanCode())) {
+            handleAttackPress();
+        }
+    }
+
+    private static void handleAttackPress() {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || mc.screen != null || mc.getOverlay() != null) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (stack.getItem() instanceof PointerItem pointer) {
+            pointer.handleAttackPressClient(stack, player, PENDING_GUARD_ORDERS::add);
+        }
     }
 
     /** Keep a guard command from also mining the clicked block. */
@@ -244,6 +274,10 @@ public class PointerInputHandler {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getInstance();
+        if (event.phase == TickEvent.Phase.END) {
+            PENDING_GUARD_ORDERS.flush(mc.isPaused(), mc.level != null && mc.player != null,
+                    () -> mc.player.getMainHandItem().getItem() instanceof PointerItem);
+        }
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || mc.screen != null) {
             return;

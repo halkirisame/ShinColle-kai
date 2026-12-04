@@ -84,6 +84,7 @@ public class ModItems {
     public static final RegistryObject<Item> SHIP_TANK_2 = ITEMS.register("ship_tank_2", () -> new ShipTank(2));
     public static final RegistryObject<Item> SHIP_TANK_3 = ITEMS.register("ship_tank_3", () -> new ShipTank(3));
     public static final RegistryObject<Item> POINTER = ITEMS.register("pointer", PointerItem::new);
+    public static final RegistryObject<Item> FLEET_COMPASS = ITEMS.register("fleet_compass", FleetCompassItem::new);
 
     // ========== Equipment Items ==========
     public static final RegistryObject<Item> EQUIP_CANNON = ITEMS.register("equip_cannon", EquipCannon::new);

@@ -5,6 +5,7 @@ import com.lulan.shincolle.init.ModBlockEntities;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -62,6 +63,15 @@ public class TileEntityDesk extends BasicTileInventory implements MenuProvider {
     }
 
     // ==================== GUI State ====================
+
+    public void writeScreenOpeningData(FriendlyByteBuf buffer) {
+        buffer.writeInt(0);
+        buffer.writeBlockPos(getBlockPos());
+        buffer.writeInt(guiFunc);
+        buffer.writeInt(bookChap);
+        buffer.writeInt(bookPage);
+        buffer.writeInt(radarZoomLv);
+    }
 
     public int getGuiFunc() {
         return guiFunc;

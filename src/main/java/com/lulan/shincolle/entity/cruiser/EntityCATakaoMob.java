@@ -90,7 +90,7 @@ public class EntityCATakaoMob extends BasicEntityShipHostile {
     public boolean hurt(DamageSource source, float amount) {
         boolean result = super.hurt(source, amount);
 
-        if (!this.level().isClientSide() && source.getEntity() instanceof LivingEntity attacker) {
+        if (result && !this.level().isClientSide() && source.getEntity() instanceof LivingEntity attacker) {
             int scaleLevel = this.getScaleLevel();
             attacker.addEffect(new MobEffectInstance(
                     MobEffects.MOVEMENT_SLOWDOWN,

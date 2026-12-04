@@ -6,8 +6,13 @@ import com.lulan.shincolle.entity.BasicEntityShipSmall;
 import com.lulan.shincolle.entity.IShipRiderType;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.reference.ID;
+import com.lulan.shincolle.reference.Values;
+import com.lulan.shincolle.utility.CalcHelper;
 
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -19,9 +24,6 @@ import net.minecraft.world.level.Level;
  */
 public class EntityDestroyerInazuma extends BasicEntityShipSmall implements IShipRiderType {
 
-    public boolean isRaiden;
-    private int riderType;
-
     public EntityDestroyerInazuma(EntityType<? extends EntityDestroyerInazuma> type, Level level) {
         super(type, level);
         this.setStateMinor(ID.M.ShipType, ID.ShipType.DESTROYER);
@@ -31,8 +33,6 @@ public class EntityDestroyerInazuma extends BasicEntityShipSmall implements IShi
         this.setGrudgeConsumption(ConfigHandler.consumeGrudgeShip[ID.ShipConsume.DD]);
         this.setAmmoConsumption(ConfigHandler.consumeAmmoShip[ID.ShipConsume.DD]);
         this.ModelPos = new float[]{0F, 25F, 0F, 45F};
-
-        this.isRaiden = false;
 
         // set attack type
         this.StateFlag[ID.F.AtkType_AirLight] = false;
@@ -56,12 +56,50 @@ public class EntityDestroyerInazuma extends BasicEntityShipSmall implements IShi
 
     @Override
     public int getRiderType() {
-        return this.riderType;
+        return DivisionSixRiding.riderType(this);
     }
 
     @Override
     public void setRiderType(int type) {
-        this.riderType = type;
+    }
+
+    public boolean isRaiden() {
+        return this.getPassengers().stream().anyMatch(EntityDestroyerIkazuchi.class::isInstance);
+    }
+
+    @Override
+    public int getRidingState() {
+        return getRiderType() == 7 ? 3 : isRaiden() ? 2 : getRiderType() == 3 ? 1 : 0;
+    }
+
+    @Override
+    public LivingEntity getControllingPassenger() {
+        LivingEntity passenger = super.getControllingPassenger();
+        return passenger instanceof EntityDestroyerIkazuchi ? null : passenger;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        Entity vehicle = this.getVehicle();
+        boolean accepted = super.hurt(source, amount);
+        if (accepted && !this.level().isClientSide()) DivisionSixRiding.dismount(this, vehicle);
+        return accepted;
+    }
+
+    @Override
+    public void setStateFlag(int id, boolean value) {
+        super.setStateFlag(id, value);
+        if (id == ID.F.NoFuel && value && !this.level().isClientSide()) {
+            DivisionSixRiding.dismount(this, this.getVehicle());
+        }
+    }
+
+    @Override
+    public void setStateMinor(int id, int value) {
+        super.setStateMinor(id, value);
+        if (id == ID.M.CraneState && this.getStateMinor(id) > 0 && !this.level().isClientSide()) {
+            DivisionSixRiding.dismount(this, this.getVehicle());
+        }
     }
 
     @Override
@@ -77,6 +115,7 @@ public class EntityDestroyerInazuma extends BasicEntityShipSmall implements IShi
     @Override
     public void aiStep() {
         super.aiStep();
+        DivisionSixRiding.tick(this);
 
         if (!this.level().isClientSide()) {
             if (this.tickCount % 128 == 0) {
@@ -92,6 +131,21 @@ public class EntityDestroyerInazuma extends BasicEntityShipSmall implements IShi
                             80 + getStateMinor(ID.M.ShipLevel), level, false, false));
                 }
             }
+        }
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction callback) {
+        if (!this.hasPassenger(passenger)) return;
+        if (passenger instanceof EntityDestroyerIkazuchi) {
+            double y = this.getY() + passenger.getMyRidingOffset()
+                    + (this.isOrderedToSit() ? 0.26F : 0.68F)
+                    + (this.getStateEmotion(ID.S.Emotion) == ID.Emotion.BORED ? -0.6D : -0.45D);
+            float[] rotated = CalcHelper.rotateXZByAxis(-0.2F, 0F, this.yBodyRot * Values.N.DIV_PI_180, 1F);
+            callback.accept(passenger, this.getX() + rotated[1], y, this.getZ() + rotated[0]);
+            DivisionSixRiding.alignPassenger(this, passenger);
+        } else {
+            super.positionRider(passenger, callback);
         }
     }
 

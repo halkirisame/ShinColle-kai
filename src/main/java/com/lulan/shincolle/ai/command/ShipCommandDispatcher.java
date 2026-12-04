@@ -33,7 +33,6 @@ import com.lulan.shincolle.capability.CapaTeitokuProvider;
 import com.lulan.shincolle.entity.BasicEntityShip;
 import com.lulan.shincolle.handler.ConfigHandler;
 import com.lulan.shincolle.init.ModItems;
-import com.lulan.shincolle.item.ShipSpawnEgg;
 import com.lulan.shincolle.reference.ID;
 import com.lulan.shincolle.server.CacheDataShip;
 import com.lulan.shincolle.server.ServerDataManager;
@@ -41,14 +40,12 @@ import com.lulan.shincolle.utility.FormationHelper;
 import com.lulan.shincolle.utility.TargetHelper;
 import com.lulan.shincolle.utility.TeamHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.ArrayList;
@@ -464,28 +461,9 @@ public final class ShipCommandDispatcher {
         if (record == null) {
             return null;
         }
-        Component shipName = savedShipName(record);
+        Component shipName = record.savedName();
         String key = PREFIX + "reason.sunk" + (sunk.more() ? "_more" : "");
         return Component.translatable(key, sunk.count(), shipName,
                 sunk.first().x(), sunk.first().y(), sunk.first().z());
-    }
-
-    private static Component savedShipName(CacheDataShip record) {
-        if (record.entityNBT != null && record.entityNBT.contains("CustomName", Tag.TAG_STRING)) {
-            String name = record.entityNBT.getString("CustomName");
-            if (!name.isEmpty()) {
-                try {
-                    Component customName = Component.Serializer.fromJson(name);
-                    if (customName != null) {
-                        return customName;
-                    }
-                } catch (RuntimeException ignored) {
-                    // A malformed cached custom name falls back to the ship type.
-                }
-            }
-        }
-        EntityType<?> type = ShipSpawnEgg.getEntityTypeForClass(record.classID);
-        return type != null ? Component.translatable(type.getDescriptionId())
-                : Component.translatable("item.shincolle_kai.ship_spawn_egg");
     }
 }

@@ -7,11 +7,9 @@ plugins {
     id 'org.spongepowered.mixin' version '0.7.+'
 }
 
-// This mod declares no mixins of its own - the plugin is here because it
-// also sets up the SRG->MCP refmap remapping the dev run needs to resolve
-// OTHER mods' mixins (Curios' accessors fail outright without it).
 mixin {
     add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
 }
 
 version = mod_version
@@ -407,6 +405,7 @@ dependencies {
     }
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     testImplementation 'com.networknt:json-schema-validator:1.5.9'
 
     // JEI - deobfuscated for dev environment
@@ -544,6 +543,7 @@ tasks.named('jarJar', Jar).configure {
         into 'META-INF'
         rename { 'LICENSE-ai_core' }
     }
+    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
     finalizedBy 'reobfJarJar'
 }
 

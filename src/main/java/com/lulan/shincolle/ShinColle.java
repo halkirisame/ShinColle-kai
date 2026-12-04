@@ -167,6 +167,7 @@ public class ShinColle {
             TileEntityVolCore.reloadConfig();
             ServerEventHandler.broadcastCurrentShipLevelCaps();
             com.lulan.shincolle.handler.ShipFollowRecallHandler.onConfigReload();
+            com.lulan.shincolle.handler.ShipSummonHandler.onConfigReload();
             LOGGER.info("ShinColle: Config reloaded.");
         }
     }
